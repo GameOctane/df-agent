@@ -7,32 +7,52 @@
 <meta name="claude:search" content="A story chapter from a Dwarf Fortress game, shown as a handwritten parchment scroll. It tells of a fort called Egenber and a famine, with a list of the dead. A chronicle, saga or journal page.">
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Pirata+One&display=swap" rel="stylesheet">
 <style>
-  body { margin:0; padding:32px 12px; background:#1b140e radial-gradient(circle at 50% 20%, #3a2a1c, #140e09 75%) fixed; color:#3b2412;
+  html { background:#120c08; }
+  body { margin:0; padding:40px 18px; background:#140e09 radial-gradient(circle at 50% 12%, #4a3420, #120c08 70%); color:#33200f;
          font:500 1.45rem/1.6 "Dancing Script", cursive; }
-  .scroll { max-width:620px; margin:0 auto; filter:drop-shadow(0 14px 24px rgba(0,0,0,.6)); }
-  .roll { height:34px; margin:0 -14px; border-radius:17px; position:relative; z-index:1;
-          background:linear-gradient(#8a6a3f, #e9d6a8 35%, #c9ab74 65%, #6e5030); }
-  .sheet { margin:-10px 6px; padding:48px clamp(22px,7vw,60px);
-           background:
-             radial-gradient(ellipse at 18% 12%, rgba(130,90,40,.18), transparent 30%),
-             radial-gradient(ellipse at 85% 70%, rgba(130,90,40,.22), transparent 28%),
-             linear-gradient(90deg, rgba(110,70,30,.45), transparent 9%, transparent 91%, rgba(110,70,30,.45)),
-             #ead9ae; }
-  h1 { font:400 clamp(2.2rem,8vw,3.2rem)/1.1 "Pirata One", serif; text-align:center; margin:0; color:#5a1d10; }
+  .scroll { max-width:640px; margin:0 auto; position:relative; filter:drop-shadow(0 18px 28px rgba(0,0,0,.7)); }
+  .sheet { position:relative; isolation:isolate; margin:0 8px; padding:58px clamp(24px,8vw,66px) 54px; }
+  /* the paper is its own layer so its edges can be torn without distorting the writing */
+  .paper { position:absolute; inset:0; z-index:-1; filter:url(#torn); }
+  .paper, .paper::after { background-repeat:no-repeat; }
+  .paper { background:
+      radial-gradient(circle 70px at 86% 9%, transparent 58%, rgba(112,66,22,.30) 64%, rgba(112,66,22,.10) 72%, transparent 76%),
+      radial-gradient(ellipse 130px 90px at 8% 31%, rgba(120,74,26,.30), rgba(120,74,26,.12) 55%, transparent 70%),
+      radial-gradient(ellipse 90px 130px at 96% 56%, rgba(105,60,20,.34), transparent 68%),
+      radial-gradient(ellipse 160px 80px at 30% 97%, rgba(90,48,14,.38), transparent 70%),
+      radial-gradient(circle 9px at 17% 72%, rgba(80,40,10,.45), transparent 75%),
+      radial-gradient(circle 5px at 21% 74%, rgba(80,40,10,.40), transparent 75%),
+      radial-gradient(circle 6px at 78% 83%, rgba(80,40,10,.40), transparent 75%),
+      linear-gradient(178deg, transparent 32.6%, rgba(90,55,20,.22) 33%, rgba(255,244,205,.45) 33.3%, transparent 34.4%),
+      linear-gradient(181deg, transparent 66.2%, rgba(90,55,20,.22) 66.6%, rgba(255,244,205,.40) 66.9%, transparent 68%),
+      linear-gradient(91deg, transparent 49%, rgba(90,55,20,.12) 49.8%, rgba(255,244,205,.30) 50.2%, transparent 51.4%),
+      radial-gradient(ellipse at 50% 45%, #eedcae, #dcc189 62%, #bd985c);
+    box-shadow: inset 0 0 18px 6px rgba(70,34,8,.75), inset 0 0 70px 18px rgba(116,68,24,.55); }
+  .paper::after { content:""; position:absolute; inset:0; mix-blend-mode:multiply; opacity:.55; background-repeat:repeat;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .62 0 0 0 0 .43 0 0 0 0 .2 1.6 0 0 0 -.45'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .08 1.4 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+  .rod { height:30px; margin:-8px -6px; position:relative; z-index:1; border-radius:6px;
+         background:linear-gradient(#2a170a, #8a5a2e 30%, #5d3818 62%, #1d0f06); }
+  .rod::before, .rod::after { content:""; position:absolute; top:-6px; width:22px; height:42px; border-radius:11px;
+         background:radial-gradient(circle at 35% 28%, #b98a4e, #4a2b11 65%, #1d0f06); }
+  .rod::before { left:-14px; } .rod::after { right:-14px; }
+  h1 { font:400 clamp(2.2rem,8vw,3.2rem)/1.1 "Pirata One", serif; text-align:center; margin:0; color:#561a0d; }
   .sub { text-align:center; margin:.2em 0 1.2em; }
+  p, ul { text-shadow:0 0 1px rgba(60,32,10,.45); }
   p { margin:0 0 1em; }
   .drop::first-letter { font:400 3.4em/.8 "Pirata One", serif; float:left; margin:.08em .1em 0 0; color:#7a2414; }
-  h2 { font:400 1.6rem "Pirata One", serif; text-align:center; margin:1.4em 0 .5em; color:#5a1d10; }
+  h2 { font:400 1.6rem "Pirata One", serif; text-align:center; margin:1.4em 0 .5em; color:#561a0d; }
   ul { list-style:none; margin:0; padding:0; text-align:center; font-size:1.25rem; }
-  .seal { width:74px; height:74px; margin:28px auto 0; border-radius:50%; display:grid; place-items:center;
-          font:400 2rem "Pirata One", serif; color:#f0c9a8;
-          background:radial-gradient(circle at 35% 30%, #b4402a, #6a160c 70%); box-shadow:0 3px 6px rgba(0,0,0,.4); }
+  .seal { display:block; width:150px; height:150px; margin:18px auto -6px; transform:rotate(-8deg); }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="torn" x="-5%" y="-2%" width="110%" height="104%">
+  <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="4" seed="3" result="n"/>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <article class="scroll">
-  <div class="roll"></div>
+  <div class="rod"></div>
   <div class="sheet">
+    <div class="paper"></div>
     <h1>The Chronicle of Egenber</h1>
     <div class="sub">called Giftedearth, in The Absolute Dimension<br>the Year 50</div>
 
@@ -57,9 +77,29 @@
       <li>Deduk “Cudgelarches”, bone carver</li>
       <li>and one more, at the very end</li>
     </ul>
-    <div class="seal">E</div>
+    <svg class="seal" viewBox="0 0 150 150" role="img" aria-label="Red wax seal stamped with a tankard">
+      <defs>
+        <radialGradient id="wax" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#b3281a"/><stop offset=".6" stop-color="#87140c"/><stop offset="1" stop-color="#4d0805"/></radialGradient>
+        <filter id="bevel" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="3" result="soft"/>
+          <feSpecularLighting in="soft" surfaceScale="5" specularConstant=".42" specularExponent="26" lighting-color="#ffb49a" result="shine"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting>
+          <feComposite in="shine" in2="SourceAlpha" operator="in" result="lit"/>
+          <feComposite in="SourceGraphic" in2="lit" operator="arithmetic" k2="1" k3="1"/>
+        </filter>
+      </defs>
+      <path d="M133.4 68.0 Q135.2 75.0 133.5 82.0 Q131.8 89.0 131.5 96.8 Q131.2 104.5 128.1 111.9 Q124.9 119.2 120.2 126.5 Q115.5 133.7 106.0 132.7 Q96.5 131.7 89.2 131.9 Q81.9 132.2 74.7 134.4 Q67.5 136.6 61.1 132.6 Q54.7 128.6 47.4 127.1 Q40.2 125.5 36.0 119.4 Q31.8 113.3 27.8 107.6 Q23.7 101.9 19.6 95.8 Q15.5 89.7 12.6 82.3 Q9.7 75.0 14.1 68.0 Q18.5 61.1 20.5 54.3 Q22.6 47.5 25.1 40.3 Q27.6 33.0 30.4 23.8 Q33.3 14.5 43.0 15.4 Q52.7 16.3 60.2 15.4 Q67.7 14.5 75.3 11.6 Q83.0 8.7 89.2 15.0 Q95.4 21.3 103.8 21.1 Q112.3 21.0 116.0 28.2 Q119.8 35.3 123.3 41.6 Q126.7 47.8 129.1 54.5 Q131.5 61.1 133.4 68.0Z" fill="url(#wax)" filter="url(#bevel)"/>
+      <circle cx="75" cy="75" r="43" fill="#6f0e08"/>
+      <circle cx="75" cy="75" r="43" fill="none" stroke="#3f0503" stroke-width="3" opacity=".8"/>
+      <circle cx="76" cy="77" r="43" fill="none" stroke="#d4503c" stroke-width="1.2" opacity=".55"/>
+      <g filter="url(#bevel)" fill="#98190f">
+        <path d="M58 62h27v37q0 4-4 4H62q-4 0-4-4z"/>
+        <path d="M85 68h6q8 0 8 8v8q0 9-9 9h-5v-6h4q4 0 4-4v-7q0-3-3-3h-5z"/>
+        <circle cx="62" cy="59" r="6"/><circle cx="71" cy="56" r="7.5"/><circle cx="80" cy="59" r="6.5"/>
+      </g>
+      <g stroke="#5a0a06" stroke-width="2" opacity=".8"><path d="M65 68v29M72 68v29M79 68v29"/></g>
+    </svg>
   </div>
-  <div class="roll"></div>
+  <div class="rod"></div>
 </article>
 </body>
 </html>
