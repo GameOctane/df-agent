@@ -88,3 +88,6 @@
 2. One danger that can be triggered on purpose (check DFHack can; create-unit crashed).
 3. Lesson from it. 4. Channel points trigger the same dangers (needs Affiliate/Partner and app authorisation).
 - Also pending: reload last save after a crash (twice, then new fort); enable deploy/*.service when approved.
+- Learner experiment, 1 year each, same start: fort 1 (blank) 2 deaths, food 0; fort 2 (learned food) 0 deaths,
+  food 125; fort 3 0 deaths, food 114. No drink in any for over half the year, and no thirst deaths.
+  One blank fort only (earlier `none` runs had 11 and 19 deaths), so repeat before claiming it.
