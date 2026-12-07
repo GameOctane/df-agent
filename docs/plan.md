@@ -80,3 +80,4 @@
 - Start with starvation -> bigger, earlier farm.
 - Extension/web page tabs: Now (stats, ticker), Lessons (incl. crossed-out), Chronicle, The Fallen, Forts
   (survival per attempt, the evidence it improves). Build as a plain web page first.
+- Look: keep the classic text graphics (decided 2026-12-07). Make it readable with camera, zoom and labels, not a tileset.
