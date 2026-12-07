@@ -10,6 +10,7 @@ import subprocess
 import time
 
 import fort
+import notebook
 from rules import DECIDERS
 
 YEAR = 403200  # ticks
@@ -98,6 +99,12 @@ def main():
         }
         (folder / "result.json").write_text(json.dumps(result, indent=1) + "\n")
         print(json.dumps(result))
+        if args.decider == "learner" and not outcome.startswith("stuck"):
+            book = notebook.load()
+            causes = [d["cause"] for d in fort.as_list(s["dead"])]
+            for lesson in notebook.learn(book, causes, result["days_survived"]):
+                print("Learned:", lesson["text"])
+            notebook.save(book)
     finally:
         # The game's own log says things like who starved; keep it before the container goes.
         subprocess.run(["docker", "cp", f"{fort.NAME}:/opt/df/gamelog.txt", str(folder / "gamelog.txt")], check=False)

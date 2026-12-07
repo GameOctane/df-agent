@@ -73,7 +73,7 @@
   and `/no_think`; all 8 rejected, about 150 s. `qwen3:8b`: about 125 s, 7 of 8 usable. Next: try a
   small non-reasoning model. Server CPU is 8 physical cores (Xeon E5-2643).
 
-## Later: the notebook (learning between forts)
+## The notebook (learning between forts): first version in notebook.py, `./run.py learner`
 - After a fort, turn recorded causes into lessons that change settings (farm size, brew threshold, gate timing).
   No model training. Lessons are readable and can be shown on stream.
 - Only act on clear causes or patterns across several forts. It can tune actions that exist, not invent new ones.
