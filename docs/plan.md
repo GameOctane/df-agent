@@ -2,7 +2,7 @@
 
 ## Order of work
 1. [x] Survey existing projects ([prior-art.md](prior-art.md))
-2. [ ] Dwarf Fortress + DFHack headless
+2. [x] Dwarf Fortress + DFHack headless (`./df.sh`)
 3. [ ] Fort summary (population, food, drink, idle, threats, deaths) **and an append-only event log from the first fort**
 4. [ ] Actions: pause/unpause, apply blueprint, queue brew/cook, drawbridge
 5. [ ] Rule loop, measured by survival time

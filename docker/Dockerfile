@@ -25,7 +25,7 @@ RUN curl -fSL -A Mozilla/5.0 -o /tmp/fort.7z 'https://dffd.bay12games.com/downlo
 # DFHack runs this script at startup; it loads the save and pauses.
 COPY autoload.lua hack/scripts/autoload.lua
 RUN mkdir -p dfhack-config/init && echo autoload > dfhack-config/init/dfhack.init
-COPY --chmod=755 entrypoint.sh /entrypoint.sh
+COPY entrypoint.sh /entrypoint.sh
 
 # Run the game as an ordinary user, not root.
 RUN useradd -u 10001 -d /data df && chown -R df /data /opt/df
