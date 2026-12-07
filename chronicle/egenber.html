@@ -5,44 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Chronicle of Egenber</title>
 <meta name="claude:search" content="A story chapter from a Dwarf Fortress game, shown as a handwritten parchment scroll. It tells of a fort called Egenber and a famine, with a list of the dead. A chronicle, saga or journal page.">
-<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=Pirata+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;700&family=IM+Fell+English:ital@0;1&family=Pirata+One&display=swap" rel="stylesheet">
 <style>
   html { background:#120c08; }
-  body { margin:0; padding:40px 18px; background:#140e09 radial-gradient(circle at 50% 12%, #4a3420, #120c08 70%); color:#33200f;
-         font:500 1.45rem/1.6 "Dancing Script", cursive; }
+  body { margin:0; padding:34px 18px 60px; background:#140e09 radial-gradient(circle at 50% 300px, #4a3420, #120c08 640px) no-repeat;
+         color:#2f1c0d; font:400 1.16rem/1.6 "IM Fell English", Georgia, serif; }
   .scroll { max-width:640px; margin:0 auto; position:relative; filter:drop-shadow(0 18px 28px rgba(0,0,0,.7)); }
-  .sheet { position:relative; isolation:isolate; margin:0 8px; padding:58px clamp(24px,8vw,66px) 54px; }
-  /* the paper is its own layer so its edges can be torn without distorting the writing */
-  .paper { position:absolute; inset:0; z-index:-1; filter:url(#torn); }
-  .paper, .paper::after { background-repeat:no-repeat; }
-  .paper { background:
-      radial-gradient(circle 70px at 86% 9%, transparent 58%, rgba(112,66,22,.30) 64%, rgba(112,66,22,.10) 72%, transparent 76%),
-      radial-gradient(ellipse 130px 90px at 8% 31%, rgba(120,74,26,.30), rgba(120,74,26,.12) 55%, transparent 70%),
-      radial-gradient(ellipse 90px 130px at 96% 56%, rgba(105,60,20,.34), transparent 68%),
-      radial-gradient(ellipse 160px 80px at 30% 97%, rgba(90,48,14,.38), transparent 70%),
-      radial-gradient(circle 9px at 17% 72%, rgba(80,40,10,.45), transparent 75%),
-      radial-gradient(circle 5px at 21% 74%, rgba(80,40,10,.40), transparent 75%),
-      radial-gradient(circle 6px at 78% 83%, rgba(80,40,10,.40), transparent 75%),
-      linear-gradient(178deg, transparent 32.6%, rgba(90,55,20,.22) 33%, rgba(255,244,205,.45) 33.3%, transparent 34.4%),
-      linear-gradient(181deg, transparent 66.2%, rgba(90,55,20,.22) 66.6%, rgba(255,244,205,.40) 66.9%, transparent 68%),
-      linear-gradient(91deg, transparent 49%, rgba(90,55,20,.12) 49.8%, rgba(255,244,205,.30) 50.2%, transparent 51.4%),
-      radial-gradient(ellipse at 50% 45%, #eedcae, #dcc189 62%, #bd985c);
-    box-shadow: inset 0 0 18px 6px rgba(70,34,8,.75), inset 0 0 70px 18px rgba(116,68,24,.55); }
-  .paper::after { content:""; position:absolute; inset:0; mix-blend-mode:multiply; opacity:.55; background-repeat:repeat;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .62 0 0 0 0 .43 0 0 0 0 .2 1.6 0 0 0 -.45'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .08 1.4 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
-  .rod { height:30px; margin:-8px -6px; position:relative; z-index:1; border-radius:6px;
-         background:linear-gradient(#2a170a, #8a5a2e 30%, #5d3818 62%, #1d0f06); }
-  .rod::before, .rod::after { content:""; position:absolute; top:-6px; width:22px; height:42px; border-radius:11px;
-         background:radial-gradient(circle at 35% 28%, #b98a4e, #4a2b11 65%, #1d0f06); }
+  .sheet { position:relative; isolation:isolate; margin:0 8px; padding:46px clamp(22px,8vw,62px) 50px; }
+  .paper { position:absolute; inset:0; z-index:-1; filter:url(#torn);
+    background:
+      radial-gradient(circle 62px at 88% 72px, transparent 60%, rgba(112,66,22,.26) 66%, rgba(112,66,22,.07) 74%, transparent 78%) no-repeat,
+      radial-gradient(ellipse 230px 150px at 6% 96%, rgba(104,62,22,.30), rgba(104,62,22,.14) 58%, rgba(104,62,22,.24) 66%, transparent 70%) no-repeat,
+      radial-gradient(ellipse 60px 190px at 0 52%, rgba(86,48,16,.38), transparent 75%) no-repeat,
+      radial-gradient(ellipse 60px 190px at 100% 55%, rgba(86,48,16,.34), transparent 75%) no-repeat,
+      linear-gradient(179deg, transparent 49.4%, rgba(90,55,20,.09) 49.8%, rgba(255,244,205,.18) 50.1%, transparent 50.9%),
+      radial-gradient(ellipse at 50% 42%, #efdfb4, #e0c690 64%, #c09b5e);
+    box-shadow: inset 0 0 16px 5px rgba(70,34,8,.7), inset 0 0 64px 14px rgba(116,68,24,.5);
+    clip-path:polygon(0 0,100% 0,100% 63%,96.5% 64.2%,98.6% 64.8%,95% 66%,100% 67.4%,100% 100%,0 100%); }
+  .paper::after { content:""; position:absolute; inset:0; mix-blend-mode:multiply; opacity:.45; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .62 0 0 0 0 .43 0 0 0 0 .2 1.6 0 0 0 -.45'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .22 0 0 0 0 .08 1.4 0 0 0 -.55'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+  .rod { height:30px; margin:-8px -6px; position:relative; z-index:1; border-radius:6px; background:linear-gradient(#2a170a, #8a5a2e 30%, #5d3818 62%, #1d0f06); }
+  .rod::before, .rod::after { content:""; position:absolute; top:-6px; width:22px; height:42px; border-radius:11px; background:radial-gradient(circle at 35% 28%, #b98a4e, #4a2b11 65%, #1d0f06); }
   .rod::before { left:-14px; } .rod::after { right:-14px; }
-  h1 { font:400 clamp(2.2rem,8vw,3.2rem)/1.1 "Pirata One", serif; text-align:center; margin:0; color:#561a0d; }
-  .sub { text-align:center; margin:.2em 0 1.2em; }
-  p, ul { text-shadow:0 0 1px rgba(60,32,10,.45); }
-  p { margin:0 0 1em; }
-  .drop::first-letter { font:400 3.4em/.8 "Pirata One", serif; float:left; margin:.08em .1em 0 0; color:#7a2414; }
-  h2 { font:400 1.6rem "Pirata One", serif; text-align:center; margin:1.4em 0 .5em; color:#561a0d; }
-  ul { list-style:none; margin:0; padding:0; text-align:center; font-size:1.25rem; }
-  .seal { display:block; width:150px; height:150px; margin:18px auto -6px; transform:rotate(-8deg); }
+  .crest { display:block; width:92px; margin:0 auto 6px; }
+  h1 { font:400 clamp(2.1rem,8vw,3rem)/1.1 "Pirata One", serif; text-align:center; margin:0; color:#561a0d; }
+  .sub { text-align:center; font-style:italic; margin:.2em 0 0; }
+  .rule { display:block; width:70%; height:14px; margin:12px auto 14px; }
+  nav { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 6px; margin-bottom:22px; }
+  nav button { font:400 1.15rem "Pirata One", serif; color:#561a0d; background:none; border:0; border-bottom:2px solid transparent; padding:2px 10px; cursor:pointer; }
+  nav button[aria-selected="true"] { border-color:#7a2414; background:rgba(122,36,20,.09); }
+  h2 { font:400 1.7rem "Pirata One", serif; text-align:center; margin:0 0 .6em; color:#561a0d; }
+  h3 { font:400 1.35rem "Pirata One", serif; text-align:center; margin:1.4em 0 .5em; color:#561a0d; }
+  p { margin:0 0 .9em; }
+  .drop::first-letter { font:400 3.3em/.85 "Pirata One", serif; float:left; margin:.06em .1em 0 0; color:#7a2414; }
+  .note { font:500 1.2rem/1.35 "Dancing Script", cursive; color:#6b2a14; margin:0 0 1.1em auto; max-width:75%; text-align:right; transform:rotate(-1.5deg); }
+  .highlights { padding:0; margin:0; list-style:none; }
+  .highlights li { padding-left:1.5em; text-indent:-1.5em; margin-bottom:.55em; }
+  .highlights li::before { content:"❧"; display:inline-block; width:1.5em; text-indent:0; color:#7a2414; }
+  .tally { display:flex; justify-content:space-around; text-align:center; margin:1.2em 0 0; font-style:italic; }
+  .tally b { display:block; font:400 2.2rem "Pirata One", serif; font-style:normal; color:#561a0d; }
+  .ledger { columns:2 200px; list-style:none; padding:0; margin:0; font:500 1.18rem/1.25 "Dancing Script", cursive; }
+  .ledger li { break-inside:avoid; margin-bottom:.6em; }
+  .ledger li::before { content:"† "; color:#7a2414; }
+  .ledger small { display:block; font:italic .88rem "IM Fell English", serif; padding-left:1em; }
+  .signoff { position:relative; height:150px; margin-top:6px; }
+  .ribbon { position:absolute; right:48px; top:62px; width:80px; }
+  .seal { position:absolute; right:14px; top:-6px; width:138px; height:138px; transform:rotate(-9deg); }
+  section[hidden] { display:none; }
 </style>
 </head>
 <body>
@@ -53,31 +61,71 @@
   <div class="rod"></div>
   <div class="sheet">
     <div class="paper"></div>
+    <svg class="crest" viewBox="0 0 120 80" fill="none" stroke="#561a0d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M22 70L86 14M98 70L34 14"/><path d="M72 8q18 0 24 20M48 8q-18 0-24 20"/>
+      <path d="M47 30h24v34H47z" fill="#e6cf9c"/><path d="M71 36h6q7 0 7 8t-7 10h-6M53 36v22M59 36v22M65 36v22"/>
+      <path d="M46 30q0-8 7-7q2-7 9-4q9-3 9 6q4 2 1 5z" fill="#f3e6c2"/></svg>
     <h1>The Chronicle of Egenber</h1>
-    <div class="sub">called Giftedearth, in The Absolute Dimension<br>the Year 50</div>
+    <p class="sub">called Giftedearth, in The Absolute Dimension<br>Book the First: the Year 50</p>
+    <svg class="rule" viewBox="0 0 300 14" preserveAspectRatio="none" fill="none" stroke="#6b3a1c" stroke-width="1.4" aria-hidden="true"><path d="M2 8q60-4 128-1M170 7q70 3 128-1"/><path d="M150 1l7 6-7 6-7-6z" fill="#7a2414"/></svg>
+    <nav role="tablist">
+      <button role="tab" data-p="highlights" aria-selected="true">Highlights</button>
+      <button role="tab" data-p="spring" aria-selected="false">Spring</button>
+      <button role="tab" data-p="summer" aria-selected="false">Summer</button>
+      <button role="tab" data-p="autumn" aria-selected="false">Autumn</button>
+      <button role="tab" data-p="winter" aria-selected="false">Winter</button>
+      <button role="tab" data-p="fallen" aria-selected="false">The Fallen</button>
+    </nav>
 
-    <p class="drop">Seven came to Egenber in the spring, with a wagon and sixty measures of drink. No still was raised. No order was given. The land was calm, and it is a dangerous thing for land to be calm.</p>
-    <p>By midsummer others had come to join them, and there were fourteen mouths where there had been seven. Before summer was out the last barrel ran dry.</p>
-    <p>In early autumn the caravan arrived from The Fortification of Flickers. Its coming was written down. Nothing that was bought of it was.</p>
-    <p>Still more settlers came, until twenty stood upon the earth. By mid-autumn the food was gone. They had joined a feast that had already ended.</p>
-    <p>Winter did not need an army. No foe was sighted. Asën the miner fell first, then Ineth the leatherworker, and after that they went in fours and pairs. In the midst of it Obok Flagtrumpets took up the office of expedition leader, which may be the bravest or the least enviable thing in this record.</p>
-    <p>When the year had turned, nine remained. How the others died, this chronicle does not yet know. It only knows that there was nothing in the stores.</p>
+    <section id="highlights">
+      <h2>The Year in Brief</h2>
+      <ul class="highlights">
+        <li>Seven arrived. Nobody built a still.</li>
+        <li>The drink ran out before summer did.</li>
+        <li>A caravan came. No purchase is recorded.</li>
+        <li>Settlers kept arriving at a fort with nothing to eat.</li>
+        <li>Obok Flagtrumpets accepted a promotion at the worst possible time.</li>
+        <li>No enemy was ever sighted. None was needed.</li>
+      </ul>
+      <div class="tally"><div><b>7</b>arrived</div><div><b>20</b>at the most</div><div><b>11</b>buried</div><div><b>9</b>remain</div></div>
+    </section>
 
-    <h2>Those the record names</h2>
-    <ul>
-      <li>Asën “Bulbgear”, miner</li>
-      <li>Ineth “Hammermute”, leatherworker</li>
-      <li>Mörul “Lashscaled”, a child</li>
-      <li>Udil “Boulderchamber”, fisher</li>
-      <li>Shorast “Dabblingchambers”, administrator</li>
-      <li>Shorast “Primemetals”, metalcrafter</li>
-      <li>Fikod “Oilmurders”, planter</li>
-      <li>Dastot “Glidetrade”, mason</li>
-      <li>Nish “Thunderedwheel”, woodworker</li>
-      <li>Deduk “Cudgelarches”, bone carver</li>
-      <li>and one more, at the very end</li>
-    </ul>
-    <svg class="seal" viewBox="0 0 150 150" role="img" aria-label="Red wax seal stamped with a tankard">
+    <section id="spring" hidden>
+      <h2>Spring</h2>
+      <p class="drop">Seven came to Egenber with a wagon and sixty measures of drink. The land was calm, and it is a dangerous thing for land to be calm.</p>
+      <p>No still was raised. No order was given. By the end of the season a third of the drink was gone.</p>
+      <p class="note">There was still plenty, they may have thought.</p>
+    </section>
+
+    <section id="summer" hidden>
+      <h2>Summer</h2>
+      <p class="drop">Others came to join them, and there were fourteen mouths where there had been seven. Nineteen measures remained at midsummer.</p>
+      <p>Before summer was out the last barrel ran dry. It was not filled again.</p>
+      <p class="note">Fourteen dwarves. No beer. A long season to think about it.</p>
+    </section>
+
+    <section id="autumn" hidden>
+      <h2>Autumn</h2>
+      <p class="drop">The caravan arrived from The Fortification of Flickers, bearing, in its own words, the difference between a prosperous future and a slow and meaningless death.</p>
+      <p>Its coming was written down. Nothing that was bought of it was.</p>
+      <p>By mid-autumn the food was gone. Soon after, still more settlers arrived, until twenty stood upon the earth.</p>
+      <p class="note">They had joined a feast that had already ended.</p>
+    </section>
+
+    <section id="winter" hidden>
+      <h2>Winter, and After</h2>
+      <p class="drop">Winter did not need an army. Asën the miner fell first, then Ineth the leatherworker, then four together, a child among them.</p>
+      <p>In the midst of it Obok Flagtrumpets took up the office of expedition leader.</p>
+      <p>Spring returned and did not stop it. When it was done, nine remained.</p>
+      <p class="note">How they died, this chronicle does not yet know.</p>
+    </section>
+
+    <section id="fallen" hidden>
+      <h2>The Fallen</h2>
+      <ul class="ledger"><li>Asën “Bulbgear”<small>miner, late winter</small></li><li>Ineth “Hammermute”<small>leatherworker, late winter</small></li><li>Mörul “Lashscaled”<small>a child, late winter</small></li><li>Udil “Boulderchamber”<small>fisher, late winter</small></li><li>Shorast “Dabblingchambers”<small>administrator, late winter</small></li><li>Shorast “Primemetals”<small>metalcrafter, late winter</small></li><li>Fikod “Oilmurders”<small>planter, early spring</small></li><li>Dastot “Glidetrade”<small>mason, early spring</small></li><li>Nish “Thunderedwheel”<small>woodworker, early spring</small></li><li>Deduk “Cudgelarches”<small>bone carver, early spring</small></li><li>One more<small>at the very end, unnamed in the record</small></li></ul>
+    </section>
+
+    <div class="signoff"><svg class="ribbon" viewBox="0 0 80 90" aria-hidden="true"><path d="M22 0l20 4-14 80-8-12-12 8z" fill="#6d1a10"/><path d="M38 2l20-2 18 76-12-6-9 12z" fill="#83231a"/></svg><svg class="seal" viewBox="0 0 150 150" role="img" aria-label="Red wax seal stamped with a tankard">
       <defs>
         <radialGradient id="wax" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#b3281a"/><stop offset=".6" stop-color="#87140c"/><stop offset="1" stop-color="#4d0805"/></radialGradient>
         <filter id="bevel" x="-20%" y="-20%" width="140%" height="140%">
@@ -97,9 +145,18 @@
         <circle cx="62" cy="59" r="6"/><circle cx="71" cy="56" r="7.5"/><circle cx="80" cy="59" r="6.5"/>
       </g>
       <g stroke="#5a0a06" stroke-width="2" opacity=".8"><path d="M65 68v29M72 68v29M79 68v29"/></g>
-    </svg>
+    </svg></div>
   </div>
   <div class="rod"></div>
 </article>
+<script>
+  const tabs = [...document.querySelectorAll('nav button')];
+  function show(name) {
+    tabs.forEach(t => t.setAttribute('aria-selected', t.dataset.p === name));
+    document.querySelectorAll('section').forEach(s => s.hidden = s.id !== name);
+  }
+  tabs.forEach(t => t.onclick = () => show(t.dataset.p));
+  if (tabs.some(t => '#' + t.dataset.p === location.hash)) show(location.hash.slice(1));
+</script>
 </body>
 </html>
