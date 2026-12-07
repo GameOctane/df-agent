@@ -23,8 +23,8 @@
 ## Known quirks (DF 53.17, DFHack 53.17-r1)
 - The first unpause after loading re-pauses after one tick (cause unknown). Unpausing again works.
 - Speed with 78 dwarves: about 80 ticks per second, so a game year (403,200 ticks) is about 85 minutes.
-- The Dreamfort test save is an established fort (year 7, 78 citizens): fine for development,
-  too comfortable for measuring survival. A fresh embark save is needed before step 5.
+- Two forts: the built-in Dreamfort (`./df.sh start`, established, for development) and a fresh
+  embark, Egenber (`./df.sh start egenber`, local in `saves/`, not committed), for survival runs.
 - Actions are requests: dwarves need game time to do them. New orders wait for the manager's approval.
 - `lever list` shows bridges as "raised" even when lowered; read `gate_flags.raised` instead.
 - Death cause read as NONE in a forced-death test; cause reporting is unverified.

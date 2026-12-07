@@ -27,8 +27,8 @@ COPY autoload.lua hack/scripts/autoload.lua
 RUN mkdir -p dfhack-config/init && echo autoload > dfhack-config/init/dfhack.init
 COPY entrypoint.sh /entrypoint.sh
 
-# For screenshots of the fake monitor.
-RUN apt-get update && apt-get install -y --no-install-recommends imagemagick && rm -rf /var/lib/apt/lists/*
+# For screenshots of, and clicks on, the fake monitor.
+RUN apt-get update && apt-get install -y --no-install-recommends imagemagick xdotool && rm -rf /var/lib/apt/lists/*
 
 # Run the game as an ordinary user, not root.
 RUN useradd -u 10001 -d /data df && chown -R df /data /opt/df
