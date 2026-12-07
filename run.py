@@ -28,6 +28,14 @@ def wait_for_fort():
     raise SystemExit("the fort did not load")
 
 
+def capture(folder):
+    """Record what is on screen, to find out what blocked the game."""
+    (folder / "stuck.txt").write_text(fort.game("act.lua", "screen")["message"] + "\n")
+    subprocess.run(["docker", "exec", "-e", "DISPLAY=:99", fort.NAME,
+                    "import", "-window", "root", "/tmp/stuck.png"], check=False)
+    subprocess.run(["docker", "cp", f"{fort.NAME}:/tmp/stuck.png", str(folder / "stuck.png")], check=False)
+
+
 def when(s):
     return s["year"] * YEAR + s["tick"]
 
@@ -49,6 +57,7 @@ def main():
         first = s = fort.snapshot()
         start, end, outcome, stuck = when(s), when(s) + int(args.years * YEAR), "survived", 0
         last_log = 0
+        dry_ticks = 0
         decide = DECIDERS[args.decider]()
         with (folder / "log.jsonl").open("w") as log:
             while when(s) < end:
@@ -66,16 +75,19 @@ def main():
                 time.sleep(3)
                 before = when(s)
                 s = fort.snapshot()
+                if s["drink"] == 0:
+                    dry_ticks += when(s) - before
                 if s["population"] == 0:
                     outcome = "fort fell"
                     break
                 stuck = stuck + 1 if when(s) == before else 0
                 if stuck >= 20:
                     outcome = "stuck (game stopped advancing)"
+                    capture(folder)
                     break
         result = {
             "decider": args.decider, "fort": args.fort, "outcome": outcome,
-            "days_survived": (when(s) - start) // 1200,
+            "days_survived": (when(s) - start) // 1200, "days_without_drink": dry_ticks // 1200,
             "population_start": first["population"], "population_end": s["population"],
             "deaths": len(fort.as_list(s["dead"])),
             "drink_end": s["drink"], "food_end": s["meals"] + s["raw_food"],

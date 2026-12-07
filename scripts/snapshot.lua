@@ -22,6 +22,13 @@ local function count(kind)
     return n
 end
 
+local empty_barrels = 0
+for _, b in ipairs(df.global.world.items.other.BARREL) do
+    if #dfhack.items.getContainedItems(b) == 0 and not b.flags.trader and not b.flags.in_job then
+        empty_barrels = empty_barrels + 1
+    end
+end
+
 -- Only what a player could see: no peeking at hidden creatures.
 local threats = {}
 for _, u in ipairs(df.global.world.units.active) do
@@ -52,7 +59,7 @@ end
 print(json.encode({
     year = df.global.cur_year, tick = df.global.cur_year_tick,
     paused = df.global.pause_state,
-    population = #citizens, idle = idle,
+    population = #citizens, idle = idle, empty_barrels = empty_barrels,
     drink = count('DRINK'), meals = count('FOOD'),
     raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
                + count('EGG') + count('PLANT_GROWTH'),

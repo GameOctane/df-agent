@@ -43,6 +43,10 @@ function actions.ready()
 end
 -- Lift the speed cap so test runs finish sooner.
 function actions.fast() df.global.enabler.fps = 1000; df.global.enabler.gfps = 10; reply(true, 'uncapped') end
+function actions.screen()
+    reply(true, ('focus=%s popups=%d paused=%s'):format(table.concat(dfhack.gui.getCurFocus(true), ','),
+          #df.global.world.status.popups, tostring(df.global.pause_state)))
+end
 function actions.pause() df.global.pause_state = true; reply(true, 'paused') end
 function actions.unpause() df.global.pause_state = false; reply(true, 'unpaused') end
 
@@ -67,9 +71,47 @@ local function order(spec, matches, amount, label)
     reply(false, 'the game did not accept the order')
 end
 
+-- Jobs go straight onto a workshop: in a new fort, manager orders never start.
+local function add_jobs(shop, label, wanted, n)
+    n = math.tointeger(tonumber(n))
+    if not n or n < 1 or n > 10 then return reply(false, 'amount must be 1-10') end
+    local building
+    for _, b in ipairs(df.global.world.buildings.all) do
+        if b:getType() == df.building_type.Workshop and b.type == shop
+                and b:getBuildStage() == b:getMaxBuildStage() then building = b end
+    end
+    if not building then return reply(false, 'no finished workshop for ' .. label) end
+    if #building.jobs > 0 then return reply(false, 'that workshop is busy with ' .. #building.jobs .. ' jobs') end
+    local recipe
+    for _, j in ipairs(require('dfhack.workshops').getJobs(df.building_type.Workshop, shop, -1)) do
+        if wanted(j.job_fields) then recipe = j break end
+    end
+    if not recipe then return reply(false, 'no recipe for ' .. label) end
+    for _ = 1, n do
+        local job = df.job:new()
+        for field, value in pairs(recipe.job_fields) do job[field] = value end
+        job.pos = xyz2pos(building.centerx, building.centery, building.z)
+        job.general_refs:insert('#', {new = df.general_ref_building_holderst, building_id = building.id})
+        for _, item in ipairs(recipe.items) do
+            local want = df.job_item:new()
+            want:assign(item)
+            job.job_items.elements:insert('#', want)
+        end
+        building.jobs:insert('#', job)
+        dfhack.job.linkIntoWorld(job, true)
+    end
+    dfhack.job.checkBuildingsNow()
+    reply(true, label .. ' x' .. n .. ' added')
+end
+
 function actions.brew(n)
-    order({job = 'CustomReaction', reaction = 'BREW_DRINK_FROM_PLANT'},
-          function(o) return o.reaction_name == 'BREW_DRINK_FROM_PLANT' end, n, 'brewing')
+    add_jobs(df.workshop_type.Still, 'brewing',
+             function(f) return f.reaction_name == 'BREW_DRINK_FROM_PLANT' end, n)
+end
+
+function actions.barrel(n)
+    add_jobs(df.workshop_type.Carpenters, 'barrels',
+             function(f) return f.job_type == df.job_type.MakeBarrel end, n)
 end
 
 function actions.cook(n)

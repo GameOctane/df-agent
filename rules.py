@@ -26,11 +26,13 @@ def basic():
         actions = []
         if not done:
             done.add("setup")
-            actions += [("manager",), ("workshop", "carpenter"), ("workshop", "still"), ("autochop",)]
+            actions += [("autochop",), ("workshop", "carpenter"), ("workshop", "still")]
         if every("gather", s, 28):
             actions.append(("gather",))
-        if s["drink"] < 10 * s["population"] and every("brew", s, 7):
-            actions.append(("brew", 5))
+        if s["drink"] < 10 * s["population"] and every("brew", s, 4):
+            if s["empty_barrels"] < 3:
+                actions.append(("barrel", 3))
+            actions.append(("brew", 3))
         if s["meals"] + s["raw_food"] < 5 * s["population"] and every("gather-food", s, 7):
             actions.append(("gather",))
         return actions

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usage: ./fort.py summary
        ./fort.py watch [seconds between readings]
-       ./fort.py do pause | unpause | brew N | cook N | gates
+       ./fort.py do pause | unpause | brew N | barrel N | cook N | gates
        ./fort.py do gate "NAME" raised|lowered
        ./fort.py do blueprint NAME X Y Z [dry]"""
 import json

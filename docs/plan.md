@@ -37,7 +37,7 @@
 
 ## Step 5 status
 - Works: uncapped speed (about 300 ticks/s with 7 dwarves), manager appointment, workshop placement, shrub gathering.
-- Open: brew orders stay `active=false` in a fresh fort, even when validated. Cause unknown. Next: wait on a
-  finished still and recheck, or add the brew job to the still directly.
+- Manager work orders never start in a fresh fort (cause unknown), so brewing and barrels are added
+  straight to the workshop (`add_jobs` in `scripts/act.lua`). `cook` still uses a manager order.
 - Workshops stay unbuilt without wood, so enable autochop before expecting them.
 - The `basic` decider has not had a full survival run.
