@@ -1,6 +1,6 @@
 # Privacy policy: The Overseer's Notebook
 
-Draft, not yet published. Contact: SUPPORT_EMAIL
+Last updated 2026-12-07. Contact: SUPPORT_EMAIL
 
 - The panel is read-only. It has no accounts, forms or chat, and we set no cookies or analytics.
 - It does not ask for or store your Twitch identity.
