@@ -1,6 +1,7 @@
 // Read-only panel. Everything from the data file is set as text, never as HTML,
 // so a dwarf's name can't inject anything.
-const DATA_URL = "data.json";
+// Local previews read the file beside the page; on Twitch it reads the public relay.
+const DATA_URL = location.protocol === "file:" ? "data.json" : "https://df-agent-production.up.railway.app/data.json";
 const $ = (id) => document.getElementById(id);
 
 function item(text, note) {
