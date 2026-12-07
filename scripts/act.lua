@@ -314,5 +314,38 @@ function actions.farm()
     reply(true, 'placing the farm plot')
 end
 
+-- Curve balls that viewers can send. See docs/curveballs.md for what was observed.
+function actions.curve(name)
+    local run = dfhack.run_command_silent
+    if name == 'rain' then
+        run('weather', 'rain')
+    elseif name == 'snow' then
+        run('weather', 'snow')
+    elseif name == 'cats' then
+        run('catsplosion')
+    elseif name == 'rot' then
+        run('deteriorate', 'now', 'food')
+    elseif name == 'caravan' then
+        run('force', 'Caravan')
+    elseif name == 'migrants' then
+        if #dfhack.units.getCitizens() <= 7 then return reply(false, 'no migrants until a first wave has come') end
+        run('migrants-now')
+    elseif name == 'mood' then
+        for _, u in ipairs(dfhack.units.getCitizens()) do
+            if u.mood >= 0 then return reply(false, 'someone is already in a mood') end
+        end
+        for _, u in ipairs(dfhack.units.getCitizens()) do
+            if not u.job.current_job then
+                run('strangemood', '--force', '--id', tostring(u.id))
+                if u.mood >= 0 then return reply(true, 'a mood has struck') end
+            end
+        end
+        return reply(false, 'no dwarf could be struck')
+    else
+        return reply(false, 'unknown curve ball')
+    end
+    reply(true, name .. ' sent')
+end
+
 if actions[verb] then actions[verb](table.unpack(args, 2))
 else reply(false, 'unknown action ' .. tostring(verb)) end

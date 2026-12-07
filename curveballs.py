@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Let Twitch Channel Points send curve balls into the running fort.
+
+./curveballs.py login CLIENT_ID   approve the app (public client; no secret needed)
+./curveballs.py setup             create the rewards, switched OFF
+./curveballs.py listen            carry out redemptions; refund the ones that can't happen
+
+Polls Twitch, so nothing connects in to this machine. Only rewards this app created are touched.
+Tokens are kept in ~/.df-twitch.json, readable by you only.
+"""
+import json
+import os
+import pathlib
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+import fort
+
+STORE = pathlib.Path.home() / ".df-twitch.json"
+SCOPE = "channel:manage:redemptions"
+REWARDS = {  # curve ball -> (title, cost, cooldown seconds, description)
+    "rain": ("Dwarf Fortress: Make it rain", 200, 300, "Change the weather over the fort."),
+    "snow": ("Dwarf Fortress: Let it snow", 200, 300, "Bring snow to the fort."),
+    "cats": ("Dwarf Fortress: Catsplosion", 1000, 1800, "More cats. Many more cats."),
+    "caravan": ("Dwarf Fortress: Send traders", 1500, 1800, "Call a caravan to the fort."),
+    "migrants": ("Dwarf Fortress: More mouths", 3000, 1800, "Send migrants. Can they be fed?"),
+    "mood": ("Dwarf Fortress: Possess a dwarf", 4000, 3600, "A strange mood strikes a dwarf."),
+    "rot": ("Dwarf Fortress: The Rot", 10000, 7200, "The fort's food crumbles to dust."),
+}
+
+
+def web(url, form=None, body=None, headers=None, method=None):
+    data = urllib.parse.urlencode(form).encode() if form else json.dumps(body).encode() if body else None
+    headers = dict(headers or {}, **({"Content-Type": "application/json"} if body else {}))
+    with urllib.request.urlopen(urllib.request.Request(url, data, headers, method=method), timeout=20) as reply:
+        text = reply.read()
+    return json.loads(text) if text else {}
+
+
+def save(config):
+    with os.fdopen(os.open(STORE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as out:
+        json.dump(config, out)
+
+
+def login(client_id):
+    start = web("https://id.twitch.tv/oauth2/device", {"client_id": client_id, "scopes": SCOPE})
+    print(f"Open {start['verification_uri']} signed in as your channel, and check the code is {start['user_code']}")
+    deadline = time.time() + start["expires_in"]
+    while time.time() < deadline:
+        time.sleep(start.get("interval", 5))
+        try:
+            token = web("https://id.twitch.tv/oauth2/token", {
+                "client_id": client_id, "scopes": SCOPE, "device_code": start["device_code"],
+                "grant_type": "urn:ietf:params:oauth:grant-type:device_code"})
+        except urllib.error.HTTPError as error:
+            if error.code == 400:
+                continue  # not approved yet
+            raise
+        who = web("https://id.twitch.tv/oauth2/validate", headers={"Authorization": f"OAuth {token['access_token']}"})
+        save({"client_id": client_id, "access": token["access_token"], "refresh": token["refresh_token"],
+              "channel": who["user_id"]})
+        print("Approved for", who["login"])
+        return
+    raise SystemExit("the code expired; run login again")
+
+
+def helix(config, method, path, query, body=None):
+    url = f"https://api.twitch.tv/helix/channel_points/{path}?" + urllib.parse.urlencode(query)
+    for attempt in (1, 2):
+        try:
+            return web(url, body=body, method=method, headers={
+                "Client-Id": config["client_id"], "Authorization": f"Bearer {config['access']}"})
+        except urllib.error.HTTPError as error:
+            if error.code != 401 or attempt == 2:
+                raise
+            token = web("https://id.twitch.tv/oauth2/token", {
+                "client_id": config["client_id"], "grant_type": "refresh_token",
+                "refresh_token": config["refresh"]})
+            config.update(access=token["access_token"], refresh=token["refresh_token"])
+            save(config)  # a public client's refresh token works only once
+
+
+def ours(config):
+    """Rewards this app made, by curve ball name."""
+    found = helix(config, "GET", "custom_rewards",
+                  {"broadcaster_id": config["channel"], "only_manageable_rewards": "true"})["data"]
+    titles = {spec[0]: name for name, spec in REWARDS.items()}
+    return {titles[r["title"]]: r["id"] for r in found if r["title"] in titles}
+
+
+def setup(config):
+    have = ours(config)
+    for name, (title, cost, cooldown, prompt) in REWARDS.items():
+        if name not in have:
+            helix(config, "POST", "custom_rewards", {"broadcaster_id": config["channel"]}, {
+                "title": title, "cost": cost, "prompt": prompt, "is_enabled": False,
+                "is_global_cooldown_enabled": True, "global_cooldown_seconds": cooldown})
+            print("created (off):", title, cost)
+
+
+def handle(name, redemption_ids, act):
+    """Try each redemption in the game. Returns (id, FULFILLED or CANCELED which refunds, why)."""
+    for redemption in redemption_ids:
+        try:
+            result = act("curve", name)
+        except Exception as error:  # no game running, for instance
+            result = {"ok": False, "message": str(error)}
+        yield redemption, "FULFILLED" if result["ok"] else "CANCELED", result["message"]
+
+
+def listen(config):
+    rewards = ours(config)
+    if not rewards:
+        raise SystemExit("no rewards yet; run setup")
+    print("listening for", ", ".join(rewards), flush=True)
+    while True:
+        for name, reward in rewards.items():
+            try:
+                query = {"broadcaster_id": config["channel"], "reward_id": reward}
+                waiting = helix(config, "GET", "custom_rewards/redemptions",
+                                dict(query, status="UNFULFILLED", first=5))["data"]
+                for redemption, status, why in handle(name, [r["id"] for r in waiting], fort.act):
+                    helix(config, "PATCH", "custom_rewards/redemptions", dict(query, id=redemption),
+                          {"status": status})
+                    print(name, status, why, flush=True)
+            except Exception as error:
+                print("twitch error:", error, flush=True)
+        time.sleep(15)
+
+
+if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command == "login" and len(sys.argv) == 3:
+        login(sys.argv[2])
+    elif command in ("setup", "listen"):
+        if not STORE.exists():
+            raise SystemExit("run login first")
+        {"setup": setup, "listen": listen}[command](json.loads(STORE.read_text()))
+    else:
+        raise SystemExit(__doc__)

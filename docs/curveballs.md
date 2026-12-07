@@ -10,3 +10,7 @@
 | Wildlife | `force Wildlife` | New animals on the map; none seen visible yet. `all` also adds cavern creatures |
 | Megabeast | `force Megabeast` | No beast announced on a day-one fort. Cause unknown |
 | Siege | not tried | Not in `force`'s event list; still open |
+
+Also tried: `catsplosion` (2 cats became pregnant), `weather snow` (state set), `dfhack.units.setNickname`
+(nickname shows in the unit's name). From the manual, not verified: `superdwarf all`, `fastdwarf 1`,
+`remove-stress`, `createitem`, `liquids` (floods), `firestarter` (needs a cursor), `hfs-pit` (fort-ending).
