@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The Overseer's Notebook</title>
+  <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header><h1>The Overseer's Notebook</h1><p id="when">Waiting for the fort…</p></header>
+  <nav>
+    <button data-tab="now" class="on">Now</button>
+    <button data-tab="lessons">Lessons</button>
+    <button data-tab="fallen">Fallen</button>
+    <button data-tab="forts">Forts</button>
+  </nav>
+  <main>
+    <section id="now"><div class="stats">
+      <div><b id="alive">–</b>alive</div><div><b id="dead">–</b>dead</div>
+      <div><b id="drink">–</b>drink</div><div><b id="food">–</b>food</div></div>
+      <ul id="news"></ul></section>
+    <section id="lessons" hidden><ul id="lesson-list"></ul></section>
+    <section id="fallen" hidden><ul id="fallen-list"></ul></section>
+    <section id="forts" hidden><ul id="fort-list"></ul></section>
+  </main>
+  <script src="panel.js"></script>
+</body>
+</html>
