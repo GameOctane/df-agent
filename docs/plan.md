@@ -28,3 +28,9 @@
 - Actions are requests: dwarves need game time to do them. New orders wait for the manager's approval.
 - `lever list` shows bridges as "raised" even when lowered; read `gate_flags.raised` instead.
 - Death cause read as NONE in a forced-death test; cause reporting is unverified.
+
+## Later: channel points, Bits and new forts
+- Channel point and Bit rewards trigger items from a fixed menu (name a dwarf, move the camera, a chronicle
+  entry, a gift or a trouble), with cooldowns. Needs Affiliate or Partner. Check Twitch's current rules first.
+- When a fort falls on stream: write its ending, add it to the graveyard, embark again in the same world
+  automatically. New world only if no site is left. Test runs instead reload the same save.
