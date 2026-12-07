@@ -28,6 +28,8 @@ REWARDS = {  # curve ball -> (title, cost, cooldown seconds, description)
     "adopt": ("Dwarf Fortress: Adopt an animal", 500, 60, "A fort animal gets your name. Ducks first."),
     "namedwarf": ("Dwarf Fortress: Name a dwarf", 1000, 60, "A dwarf takes your name. Keep them alive."),
     "babies": ("Dwarf Fortress: Baby boom", 5000, 3600, "Babies. Many babies."),
+    "speed": ("Dwarf Fortress: Dwarven espresso", 2000, 900, "Superfast dwarves for a few minutes."),
+    "legends": ("Dwarf Fortress: Armok's blessing", 25000, 14400, "Every dwarf becomes legendary at everything. Forever."),
     "caravan": ("Dwarf Fortress: Send traders", 1500, 1800, "Call a caravan to the fort."),
     "migrants": ("Dwarf Fortress: More mouths", 3000, 1800, "Send migrants. Can they be fed?"),
     "mood": ("Dwarf Fortress: Possess a dwarf", 4000, 3600, "A strange mood strikes a dwarf."),

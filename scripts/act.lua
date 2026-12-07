@@ -338,6 +338,12 @@ function actions.curve(name, viewer)
         run('weather', 'rain')
     elseif name == 'snow' then
         run('weather', 'snow')
+    elseif name == 'speed' then
+        run('superdwarf', 'all')
+        -- lasts 25200 game ticks: about four minutes at normal speed
+        dfhack.timeout(25200, 'ticks', function() dfhack.run_command_silent('superdwarf', 'clear') end)
+    elseif name == 'legends' then
+        run('armoks-blessing', 'all')
     elseif name == 'babies' then
         run('catsplosion', 'DWARF')
     elseif name == 'cats' then
