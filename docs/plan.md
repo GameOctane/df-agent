@@ -67,3 +67,6 @@
   and effect). Not safe to publish unchecked. Next: one event per call, check names and numbers in code,
   and compare another model.
 - Farm: `autofarm` picked inedible dimple cups, so the `farm` action sets plump helmets itself. Hillside openings are ramps, not floors.
+- `qwen3:4b` (same 8 events, same load): printed its reasoning instead of an answer, even with `think: false`
+  and `/no_think`; all 8 rejected, about 150 s. `qwen3:8b`: about 125 s, 7 of 8 usable. Next: try a
+  small non-reasoning model. Server CPU is 8 physical cores (Xeon E5-2643).
