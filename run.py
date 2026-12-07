@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure how long a fort survives under a decider.
 
-Usage: ./run.py DECIDER [--years N] [--fort NAME]
+Usage: ./run.py DECIDER [--years N] [--fort NAME] [--normal-speed]
 Writes runs/<time>-<decider>/log.jsonl and result.json.
 """
 import argparse
@@ -46,6 +46,7 @@ def main():
     ap.add_argument("decider", choices=DECIDERS)
     ap.add_argument("--years", type=float, default=1)
     ap.add_argument("--fort", default="egenber")
+    ap.add_argument("--normal-speed", action="store_true", help="for watching; tests run uncapped")
     args = ap.parse_args()
 
     folder = fort.ROOT / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.decider}"
@@ -54,7 +55,8 @@ def main():
     fort.sh(df_sh, "start", args.fort)
     try:
         wait_for_fort()
-        fort.act("fast")
+        if not args.normal_speed:
+            fort.act("fast")
         first = s = fort.snapshot()
         start, end, outcome, stuck = when(s), when(s) + int(args.years * YEAR), "survived", 0
         last_log = 0

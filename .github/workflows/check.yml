@@ -8,6 +8,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y lua5.3
-      - run: python3 -m py_compile fort.py run.py rules.py
+      - run: python3 -m py_compile *.py relay/*.py extension/*.py
       - run: bash -n df.sh && sh -n docker/entrypoint.sh
       - run: for f in scripts/*.lua docker/*.lua; do luac5.3 -p "$f"; done

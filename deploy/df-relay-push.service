@@ -1,0 +1,13 @@
+[Unit]
+Description=Send Dwarf Fortress fort data to the relay
+
+[Service]
+WorkingDirectory=%h/df-agent
+Environment=RELAY_URL=https://df-agent-production.up.railway.app
+ExecStart=%h/df-agent/relay/push.py
+Restart=always
+RestartSec=30
+Nice=10
+
+[Install]
+WantedBy=default.target

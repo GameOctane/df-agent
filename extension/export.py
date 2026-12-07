@@ -18,7 +18,10 @@ SEASONS = ["Spring", "Summer", "Autumn", "Winter"]
 def main():
     book = notebook.load()
     forts, now = [], None
-    for folder in sorted(notebook.PATH.parent.glob("*-learner")):
+    folders = sorted(notebook.PATH.parent.glob("*-learner"))
+    for folder in folders:
+        if folder != folders[-1] and not (folder / "result.json").exists():
+            continue  # crashed and abandoned
         log = folder / "log.jsonl"
         if not log.exists():
             continue

@@ -11,7 +11,7 @@ case "${1:-}" in
       [ -f "saves/$2/world.sav" ] || { echo "no fort in saves/$2" >&2; exit 1; }
       fort=(-v "$PWD/saves/$2:/fort:ro")
     fi
-    docker run -d --name "$NAME" "${fort[@]}" --network none --cpus 4 --memory 6g \
+    docker run -d --name "$NAME" "${fort[@]}" --network none --cpus 4 --cpu-shares 512 --memory 6g \
       --security-opt seccomp=unconfined -v "$PWD/scripts:/opt/df/agent:ro" \
       -v "$PWD/blueprints:/opt/df/dfhack-config/blueprints/agent:ro" df-agent ;;
   stop) docker rm -f "$NAME" ;;
