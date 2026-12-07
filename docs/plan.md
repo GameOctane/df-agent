@@ -43,3 +43,8 @@
 - Workshops stay unbuilt without wood, so enable autochop before expecting them.
 - The `basic` decider has not had a full survival run.
 - Announcement popups (e.g. the autumn caravan) freeze the game; `run.py` logs and closes them.
+
+## Later: caravans and other popups
+- A popup is an event for the decider, not just something to close. Today `run.py` only logs and closes it.
+- Caravan: depot, trade goods and hauling are rule work; what to buy is a decision (model or chat vote),
+  with a deadline. Check what DFHack offers for the trade screen first.
