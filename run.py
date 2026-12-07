@@ -99,6 +99,8 @@ def main():
         (folder / "result.json").write_text(json.dumps(result, indent=1) + "\n")
         print(json.dumps(result))
     finally:
+        # The game's own log says things like who starved; keep it before the container goes.
+        subprocess.run(["docker", "cp", f"{fort.NAME}:/opt/df/gamelog.txt", str(folder / "gamelog.txt")], check=False)
         fort.sh(df_sh, "stop")
 
 

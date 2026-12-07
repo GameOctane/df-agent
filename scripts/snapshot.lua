@@ -39,11 +39,18 @@ for _, u in ipairs(df.global.world.units.active) do
     end
 end
 
+-- The cause is recorded on the death "incident", not reliably on the unit.
+local function cause(u)
+    local incident = u.counters.death_id >= 0 and df.incident.find(u.counters.death_id)
+    local id = incident and incident.death_cause or u.counters.death_cause
+    return df.death_type[id] or 'unknown'
+end
+
 local dead = {}
 for _, u in ipairs(df.global.world.units.all) do
     if dfhack.units.isDead(u) and dfhack.units.isOwnGroup(u) then
         dead[#dead + 1] = {id = u.id, name = name(u),
-                           cause = df.death_type[u.counters.death_cause] or 'unknown'}
+                           cause = cause(u)}
     end
 end
 
