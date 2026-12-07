@@ -11,7 +11,7 @@ def none(summary):
 
 
 def basic():
-    """Set up a still and a carpenter, then keep drink and food topped up."""
+    """Set up a still, a carpenter and a farm, then keep drink and food topped up."""
     done = set()
     last = {}
 
@@ -27,6 +27,8 @@ def basic():
         if not done:
             done.add("setup")
             actions += [("autochop",), ("workshop", "carpenter"), ("workshop", "still")]
+        if every("farm", s, 7):  # dig, then plot, then keep it planted
+            actions.append(("farm",))
         if every("gather", s, 28):
             actions.append(("gather",))
         if s["drink"] < 10 * s["population"] and every("brew", s, 4):

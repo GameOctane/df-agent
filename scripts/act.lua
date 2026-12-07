@@ -227,5 +227,92 @@ function actions.autochop()
     reply(true, 'autochop on')
 end
 
+-- An underground farm, in stages. Call it repeatedly: dig, then plot, then planting.
+local KEY = 'df-agent/farm'
+
+local function tile(x, y, z)
+    local tt = dfhack.maps.getTileType(x, y, z)
+    if not tt then return end
+    local flags = dfhack.maps.getTileFlags(x, y, z)
+    return df.tiletype.attrs[tt], flags
+end
+
+-- Dry, underground soil. (Looks one step into unrevealed ground, which a player could not.)
+local function soil(x, y, z)
+    local a, f = tile(x, y, z)
+    return a and a.shape == df.tiletype_shape.WALL and a.material == df.tiletype_material.SOIL
+        and f.subterranean and f.flow_size == 0 and not f.water_table
+end
+
+local function find_farm_site()
+    local from = dfhack.units.getCitizens()[1].pos
+    local maxx, maxy = dfhack.maps.getTileSize()
+    local best, best_distance
+    for z = from.z, from.z - 3, -1 do
+        for y = 3, maxy - 4 do
+            for x = 3, maxx - 4 do
+                local a = tile(x, y, z)
+                -- any walkable spot: hillside openings are often ramps, not floor
+                if a and a.shape ~= df.tiletype_shape.WALL then
+                    local distance = math.abs(x - from.x) + math.abs(y - from.y) + 10 * math.abs(z - from.z)
+                    if (not best or distance < best_distance) and dfhack.maps.canWalkBetween(from, xyz2pos(x, y, z)) then
+                        for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+                            -- one corridor tile, then a 4x4 room
+                            local dig = {{x + d[1], y + d[2]}}
+                            local x1 = d[1] == 1 and x + 2 or d[1] == -1 and x - 5 or x - 1
+                            local y1 = d[2] == 1 and y + 2 or d[2] == -1 and y - 5 or y - 1
+                            for ry = y1, y1 + 3 do
+                                for rx = x1, x1 + 3 do dig[#dig + 1] = {rx, ry} end
+                            end
+                            local ok = true
+                            for _, t in ipairs(dig) do ok = ok and soil(t[1], t[2], z) end
+                            if ok then
+                                best, best_distance = {x = x1, y = y1, z = z, dig = dig}, distance
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+function actions.farm()
+    local site = dfhack.persistent.getSiteData(KEY)
+    if not site then
+        site = find_farm_site()
+        if not site then return reply(false, 'no soil to farm near the camp') end
+        for _, t in ipairs(site.dig) do
+            dfhack.maps.getTileFlags(t[1], t[2], site.z).dig = df.tile_dig_designation.Default
+            dfhack.maps.getTileBlock(t[1], t[2], site.z).flags.designated = true
+        end
+        dfhack.persistent.saveSiteData(KEY, site)
+        return reply(true, ('digging a farm room at %d,%d,%d'):format(site.x, site.y, site.z))
+    end
+    for _, b in ipairs(df.global.world.buildings.all) do
+        if b:getType() == df.building_type.FarmPlot then
+            -- Plump helmets all year: edible, brewable, and the embark brings seed.
+            for i, plant in ipairs(df.global.world.raws.plants.all) do
+                if plant.id == 'MUSHROOM_HELMET_PLUMP' then
+                    for season = 0, 3 do b.plant_id[season] = i end
+                end
+            end
+            local built = b:getBuildStage() == b:getMaxBuildStage()
+            return reply(true, built and 'farm ready' or 'farm plot being built')
+        end
+    end
+    local dug = 0
+    for y = site.y, site.y + 3 do
+        for x = site.x, site.x + 3 do
+            if tile(x, y, site.z).shape == df.tiletype_shape.FLOOR then dug = dug + 1 end
+        end
+    end
+    if dug < 16 then return reply(true, ('digging, %d of 16'):format(dug)) end
+    dfhack.run_command_silent('quickfort', 'run', 'agent/farm.csv', '-c', ('%d,%d,%d'):format(site.x, site.y, site.z))
+    reply(true, 'placing the farm plot')
+end
+
 if actions[verb] then actions[verb](table.unpack(args, 2))
 else reply(false, 'unknown action ' .. tostring(verb)) end

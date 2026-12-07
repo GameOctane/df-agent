@@ -21,7 +21,7 @@ game (DF + DFHack) -> summary -> decider -> action -> game
 | Fort summary and event log | Works |
 | Actions: pause, brew, barrels, cook, gates, blueprints | Works, with the caveats in [docs/plan.md](docs/plan.md) |
 | Survival test harness | Works. First year: do-nothing lost 11 dwarves, starter rules lost none (one run each) |
-| Starter rules | Early: wood, still, carpenter, gathering, brewing. No farm or bedrooms yet |
+| Starter rules | Early: wood, still, carpenter, gathering, brewing, a small farm. No bedrooms or defence yet |
 | Model decider, chat, stream | Not started |
 
 ## Quick start

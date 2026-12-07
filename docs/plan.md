@@ -66,3 +66,4 @@
 - In 3 takes it got facts wrong or invented them (wrong death counts, "from the north", a made-up cause
   and effect). Not safe to publish unchecked. Next: one event per call, check names and numbers in code,
   and compare another model.
+- Farm: `autofarm` picked inedible dimple cups, so the `farm` action sets plump helmets itself. Hillside openings are ramps, not floors.
