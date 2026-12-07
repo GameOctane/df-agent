@@ -78,3 +78,5 @@
   No model training. Lessons are readable and can be shown on stream.
 - Only act on clear causes or patterns across several forts. It can tune actions that exist, not invent new ones.
 - Start with starvation -> bigger, earlier farm.
+- Extension/web page tabs: Now (stats, ticker), Lessons (incl. crossed-out), Chronicle, The Fallen, Forts
+  (survival per attempt, the evidence it improves). Build as a plain web page first.
