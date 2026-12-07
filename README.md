@@ -4,6 +4,8 @@ An open-source agent that plays Dwarf Fortress, headless, on a Linux box. Early 
 
 <img src="docs/images/fort.png" alt="A fort level in Dwarf Fortress Classic: bedrooms, a dining hall and workshops" width="350">
 
+<sub>The built-in test fort (Dreamfort), used for development. The agent did not build it.</sub>
+
 Plain code does the routine work. Later a model will be called only for events, with a hard
 daily limit, and eventually Twitch chat will get a say.
 
