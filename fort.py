@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Usage: ./fort.py summary | watch [seconds between readings]"""
+"""Usage: ./fort.py summary
+       ./fort.py watch [seconds between readings]
+       ./fort.py do pause | unpause | brew N | cook N | gates
+       ./fort.py do gate "NAME" raised|lowered
+       ./fort.py do blueprint NAME X Y Z [dry]"""
 import json
 import pathlib
 import re
@@ -15,10 +19,25 @@ def sh(*cmd):
     return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=60).stdout
 
 
-def snapshot(since=-1):
-    out = sh(str(ROOT / "df.sh"), "run", "lua", "-f", "/opt/df/agent/snapshot.lua", str(since))
+def game(script, *args):
+    """Run one of our scripts inside the game and return the JSON it prints."""
+    out = sh(str(ROOT / "df.sh"), "run", "lua", "-f", f"/opt/df/agent/{script}", *map(str, args))
     out = re.sub(r"\x1b\[[0-9;]*m", "", out)  # strip terminal colour codes
     return json.loads(out[out.index("{"):out.rindex("}") + 1])
+
+
+def snapshot(since=-1):
+    return game("snapshot.lua", since)
+
+
+def act(verb, *args):
+    result = game("act.lua", verb, *args)
+    if verb == "unpause":
+        # The first unpause after loading a save gets cancelled, so check once.
+        time.sleep(1)
+        if snapshot()["paused"]:
+            result = game("act.lua", verb)
+    return result
 
 
 def as_list(value):  # DFHack encodes an empty list as {}
@@ -68,6 +87,12 @@ if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "summary":
         print(summary(snapshot()))
+    elif command == "do" and len(sys.argv) > 2:
+        result = act(*sys.argv[2:])
+        print(result["message"])
+        for gate in result.get("gates", []):
+            print(f"  {gate['name']:<20} {gate['state']}")
+        sys.exit(0 if result["ok"] else 1)
     elif command == "watch":
         try:
             watch(float(sys.argv[2]) if len(sys.argv) > 2 else 5)

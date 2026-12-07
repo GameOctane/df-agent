@@ -3,8 +3,8 @@
 ## Order of work
 1. [x] Survey existing projects ([prior-art.md](prior-art.md))
 2. [x] Dwarf Fortress + DFHack headless (`./df.sh`)
-3. [x] Fort summary and event log (`./fort.py`). Threat and death detection not yet seen firing.
-4. [ ] Actions: pause/unpause, apply blueprint, queue brew/cook, drawbridge
+3. [x] Fort summary and event log (`./fort.py`)
+4. [x] Actions: pause/unpause, brew, cook, gates, blueprint (`./fort.py do`)
 5. [ ] Rule loop, measured by survival time
 6. [ ] Add a model
 
@@ -25,3 +25,6 @@
 - Speed with 78 dwarves: about 80 ticks per second, so a game year (403,200 ticks) is about 85 minutes.
 - The Dreamfort test save is an established fort (year 7, 78 citizens): fine for development,
   too comfortable for measuring survival. A fresh embark save is needed before step 5.
+- Actions are requests: dwarves need game time to do them. New orders wait for the manager's approval.
+- `lever list` shows bridges as "raised" even when lowered; read `gate_flags.raised` instead.
+- Death cause read as NONE in a forced-death test; cause reporting is unverified.
