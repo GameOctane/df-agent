@@ -19,6 +19,8 @@
 - Chat never writes commands, raw chat never reaches the model, names are filtered, cooldowns apply.
 - Story: code records facts; the model writes a chapter per season and an ending per fort.
 - Display: overlay first, then a web page, then a Twitch Extension (Fort, Dwarves, Chronicle, Graveyard).
+- Live ticker on the overlay: code-written, instant. Only notable events (deaths, arrivals, caravans, moods,
+  sieges, births, milestones), repeats merged. No model needed.
 - Measure CPU headroom before adding a second stream to the server.
 
 ## Known quirks (DF 53.17, DFHack 53.17-r1)
