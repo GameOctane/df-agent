@@ -47,6 +47,16 @@ function actions.screen()
     reply(true, ('focus=%s popups=%d paused=%s'):format(table.concat(dfhack.gui.getCurFocus(true), ','),
           #df.global.world.status.popups, tostring(df.global.pause_state)))
 end
+-- Announcement boxes freeze the game until someone presses Okay. Read and close them.
+function actions.popups()
+    local texts, popups = {}, df.global.world.status.popups
+    while #popups > 0 do
+        texts[#texts + 1] = dfhack.df2utf(popups[0].text):gsub('%[[^%]]*%]', '')
+        popups[0]:delete()
+        popups:erase(0)
+    end
+    reply(true, #texts .. ' popups closed', {texts = texts})
+end
 function actions.pause() df.global.pause_state = true; reply(true, 'paused') end
 function actions.unpause() df.global.pause_state = false; reply(true, 'unpaused') end
 
@@ -166,6 +176,8 @@ function actions.manager()
                         assignment_id = a.id, start_year = df.global.cur_year})
                     a.histfig = hf.id
                     a.histfig2 = hf.id
+                    -- The game looks the manager up in this index; without it orders never start.
+                    fort.assignments_by_type.MANAGE_PRODUCTION:insert('#', a)
                     return reply(true, 'appointed ' .. dfhack.df2utf(dfhack.units.getReadableName(unit)))
                 end
             end

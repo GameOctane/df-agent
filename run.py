@@ -81,6 +81,10 @@ def main():
                     outcome = "fort fell"
                     break
                 stuck = stuck + 1 if when(s) == before else 0
+                if stuck >= 2:
+                    for text in fort.as_list(fort.act("popups").get("texts")):
+                        log.write(json.dumps({"year": s["year"], "tick": s["tick"], "popup": text},
+                                             ensure_ascii=False) + "\n")
                 if stuck >= 20:
                     outcome = "stuck (game stopped advancing)"
                     capture(folder)

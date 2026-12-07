@@ -37,7 +37,9 @@
 
 ## Step 5 status
 - Works: uncapped speed (about 300 ticks/s with 7 dwarves), manager appointment, workshop placement, shrub gathering.
-- Manager work orders never start in a fresh fort (cause unknown), so brewing and barrels are added
+- A script-appointed manager must also be added to `assignments_by_type.MANAGE_PRODUCTION`, or orders
+  never start. With that fix an order went active; completion not yet seen. Brewing and barrels are still added
   straight to the workshop (`add_jobs` in `scripts/act.lua`). `cook` still uses a manager order.
 - Workshops stay unbuilt without wood, so enable autochop before expecting them.
 - The `basic` decider has not had a full survival run.
+- Announcement popups (e.g. the autumn caravan) freeze the game; `run.py` logs and closes them.
