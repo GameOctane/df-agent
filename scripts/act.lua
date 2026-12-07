@@ -317,6 +317,17 @@ end
 -- Curve balls that viewers can send. See docs/curveballs.md for what was observed.
 function actions.curve(name, viewer)
     local run = dfhack.run_command_silent
+    if name == 'revive' then
+        -- brings back the viewer's own named dwarf or animal
+        for _, u in ipairs(df.global.world.units.all) do
+            if viewer and u.name.nickname == viewer and not dfhack.units.isAlive(u) then
+                dfhack.run_command_silent('full-heal', '-r', '--unit', tostring(u.id))
+                if dfhack.units.isAlive(u) then return reply(true, dfhack.df2utf(dfhack.units.getReadableName(u))) end
+                return reply(false, 'could not be raised')
+            end
+        end
+        return reply(false, 'nothing of yours has died')
+    end
     if name == 'adopt' or name == 'namedwarf' then
         -- only a Twitch login can become a name, never free text
         if not viewer or #viewer > 25 or not viewer:match('^[%w_]+$') then return reply(false, 'bad name') end

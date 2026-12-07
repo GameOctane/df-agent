@@ -27,6 +27,7 @@ REWARDS = {  # curve ball -> (title, cost, cooldown seconds, description)
     "cats": ("Dwarf Fortress: Catsplosion", 1000, 1800, "More cats. Many more cats."),
     "adopt": ("Dwarf Fortress: Adopt an animal", 500, 60, "A fort animal gets your name. Ducks first."),
     "namedwarf": ("Dwarf Fortress: Name a dwarf", 1000, 60, "A dwarf takes your name. Keep them alive."),
+    "revive": ("Dwarf Fortress: Back from the dead", 8000, 600, "Raise your own named dwarf or animal."),
     "babies": ("Dwarf Fortress: Baby boom", 5000, 3600, "Babies. Many babies."),
     "speed": ("Dwarf Fortress: Dwarven espresso", 2000, 900, "Superfast dwarves for a few minutes."),
     "legends": ("Dwarf Fortress: Armok's blessing", 25000, 14400, "Every dwarf becomes legendary at everything. Forever."),
