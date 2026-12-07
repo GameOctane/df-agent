@@ -19,3 +19,9 @@
 - Story: code records facts; the model writes a chapter per season and an ending per fort.
 - Display: overlay first, then a web page, then a Twitch Extension (Fort, Dwarves, Chronicle, Graveyard).
 - Measure CPU headroom before adding a second stream to the server.
+
+## Known quirks (DF 53.17, DFHack 53.17-r1)
+- The first unpause after loading re-pauses after one tick (cause unknown). Unpausing again works.
+- Speed with 78 dwarves: about 80 ticks per second, so a game year (403,200 ticks) is about 85 minutes.
+- The Dreamfort test save is an established fort (year 7, 78 citizens): fine for development,
+  too comfortable for measuring survival. A fresh embark save is needed before step 5.
