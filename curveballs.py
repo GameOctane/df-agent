@@ -25,6 +25,9 @@ REWARDS = {  # curve ball -> (title, cost, cooldown seconds, description)
     "rain": ("Dwarf Fortress: Make it rain", 200, 300, "Change the weather over the fort."),
     "snow": ("Dwarf Fortress: Let it snow", 200, 300, "Bring snow to the fort."),
     "cats": ("Dwarf Fortress: Catsplosion", 1000, 1800, "More cats. Many more cats."),
+    "adopt": ("Dwarf Fortress: Adopt an animal", 500, 60, "A fort animal gets your name. Ducks first."),
+    "namedwarf": ("Dwarf Fortress: Name a dwarf", 1000, 60, "A dwarf takes your name. Keep them alive."),
+    "babies": ("Dwarf Fortress: Baby boom", 5000, 3600, "Babies. Many babies."),
     "caravan": ("Dwarf Fortress: Send traders", 1500, 1800, "Call a caravan to the fort."),
     "migrants": ("Dwarf Fortress: More mouths", 3000, 1800, "Send migrants. Can they be fed?"),
     "mood": ("Dwarf Fortress: Possess a dwarf", 4000, 3600, "A strange mood strikes a dwarf."),
@@ -101,11 +104,11 @@ def setup(config):
             print("created (off):", title, cost)
 
 
-def handle(name, redemption_ids, act):
+def handle(name, redemptions, act):
     """Try each redemption in the game. Returns (id, FULFILLED or CANCELED which refunds, why)."""
-    for redemption in redemption_ids:
+    for redemption, viewer in redemptions:
         try:
-            result = act("curve", name)
+            result = act("curve", name, viewer)
         except Exception as error:  # no game running, for instance
             result = {"ok": False, "message": str(error)}
         yield redemption, "FULFILLED" if result["ok"] else "CANCELED", result["message"]
@@ -122,7 +125,7 @@ def listen(config):
                 query = {"broadcaster_id": config["channel"], "reward_id": reward}
                 waiting = helix(config, "GET", "custom_rewards/redemptions",
                                 dict(query, status="UNFULFILLED", first=5))["data"]
-                for redemption, status, why in handle(name, [r["id"] for r in waiting], fort.act):
+                for redemption, status, why in handle(name, [(r["id"], r["user_login"]) for r in waiting], fort.act):
                     helix(config, "PATCH", "custom_rewards/redemptions", dict(query, id=redemption),
                           {"status": status})
                     print(name, status, why, flush=True)

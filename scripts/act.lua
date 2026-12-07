@@ -315,12 +315,31 @@ function actions.farm()
 end
 
 -- Curve balls that viewers can send. See docs/curveballs.md for what was observed.
-function actions.curve(name)
+function actions.curve(name, viewer)
     local run = dfhack.run_command_silent
+    if name == 'adopt' or name == 'namedwarf' then
+        -- only a Twitch login can become a name, never free text
+        if not viewer or #viewer > 25 or not viewer:match('^[%w_]+$') then return reply(false, 'bad name') end
+        local free = {}
+        for _, u in ipairs(df.global.world.units.active) do
+            local wanted = name == 'namedwarf' and dfhack.units.isCitizen(u)
+                or name == 'adopt' and dfhack.units.isTame(u) and not dfhack.units.isCitizen(u)
+                   and dfhack.units.isFortControlled(u)
+            if wanted and dfhack.units.isAlive(u) and u.name.nickname == '' then
+                -- ducks first
+                table.insert(free, dfhack.units.getRaceName(u) == 'BIRD_DUCK' and 1 or #free + 1, u)
+            end
+        end
+        if #free == 0 then return reply(false, 'nobody left to name') end
+        dfhack.units.setNickname(free[1], viewer)
+        return reply(true, dfhack.df2utf(dfhack.units.getReadableName(free[1])))
+    end
     if name == 'rain' then
         run('weather', 'rain')
     elseif name == 'snow' then
         run('weather', 'snow')
+    elseif name == 'babies' then
+        run('catsplosion', 'DWARF')
     elseif name == 'cats' then
         run('catsplosion')
     elseif name == 'rot' then
