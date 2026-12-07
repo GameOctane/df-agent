@@ -5,6 +5,7 @@
        ./fort.py do gate "NAME" raised|lowered
        ./fort.py do blueprint NAME X Y Z [dry]"""
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -12,6 +13,7 @@ import sys
 import time
 
 ROOT = pathlib.Path(__file__).resolve().parent
+NAME = os.environ.get("DF_NAME", "df-agent")
 SEASONS = ["spring", "summer", "autumn", "winter"]
 
 
@@ -58,7 +60,7 @@ def summary(s):
 
 def watch(interval):
     """Append everything that happens to runs/<container id>/events.jsonl."""
-    run = sh("docker", "inspect", "-f", "{{.Id}}", "df-agent")[:12]
+    run = sh("docker", "inspect", "-f", "{{.Id}}", NAME)[:12]
     folder = ROOT / "runs" / run
     folder.mkdir(parents=True, exist_ok=True)
     log, state = folder / "events.jsonl", folder / "state.json"

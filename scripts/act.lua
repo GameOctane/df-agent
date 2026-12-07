@@ -38,6 +38,11 @@ end
 
 local actions = {}
 
+function actions.ready()
+    reply(dfhack.isMapLoaded() and #dfhack.units.getCitizens() > 0, 'loaded')
+end
+-- Lift the speed cap so test runs finish sooner.
+function actions.fast() df.global.enabler.fps = 1000; df.global.enabler.gfps = 10; reply(true, 'uncapped') end
 function actions.pause() df.global.pause_state = true; reply(true, 'paused') end
 function actions.unpause() df.global.pause_state = false; reply(true, 'unpaused') end
 
@@ -54,6 +59,8 @@ local function order(spec, matches, amount, label)
     dfhack.run_command_silent('workorder', json.encode(spec, {pretty = false}))
     for _, o in ipairs(df.global.world.manager_orders.all) do
         if matches(o) and #o.item_conditions == 0 then
+            -- A new fort's manager can leave orders unapproved, so approve our own.
+            if #dfhack.units.getUnitsByNobleRole('MANAGER') > 0 then o.status.validated = true end
             return reply(true, ('queued %s x%d'):format(label, amount))
         end
     end
@@ -100,6 +107,70 @@ function actions.blueprint(name, x, y, z, dry)
     if dry == 'dry' then cmd[#cmd + 1] = '--dry-run' end
     local output, status = dfhack.run_command_silent(table.unpack(cmd))
     reply(status == CR_OK, dfhack.df2utf(output))
+end
+
+-- Give the manager job to a citizen; without a manager, work orders never start.
+function actions.manager()
+    if #dfhack.units.getUnitsByNobleRole('MANAGER') > 0 then return reply(true, 'already have a manager') end
+    local fort = df.historical_entity.find(df.global.plotinfo.group_id)
+    for _, pos in ipairs(fort.positions.own) do
+        if pos.responsibilities.MANAGE_PRODUCTION then
+            for _, a in ipairs(fort.positions.assignments) do
+                if a.position_id == pos.id and a.histfig == -1 then
+                    local unit = dfhack.units.getCitizens()[1]
+                    local hf = df.historical_figure.find(unit.hist_figure_id)
+                    hf.entity_links:insert('#', {new = df.histfig_entity_link_positionst,
+                        entity_id = fort.id, link_strength = 100,
+                        assignment_id = a.id, start_year = df.global.cur_year})
+                    a.histfig = hf.id
+                    a.histfig2 = hf.id
+                    return reply(true, 'appointed ' .. dfhack.df2utf(dfhack.units.getReadableName(unit)))
+                end
+            end
+        end
+    end
+    reply(false, 'no vacant manager post')
+end
+
+-- Put one workshop on open ground near the wagon (or first citizen).
+local workshops = {still = df.workshop_type.Still, carpenter = df.workshop_type.Carpenters}
+function actions.workshop(kind)
+    if not workshops[kind] then return reply(false, 'unknown workshop ' .. tostring(kind)) end
+    local function exists()
+        for _, b in ipairs(df.global.world.buildings.all) do
+            if b:getType() == df.building_type.Workshop and b.type == workshops[kind] then return true end
+        end
+        return false
+    end
+    if exists() then return reply(true, kind .. ' already placed') end
+    local from = dfhack.units.getCitizens()[1].pos
+    for r = 3, 30 do
+        for dy = -r, r do
+            for dx = -r, r do
+                local x, y = from.x + dx, from.y + dy  -- top-left corner of the 3x3
+                if math.max(math.abs(dx), math.abs(dy)) == r
+                        and dfhack.buildings.checkFreeTiles(xyz2pos(x, y, from.z), {x = 3, y = 3})
+                        and dfhack.maps.canWalkBetween(from, xyz2pos(x + 1, y + 1, from.z)) then
+                    dfhack.run_command_silent('quickfort', 'run', 'agent/' .. kind .. '.csv',
+                        '-c', ('%d,%d,%d'):format(x, y, from.z))
+                    if exists() then return reply(true, 'placed ' .. kind) end
+                end
+            end
+        end
+    end
+    reply(false, 'no open ground for ' .. kind)
+end
+
+-- Mark wild shrubs for gathering and let DFHack keep a small log supply.
+function actions.gather()
+    local output, status = dfhack.run_command_silent('getplants', '-s', '-a')
+    reply(status == CR_OK, 'gathering: ' .. dfhack.df2utf(output):gsub('%s+', ' '):sub(1, 120))
+end
+
+function actions.autochop()
+    dfhack.run_command_silent('enable', 'autochop')
+    dfhack.run_command_silent('autochop', 'target', '20', '10')
+    reply(true, 'autochop on')
 end
 
 if actions[verb] then actions[verb](table.unpack(args, 2))

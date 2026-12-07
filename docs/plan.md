@@ -5,7 +5,7 @@
 2. [x] Dwarf Fortress + DFHack headless (`./df.sh`)
 3. [x] Fort summary and event log (`./fort.py`)
 4. [x] Actions: pause/unpause, brew, cook, gates, blueprint (`./fort.py do`)
-5. [ ] Rule loop, measured by survival time
+5. [ ] Rule loop, measured by survival time (`./run.py none|basic`). Harness works; `basic` cannot brew yet.
 6. [ ] Add a model
 
 ## Design rules
@@ -34,3 +34,10 @@
   entry, a gift or a trouble), with cooldowns. Needs Affiliate or Partner. Check Twitch's current rules first.
 - When a fort falls on stream: write its ending, add it to the graveyard, embark again in the same world
   automatically. New world only if no site is left. Test runs instead reload the same save.
+
+## Step 5 status
+- Works: uncapped speed (about 300 ticks/s with 7 dwarves), manager appointment, workshop placement, shrub gathering.
+- Open: brew orders stay `active=false` in a fresh fort, even when validated. Cause unknown. Next: wait on a
+  finished still and recheck, or add the brew job to the still directly.
+- Workshops stay unbuilt without wood, so enable autochop before expecting them.
+- The `basic` decider has not had a full survival run.

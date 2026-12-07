@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Measure how long a fort survives under a decider.
+
+Usage: ./run.py DECIDER [--years N] [--fort NAME]
+Writes runs/<time>-<decider>/log.jsonl and result.json.
+"""
+import argparse
+import json
+import subprocess
+import time
+
+import fort
+from rules import DECIDERS
+
+YEAR = 403200  # ticks
+
+
+def wait_for_fort():
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        time.sleep(5)
+        try:
+            out = fort.game("act.lua", "ready")
+            if out["ok"]:
+                return
+        except (subprocess.CalledProcessError, ValueError):
+            pass
+    raise SystemExit("the fort did not load")
+
+
+def when(s):
+    return s["year"] * YEAR + s["tick"]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("decider", choices=DECIDERS)
+    ap.add_argument("--years", type=float, default=1)
+    ap.add_argument("--fort", default="egenber")
+    args = ap.parse_args()
+
+    folder = fort.ROOT / "runs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{args.decider}"
+    folder.mkdir(parents=True)
+    df_sh = str(fort.ROOT / "df.sh")
+    fort.sh(df_sh, "start", args.fort)
+    try:
+        wait_for_fort()
+        fort.act("fast")
+        first = s = fort.snapshot()
+        start, end, outcome, stuck = when(s), when(s) + int(args.years * YEAR), "survived", 0
+        last_log = 0
+        decide = DECIDERS[args.decider]()
+        with (folder / "log.jsonl").open("w") as log:
+            while when(s) < end:
+                actions = [(a, fort.act(*a)) for a in decide(s)]
+                if s["paused"]:
+                    fort.act("unpause")
+                if actions or when(s) - last_log >= 8400:  # weekly, and on any action
+                    last_log = when(s)
+                    row = {k: s[k] for k in ("year", "tick", "population", "idle", "drink", "meals", "raw_food")}
+                    row["threats"] = len(fort.as_list(s["threats"]))
+                    row["dead"] = [[d["name"], d["cause"]] for d in fort.as_list(s["dead"])]
+                    row["actions"] = [[*a, r["message"]] for a, r in actions]
+                    log.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    log.flush()
+                time.sleep(3)
+                before = when(s)
+                s = fort.snapshot()
+                if s["population"] == 0:
+                    outcome = "fort fell"
+                    break
+                stuck = stuck + 1 if when(s) == before else 0
+                if stuck >= 20:
+                    outcome = "stuck (game stopped advancing)"
+                    break
+        result = {
+            "decider": args.decider, "fort": args.fort, "outcome": outcome,
+            "days_survived": (when(s) - start) // 1200,
+            "population_start": first["population"], "population_end": s["population"],
+            "deaths": len(fort.as_list(s["dead"])),
+            "drink_end": s["drink"], "food_end": s["meals"] + s["raw_food"],
+        }
+        (folder / "result.json").write_text(json.dumps(result, indent=1) + "\n")
+        print(json.dumps(result))
+    finally:
+        fort.sh(df_sh, "stop")
+
+
+if __name__ == "__main__":
+    main()
