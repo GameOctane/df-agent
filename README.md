@@ -20,7 +20,7 @@ game (DF + DFHack) -> summary -> decider -> action -> game
 | Headless game in Docker | Works |
 | Fort summary and event log | Works |
 | Actions: pause, brew, barrels, cook, gates, blueprints | Works, with the caveats in [docs/plan.md](docs/plan.md) |
-| Survival test harness | Works, still being shaken out |
+| Survival test harness | Works. First year: do-nothing lost 11 dwarves, starter rules lost none (one run each) |
 | Starter rules | Early: wood, still, carpenter, gathering, brewing. No farm or bedrooms yet |
 | Model decider, chat, stream | Not started |
 

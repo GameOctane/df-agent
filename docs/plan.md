@@ -5,7 +5,7 @@
 2. [x] Dwarf Fortress + DFHack headless (`./df.sh`)
 3. [x] Fort summary and event log (`./fort.py`)
 4. [x] Actions: pause/unpause, brew, cook, gates, blueprint (`./fort.py do`)
-5. [ ] Rule loop, measured by survival time (`./run.py none|basic`). Harness works; `basic` cannot brew yet.
+5. [x] Rule loop, measured by survival (`./run.py none|basic`)
 6. [ ] Add a model
 
 ## Design rules
@@ -41,7 +41,6 @@
   never start. With that fix an order went active; completion not yet seen. Brewing and barrels are still added
   straight to the workshop (`add_jobs` in `scripts/act.lua`). `cook` still uses a manager order.
 - Workshops stay unbuilt without wood, so enable autochop before expecting them.
-- The `basic` decider has not had a full survival run.
 - Announcement popups (e.g. the autumn caravan) freeze the game; `run.py` logs and closes them.
 
 ## Later: caravans and other popups
@@ -51,3 +50,10 @@
 
 ## References
 - Twitch Extensions: https://dev.twitch.tv/docs/extensions
+
+## Results (one game year from `saves/egenber`, one run each, 2026-12-07)
+
+| Decider | Dwarves at end | Deaths | Days without drink |
+|---|---|---|---|
+| none | 9 | 11 | 196 of 336 |
+| basic | 18 | 0 | 0 |
