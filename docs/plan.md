@@ -10,6 +10,7 @@
 
 ## Design rules
 - Each decision is a list of valid options; any decider picks one.
+- Target decider and writer: a local open model on this server (no GPU). Claude is only an optional swap-in.
 - Model calls start fresh: short summary plus a few journal lines. Hard daily limit.
 - Do not train on Claude outputs without checking Anthropic's terms.
 
