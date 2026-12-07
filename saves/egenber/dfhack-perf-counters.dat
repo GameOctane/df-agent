@@ -1,0 +1,169 @@
+Summary
+-------
+
+Measuring unpaused time only
+
+elapsed   393240 ms (6m 33s)
+ dfhack    11368 ms (  2.89% of elapsed)
+
+
+DFHack details
+--------------
+
+keybinding        1 ms (  0.01% of dfhack,   0.00% of elapsed)
+    update     3944 ms ( 34.69% of dfhack,   1.00% of elapsed)
+   overlay     7423 ms ( 65.30% of dfhack,   1.89% of elapsed)
+   zscreen        0 ms (  0.00% of dfhack,   0.00% of elapsed)
+
+
+Update details
+--------------
+
+  event manager       21 ms (  0.53% of update,   0.01% of elapsed)
+plugin onUpdate     3778 ms ( 95.79% of update,   0.96% of elapsed)
+     lua timers       24 ms (  0.61% of update,   0.01% of elapsed)
+
+
+Event manager per event type
+----------------------------
+
+              JOB_STARTED        3 ms ( 14.29% of event manager,   0.00% of elapsed)
+               UNIT_DEATH        1 ms (  4.76% of event manager,   0.00% of elapsed)
+            JOB_COMPLETED        1 ms (  4.76% of event manager,   0.00% of elapsed)
+
+                framework       16 ms ( 76.19% of event manager,   0.00% of elapsed)
+            all subtimers        5 ms ( 23.81% of event manager,   0.00% of elapsed)
+
+
+Event manager JOB_STARTED event per plugin
+------------------------------------------
+
+
+                framework        3 ms (100.00% of event type,   0.00% of elapsed)
+            all subtimers        0 ms (  0.00% of event type,   0.00% of elapsed)
+
+
+Update per plugin
+-----------------
+
+                  overlay     2658 ms ( 70.35% of update,   0.68% of elapsed)
+           preserve-rooms       35 ms (  0.93% of update,   0.01% of elapsed)
+     RemoteFortressReader       35 ms (  0.93% of update,   0.01% of elapsed)
+                logistics       28 ms (  0.74% of update,   0.01% of elapsed)
+               stonesense       25 ms (  0.66% of update,   0.01% of elapsed)
+             buildingplan       22 ms (  0.58% of update,   0.01% of elapsed)
+                  3dveins       22 ms (  0.58% of update,   0.01% of elapsed)
+              autobutcher       18 ms (  0.48% of update,   0.00% of elapsed)
+             pet-uncapper       17 ms (  0.45% of update,   0.00% of elapsed)
+   army-controller-sanity       17 ms (  0.45% of update,   0.00% of elapsed)
+                autolabor       15 ms (  0.40% of update,   0.00% of elapsed)
+           suspendmanager       14 ms (  0.37% of update,   0.00% of elapsed)
+              add-spatter       14 ms (  0.37% of update,   0.00% of elapsed)
+                 autochop       14 ms (  0.37% of update,   0.00% of elapsed)
+                luasocket       13 ms (  0.34% of update,   0.00% of elapsed)
+                 autoslab       13 ms (  0.34% of update,   0.00% of elapsed)
+                seedwatch       13 ms (  0.34% of update,   0.00% of elapsed)
+                   burrow       13 ms (  0.34% of update,   0.00% of elapsed)
+                     zone       12 ms (  0.32% of update,   0.00% of elapsed)
+                stockflow       12 ms (  0.32% of update,   0.00% of elapsed)
+                getplants       12 ms (  0.32% of update,   0.00% of elapsed)
+                    plant       12 ms (  0.32% of update,   0.00% of elapsed)
+             autoclothing       11 ms (  0.29% of update,   0.00% of elapsed)
+                  dig-now       11 ms (  0.29% of update,   0.00% of elapsed)
+                   tailor       11 ms (  0.29% of update,   0.00% of elapsed)
+                 dwarfvet       11 ms (  0.29% of update,   0.00% of elapsed)
+                nestboxes       10 ms (  0.26% of update,   0.00% of elapsed)
+                fastdwarf       10 ms (  0.26% of update,   0.00% of elapsed)
+         export-world-map       10 ms (  0.26% of update,   0.00% of elapsed)
+                   misery       10 ms (  0.26% of update,   0.00% of elapsed)
+              filltraffic       10 ms (  0.26% of update,   0.00% of elapsed)
+                   stocks       10 ms (  0.26% of update,   0.00% of elapsed)
+                 autofarm       10 ms (  0.26% of update,   0.00% of elapsed)
+                    debug       10 ms (  0.26% of update,   0.00% of elapsed)
+               stockpiles        9 ms (  0.24% of update,   0.00% of elapsed)
+                 autodump        9 ms (  0.24% of update,   0.00% of elapsed)
+                    probe        9 ms (  0.24% of update,   0.00% of elapsed)
+              autonestbox        9 ms (  0.24% of update,   0.00% of elapsed)
+                tiletypes        9 ms (  0.24% of update,   0.00% of elapsed)
+                     sort        9 ms (  0.24% of update,   0.00% of elapsed)
+                 spectate        9 ms (  0.24% of update,   0.00% of elapsed)
+               changeitem        9 ms (  0.24% of update,   0.00% of elapsed)
+                      dig        8 ms (  0.21% of update,   0.00% of elapsed)
+           preserve-tombs        8 ms (  0.21% of update,   0.00% of elapsed)
+               xlsxreader        8 ms (  0.21% of update,   0.00% of elapsed)
+                blueprint        8 ms (  0.21% of update,   0.00% of elapsed)
+                     lair        8 ms (  0.21% of update,   0.00% of elapsed)
+               cleanconst        8 ms (  0.21% of update,   0.00% of elapsed)
+               forceequip        8 ms (  0.21% of update,   0.00% of elapsed)
+                 showmood        8 ms (  0.21% of update,   0.00% of elapsed)
+                cxxrandom        8 ms (  0.21% of update,   0.00% of elapsed)
+             infinite-sky        7 ms (  0.19% of update,   0.00% of elapsed)
+                  regrass        7 ms (  0.19% of update,   0.00% of elapsed)
+               cleanowned        7 ms (  0.19% of update,   0.00% of elapsed)
+               timestream        7 ms (  0.19% of update,   0.00% of elapsed)
+                   design        7 ms (  0.19% of update,   0.00% of elapsed)
+              changelayer        7 ms (  0.19% of update,   0.00% of elapsed)
+                   reveal        7 ms (  0.19% of update,   0.00% of elapsed)
+                    tweak        7 ms (  0.19% of update,   0.00% of elapsed)
+            fix-occupancy        7 ms (  0.19% of update,   0.00% of elapsed)
+               changevein        7 ms (  0.19% of update,   0.00% of elapsed)
+                  aquifer        7 ms (  0.19% of update,   0.00% of elapsed)
+              strangemood        6 ms (  0.16% of update,   0.00% of elapsed)
+                 work-now        6 ms (  0.16% of update,   0.00% of elapsed)
+                  hotkeys        6 ms (  0.16% of update,   0.00% of elapsed)
+                  liquids        6 ms (  0.16% of update,   0.00% of elapsed)
+                   deramp        6 ms (  0.16% of update,   0.00% of elapsed)
+                    flows        5 ms (  0.13% of update,   0.00% of elapsed)
+                 tubefill        5 ms (  0.13% of update,   0.00% of elapsed)
+          smooth-movement        5 ms (  0.13% of update,   0.00% of elapsed)
+               cursecheck        5 ms (  0.13% of update,   0.00% of elapsed)
+               createitem        5 ms (  0.13% of update,   0.00% of elapsed)
+                   orders        4 ms (  0.11% of update,   0.00% of elapsed)
+               edgescroll        4 ms (  0.11% of update,   0.00% of elapsed)
+               prospector        4 ms (  0.11% of update,   0.00% of elapsed)
+                 eventful        4 ms (  0.11% of update,   0.00% of elapsed)
+                 cleaners        4 ms (  0.11% of update,   0.00% of elapsed)
+
+                framework      324 ms (  8.58% of update,   0.08% of elapsed)
+            all subtimers     3454 ms ( 91.42% of update,   0.88% of elapsed)
+
+
+State change per plugin
+-----------------------
+
+
+                framework     3778 ms (100.00% of update,   0.96% of elapsed)
+            all subtimers        0 ms (  0.00% of update,   0.00% of elapsed)
+
+
+Lua timer details
+-----------------
+
+
+                                    framework       24 ms (100.00% of lua timers,   0.01% of elapsed)
+                                all subtimers        0 ms (  0.00% of lua timers,   0.00% of elapsed)
+
+
+Overlay details
+---------------
+
+                           hotkeys.embarkmenu     2236 ms ( 30.12% of overlay,   0.57% of elapsed)
+                              confirm.overlay     1986 ms ( 26.75% of overlay,   0.51% of elapsed)
+                                   sort.world      370 ms (  4.98% of overlay,   0.09% of elapsed)
+                                    sort.info      344 ms (  4.63% of overlay,   0.09% of elapsed)
+                          sort.elevate_barony      238 ms (  3.21% of overlay,   0.06% of elapsed)
+                                  sort.places      220 ms (  2.96% of overlay,   0.06% of elapsed)
+                                    sort.slab      199 ms (  2.68% of overlay,   0.05% of elapsed)
+                       sort.location_selector      199 ms (  2.68% of overlay,   0.05% of elapsed)
+                              sort.candidates      180 ms (  2.42% of overlay,   0.05% of elapsed)
+                                 hotkeys.menu       54 ms (  0.73% of overlay,   0.01% of elapsed)
+     gui/settings-manager.embark_notification       19 ms (  0.26% of overlay,   0.00% of elapsed)
+                          gui/sitemap.toolbar       10 ms (  0.13% of overlay,   0.00% of elapsed)
+                 gui/civ-alert.big_red_button        7 ms (  0.09% of overlay,   0.00% of elapsed)
+                            sort.stress_icons        4 ms (  0.05% of overlay,   0.00% of elapsed)
+                              notes.map_notes        3 ms (  0.04% of overlay,   0.00% of elapsed)
+                             gui/notify.panel        3 ms (  0.04% of overlay,   0.00% of elapsed)
+                       suspendmanager.overlay        2 ms (  0.03% of overlay,   0.00% of elapsed)
+
+                                    framework     1349 ms ( 18.17% of overlay,   0.34% of elapsed)
+                                all subtimers     6074 ms ( 81.83% of overlay,   1.54% of elapsed)
