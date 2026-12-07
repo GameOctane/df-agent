@@ -48,3 +48,6 @@
 - A popup is an event for the decider, not just something to close. Today `run.py` only logs and closes it.
 - Caravan: depot, trade goods and hauling are rule work; what to buy is a decision (model or chat vote),
   with a deadline. Check what DFHack offers for the trade screen first.
+
+## References
+- Twitch Extensions: https://dev.twitch.tv/docs/extensions
