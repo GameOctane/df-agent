@@ -13,6 +13,8 @@ daily limit. The decider is swappable (rules, Claude, a local model, chat vote).
     ./df.sh start
     ./df.sh log
     ./df.sh run help
+    ./fort.py summary
+    ./fort.py watch
     ./df.sh stop
 
 Dwarf Fortress is downloaded at build time from Bay 12 Games and is not part of

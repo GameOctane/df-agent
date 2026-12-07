@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Usage: ./fort.py summary | watch [seconds between readings]"""
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parent
+SEASONS = ["spring", "summer", "autumn", "winter"]
+
+
+def sh(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=60).stdout
+
+
+def snapshot(since=-1):
+    out = sh(str(ROOT / "df.sh"), "run", "lua", "-f", "/opt/df/agent/snapshot.lua", str(since))
+    out = re.sub(r"\x1b\[[0-9;]*m", "", out)  # strip terminal colour codes
+    return json.loads(out[out.index("{"):out.rindex("}") + 1])
+
+
+def as_list(value):  # DFHack encodes an empty list as {}
+    return value or []
+
+
+def summary(s):
+    threats = as_list(s["threats"])
+    lines = [
+        f"Year {s['year']}, {SEASONS[s['tick'] // 100800]}",
+        f"Population {s['population']:>4}   Idle     {s['idle']:>5}",
+        f"Drink      {s['drink']:>4}   Meals    {s['meals']:>5}   Raw food {s['raw_food']:>5}",
+        f"Threats    {len(threats):>4}   Deaths   {len(as_list(s['dead'])):>5}",
+    ]
+    lines += [f"  ! {t}" for t in threats[:5]]
+    return "\n".join(lines)
+
+
+def watch(interval):
+    """Append everything that happens to runs/<container id>/events.jsonl."""
+    run = sh("docker", "inspect", "-f", "{{.Id}}", "df-agent")[:12]
+    folder = ROOT / "runs" / run
+    folder.mkdir(parents=True, exist_ok=True)
+    log, state = folder / "events.jsonl", folder / "state.json"
+    seen = json.loads(state.read_text()) if state.exists() else None
+    print(f"Logging to {log}  (Ctrl-C to stop)")
+    while True:
+        s = snapshot(seen["last_report"] if seen else -1)
+        dead = as_list(s["dead"])
+        new = []
+        if seen is None:  # first reading: record where we started, not old history
+            new.append({"type": "start", "year": s["year"], "tick": s["tick"],
+                        "population": s["population"], "earlier_deaths": len(dead)})
+        else:
+            new += [{"type": "announcement", **e} for e in as_list(s["events"])]
+            new += [{"type": "death", "year": s["year"], "tick": s["tick"], **d}
+                    for d in dead if d["id"] not in seen["dead"]]
+        with log.open("a") as f:
+            for event in new:
+                f.write(json.dumps(event, ensure_ascii=False) + "\n")
+        seen = {"last_report": s["last_report"], "dead": [d["id"] for d in dead]}
+        state.write_text(json.dumps(seen))
+        time.sleep(interval)
+
+
+if __name__ == "__main__":
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    if command == "summary":
+        print(summary(snapshot()))
+    elif command == "watch":
+        try:
+            watch(float(sys.argv[2]) if len(sys.argv) > 2 else 5)
+        except KeyboardInterrupt:
+            pass
+    else:
+        sys.exit(__doc__)

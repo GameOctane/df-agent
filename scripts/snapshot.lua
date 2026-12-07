@@ -1,0 +1,61 @@
+-- Runs inside the game. Prints one line of JSON describing the fort.
+-- Argument: id of the last announcement already logged (-1 on the first call).
+local json = require('json')
+local since = tonumber(({...})[1]) or -1
+local function name(u) return dfhack.df2utf(dfhack.units.getReadableName(u)) end
+
+local citizens, idle = dfhack.units.getCitizens(), 0
+for _, u in ipairs(citizens) do
+    if not u.job.current_job then idle = idle + 1 end
+end
+
+-- Count usable items of one kind (a stack of 5 drinks counts as 5).
+local function count(kind)
+    local n = 0
+    for _, item in ipairs(df.global.world.items.other[kind]) do
+        local f = item.flags
+        if not (f.rotten or f.trader or f.forbid or f.dump or f.garbage_collect
+                or f.removed or f.hostile) then
+            n = n + item:getStackSize()
+        end
+    end
+    return n
+end
+
+-- Only what a player could see: no peeking at hidden creatures.
+local threats = {}
+for _, u in ipairs(df.global.world.units.active) do
+    if dfhack.units.isAlive(u) and dfhack.units.isDanger(u)
+            and not dfhack.units.isHidden(u) and not u.flags1.caged
+            and not dfhack.units.isCitizen(u) then
+        threats[#threats + 1] = name(u)
+    end
+end
+
+local dead = {}
+for _, u in ipairs(df.global.world.units.all) do
+    if dfhack.units.isDead(u) and dfhack.units.isOwnGroup(u) then
+        dead[#dead + 1] = {id = u.id, name = name(u),
+                           cause = df.death_type[u.counters.death_cause] or 'unknown'}
+    end
+end
+
+local events, last = {}, since
+local reports = df.global.world.status.reports
+for _, r in ipairs(reports) do
+    if since >= 0 and r.id > since then
+        events[#events + 1] = {year = r.year, tick = r.time, text = dfhack.df2utf(r.text)}
+    end
+    last = math.max(last, r.id)
+end
+
+print(json.encode({
+    year = df.global.cur_year, tick = df.global.cur_year_tick,
+    paused = df.global.pause_state,
+    population = #citizens, idle = idle,
+    drink = count('DRINK'), meals = count('FOOD'),
+    raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
+               + count('EGG') + count('PLANT_GROWTH'),
+    threats = threats, dead = dead,
+    events = events, last_report = last,
+}, {pretty = false}))
