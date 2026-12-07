@@ -58,3 +58,11 @@
 |---|---|---|---|
 | none | 9 | 11 | 196 of 336 |
 | basic | 18 | 0 | 0 |
+- Rerun of `none` with causes recorded: 19 deaths, 3 alive; recorded causes were all HUNGER.
+
+## Local model trial (2026-12-07)
+- `qwen3:8b` in Ollama (container `df-ollama`, 6 cores, bound to 127.0.0.1): about 3 tokens/s, about 40 s
+  per highlights page once loaded, about 6 GB memory. `./chronicle/write.py chronicle/egenber-facts.txt`
+- In 3 takes it got facts wrong or invented them (wrong death counts, "from the north", a made-up cause
+  and effect). Not safe to publish unchecked. Next: one event per call, check names and numbers in code,
+  and compare another model.
