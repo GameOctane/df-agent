@@ -82,3 +82,9 @@
   (survival per attempt, the evidence it improves). Build as a plain web page first.
 - Look: keep the classic text graphics (decided 2026-12-07). Make it readable with camera, zoom and labels, not a tileset.
 - `basic` with farm, 2 years, one run: 7 -> 18 dwarves, 0 deaths, 0 days without drink, lowest drink 27, lowest food 60.
+
+## Next (chosen 2026-12-07): new dangers, then viewer curve balls
+1. Defences: wall, drawbridge, lever, and a rule for when to raise it.
+2. One danger that can be triggered on purpose (check DFHack can; create-unit crashed).
+3. Lesson from it. 4. Channel points trigger the same dangers (needs Affiliate/Partner and app authorisation).
+- Also pending: reload last save after a crash (twice, then new fort); enable deploy/*.service when approved.
