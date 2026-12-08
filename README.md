@@ -1,75 +1,78 @@
-# df-agent
+# df-agent: a clueless overseer
 
-An open-source agent that plays Dwarf Fortress, headless, on a Linux box. Early days.
+A small AI model runs a Dwarf Fortress fort. Nobody tells it how to play. It writes its own rulebook,
+follows it, rewrites it when things go wrong, and carries it into the next fort after everyone dies.
+The goal it is given: survive as long as possible. It is slow, it is often wrong, and that is the point.
 
-<img src="docs/images/egenber.png" alt="The Egenber camp: wagon, two workshops and dwarves gathering plants" width="540">
+Built for a Twitch stream ([GameOctane](https://www.twitch.tv/gameoctane)), for fun.
 
-<sub>Egenber, the test embark, shortly after the starter rules built a carpenter and a still.</sub>
+## Follow along
 
-Plain code does the routine work. Later a model will be called only for events, with a hard
-daily limit, and eventually Twitch chat will get a say.
+- [Memorials](docs/memorials/README.md): a graveyard for every fort it loses
+- [Results so far](docs/overseer-results.md): what the early tests showed, mistakes included
+- [Notes and plans](docs/plan.md): what we are trying, and ideas for later
+
+## How it learns
 
 ```
-game (DF + DFHack) -> summary -> decider -> action -> game
+look at the fort -> run its own rules and next procedure step -> if the book has nothing, ask the model
+        ^                                                                       |
+        +------------------------- two game weeks pass <------------------------+
 ```
 
-## Status
+It rethinks its rulebook when something goes wrong (a death, nothing left to drink) and when a fort
+ends. The rulebook has two parts: a **procedure** for a new fort and **standing rules** such as "when
+drink is below 10, gather". Once written, these run without asking the model.
 
-| Piece | State |
-|---|---|
-| Headless game in Docker | Works |
-| Fort summary and event log | Works |
-| Actions: pause, brew, barrels, cook, gates, blueprints | Works, with the caveats in [docs/plan.md](docs/plan.md) |
-| Survival test harness | Works. First year: do-nothing lost 11 dwarves, starter rules lost none (one run each) |
-| Starter rules | Early: wood, still, carpenter, gathering, brewing, a small farm. No bedrooms or defence yet |
-| Model decider, chat, stream | Not started |
+The model is not trained or fine-tuned. What it learns lives in the rulebook and a notebook of troubles.
 
-## Quick start
+### What it is given, and what it is not
 
-You need Linux (x86-64), Docker and Python 3. Only Linux is tested; Windows with Docker Desktop and
-WSL2 might work. The game is downloaded when the image is built.
+- It sees facts a player could see: counts, complaints, announcements. No advice on how to play.
+- It chooses from a list of actions that are possible right now, written by us. That list is far
+  smaller than what a human player can do, and it can only write rules using those actions.
+- Our code handles some chores itself, such as picking a crop for a farm plot and closing message boxes.
+
+So "nobody taught it" means no strategy, not no help at all.
+
+## On stream
+
+720p overlay with a symbol key and its current rulebook, a camera that goes looking for trouble, a
+synthetic voice reading its thoughts with subtitles, and a memorial when a fort falls.
+
+Chat commands: `!why`, `!rules`, `!deaths`, `!git`. Chat cannot give orders, and the model never reads chat.
+
+## Running it
+
+You need Linux (x86-64), Docker, Python 3 with Pillow, and ffmpeg. No GPU: answers take a minute or
+more on four CPU cores. Only one machine has ever run this, so expect rough edges.
 
 ```bash
-./df.sh build
-./df.sh start        # loads the built-in test fort; give it a minute
-./fort.py summary
+./df.sh build                          # downloads the game into a headless image
+docker run -d --name df-ollama -p 127.0.0.1:11434:11434 -v df-ollama:/root/.ollama ollama/ollama
+docker exec df-ollama ollama pull gemma4:12b
+DF_NAME=df-lab ./overseer.py --model gemma4:12b
 ```
 
-```
-Year 7, winter
-Population   78   Idle        28
-Drink      3075   Meals     1583   Raw food  1212
-Threats       0   Deaths       0
-```
+To record the whole show to a file, also run `docker build -t df-tts tts` and put some mp3s in `music/`:
 
 ```bash
-./fort.py watch      # log events to runs/
-./fort.py do gates   # see ./fort.py for all actions
-./df.sh stop
+./show.py 900 runs/video/test.mp4
 ```
 
-## Measuring a decider
-
-```bash
-./run.py none     # baseline: do nothing
-./run.py basic    # starter rules
-```
-
-Both start from the included fresh embark, `saves/egenber/`: seven dwarves on day one. To use your
-own, put the folder containing `world.sav` in `saves/NAME/` and add `--fort NAME`.
+`./show.py --live` broadcasts to Twitch; see [docs/twitch.md](docs/twitch.md).
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `df.sh` | Build, start and stop the game |
-| `fort.py` | Summary, event log, actions |
-| `rules.py` | Deciders: summary in, actions out |
-| `run.py` | Survival test harness |
-| `scripts/` | Lua that runs inside the game; `act.lua` is the full list of what an agent may change |
-| `blueprints/` | Quickfort blueprints |
-| `docker/` | Headless game image |
-| `docs/` | [Plan](docs/plan.md) and [prior art](docs/prior-art.md) |
+| `overseer.py` | The loop: look, act, ask, remember |
+| `rulebook.py` | The rulebook it writes |
+| `scripts/` | Lua inside the game: what it can see and do |
+| `show.py`, `overlay.py`, `voice.py`, `chat.py` | The stream |
+| `df.sh`, `docker/` | The headless game |
+| `fort.py`, `rules.py`, `run.py` | An earlier fort run by fixed rules, and its survival test |
+| `extension/`, `relay/`, `chronicle/` | A Twitch extension and chronicle from that earlier fort, not yet updated |
 
 ## Safety
 
@@ -78,9 +81,14 @@ loosens Docker's sandbox, so run it only on a machine where you accept that.
 
 ## Credits and license
 
+Much of the code was written with [Claude Code](https://claude.com/claude-code). The model that plays
+the game is Gemma, running locally.
+
 Code is [MIT](LICENSE). `docker/autoload.lua` comes from
 [alexanderolvera/dfhack-mcp](https://github.com/alexanderolvera/dfhack-mcp) (ISC, see `third_party/`).
-Built on [DFHack](https://github.com/DFHack/dfhack).
+Built on [DFHack](https://github.com/DFHack/dfhack). Artwork credits are in
+[chronicle/art/CREDITS.md](chronicle/art/CREDITS.md). Stream music is by Alexander Nakarada
+(CC BY 4.0), not included here.
 
 Dwarf Fortress is by [Bay 12 Games](https://www.bay12games.com/dwarves/). It is not part of this
 repository's license, and this project is not affiliated with them. `saves/egenber/` is game data
