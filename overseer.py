@@ -285,15 +285,21 @@ def review(model, book, why, seen, snap, journal, lessons, day):
 # --- the game ------------------------------------------------------------------------------
 
 @contextlib.contextmanager
-def kept_running(on):
-    """While the model thinks, close announcement boxes and keep the game unpaused (stream mode)."""
+def kept_running(on, wiped=None):
+    """While the model thinks, close announcement boxes and keep the game unpaused (stream mode).
+
+    wiped(snapshot) is called as soon as nobody is left, so the show need not wait for the thinking."""
     stop = threading.Event()
 
     def keep():
         while not stop.wait(1):
             try:
                 fort.act("popups")  # a box can freeze the game without pausing it
-                if fort.snapshot()["paused"]:
+                s = fort.snapshot()
+                if wiped and not s["population"]:
+                    wiped(s)
+                    return
+                if s["paused"]:
                     fort.act("unpause")
             except (subprocess.SubprocessError, ValueError):
                 pass  # try again in a moment
@@ -437,6 +443,15 @@ def main():
                 log.write(json.dumps(row, ensure_ascii=False) + "\n")
                 log.flush()
 
+            told = set()  # deaths already written down while the model was still thinking
+
+            def wiped(s):
+                known = {d["id"] for d in fort.as_list(snap["dead"])}
+                new = [d for d in fort.as_list(s["dead"]) if d["id"] not in known]
+                told.update(d["id"] for d in new)
+                record(day=(when(s) - start) // DAY, changed="".join(f"; {d['name']} DIED ({d['cause']})" for d in new),
+                       population=0)
+
             saved_at = 0.0
             while ((not args.years or when(snap) - start < args.years * YEAR)
                    and (not args.turns or turn < last_turn)):
@@ -466,7 +481,7 @@ def main():
                 if step:
                     auto += do("procedure", step, "next step")
                 elif not moves:
-                    with kept_running(args.stream):
+                    with kept_running(args.stream, wiped):
                         index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news)
                     do("thought" if model else "random", seen["options"][index], why)
                     asked_for += 1
@@ -481,7 +496,8 @@ def main():
                 what = changes(seen, after, events)
                 deaths = [d for d in fort.as_list(snap["dead"]) if d["id"] not in dead_before]
                 for d in deaths:
-                    what += f"; {d['name']} DIED ({d['cause']})"
+                    if d["id"] not in told:
+                        what += f"; {d['name']} DIED ({d['cause']})"
                 before, seen = seen, after
                 news = [e for e in dict.fromkeys(events) if "cancels " not in e][-5:]
                 journal.append(f"day {day}: {', '.join(moves) or 'nothing'} -> {what}")
@@ -504,7 +520,7 @@ def main():
                     fresh = [t for t in found if t not in rethought]
                     if fresh:
                         why = "; ".join(fresh)
-                        with kept_running(args.stream):
+                        with kept_running(args.stream, wiped):
                             thought = review(model, pages, why, seen, snap, journal, lessons_for_prompt(book), day)
                         if thought is not None:
                             rethought.update(fresh)
