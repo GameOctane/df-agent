@@ -30,6 +30,9 @@ COPY entrypoint.sh /entrypoint.sh
 # For screenshots of, and clicks on, the fake monitor.
 RUN apt-get update && apt-get install -y --no-install-recommends imagemagick xdotool && rm -rf /var/lib/apt/lists/*
 
+# For recording and streaming the picture, with a font for the overlay.
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+
 # Run the game as an ordinary user, not root.
 RUN useradd -u 10001 -d /data df && chown -R df /data /opt/df
 USER df
