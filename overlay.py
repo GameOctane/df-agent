@@ -7,6 +7,7 @@ Music from music/ and the overseer's voice (voice.py) are mixed in. The key is r
 beside overseer.py.
 """
 import io
+import itertools
 import json
 import pathlib
 import random
@@ -109,16 +110,16 @@ def side(draw, rows, book, dead):
     heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
     if not book["procedure"] and not book["rules"]:
         say("Blank. Nothing has gone wrong yet.", 15, 2, FADED)
-    for number, action in enumerate(book["procedure"][:6], 1):
-        say(f"{number}. {rulebook.describe(action)}", 15)
-    for rule in book["rules"][:4]:
+    steps = [(action, len(list(same))) for action, same in itertools.groupby(book["procedure"])]
+    for number, (action, times) in enumerate(steps[:5], 1):
+        say(f"{number}. {rulebook.describe(action)}" + (f"  \u00d7{times}" if times > 1 else ""), 15)
+    if len(steps) > 5:
+        say(f"...and {len(steps) - 5} more steps", 13, 1, FADED)
+    for rule in book["rules"][:3]:
         say(f"\u2022 if {rule['stat']} {rule['is']} {rule['number']}: {rulebook.describe(rule['do'])}", 15)
-    thought = next((r for r in reversed(rows) if r.get("thought")), None)
-    if thought:
-        say(f'"{thought["thought"]}"', 14, 4, FADED)
     y += 10
     heading(f"THE FALLEN  \u00b7  {len(dead)}")
-    for d in dead[-4:]:
+    for d in dead[-2:]:
         say(f"\u2020 {d['name'].split(',')[0]}, {d['cause'].lower()}", 15)
     if not dead:
         say("Nobody. Yet.", 15, 1, FADED)
@@ -213,10 +214,18 @@ def skin(number, day, s, rows, book, caption, found=()):
     return image
 
 
-def put_image(image):
+def put_image(surround, subtitle=""):
     left, top, width, height = GAME
-    image = image.convert("RGBA")
+    image = surround.convert("RGBA")
     image.paste((0, 0, 0, 0), (left, top, left + width, top + height))  # the window onto the fort
+    if subtitle:
+        draw, face = ImageDraw.Draw(image), font(22, True)
+        text = wrap(subtitle, face, width - 80, 4)
+        y = top + height - 16 - 30 * len(text)
+        draw.rounded_rectangle((left + 20, y - 10, left + width - 20, top + height - 8), 12, fill=(16, 10, 6, 220))
+        for line in text:
+            draw.text((left + width // 2, y), line, font=face, fill=CREAM, anchor="ma")
+            y += 30
     data = io.BytesIO()
     image.save(data, "PNG", compress_level=1)
     subprocess.run(["docker", "exec", "-i", fort.NAME, "sh", "-c", "cat > /tmp/skin.new && mv /tmp/skin.new /tmp/skin.png"],
@@ -228,7 +237,7 @@ def update(number):
     out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua")
     caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
     time.sleep(0.5)  # let the game redraw after the camera moves
-    put_image(skin(number, today(s), s, log_rows(), rulebook.load(), caption, symbols()))
+    return skin(number, today(s), s, log_rows(), rulebook.load(), caption, symbols())
 
 
 def filters():
@@ -267,7 +276,8 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         target = ["-t", str(seconds), "-f", "mp4", str(out)]
     number = json.loads((HOME / "notebook.json").read_text())["forts"] if (HOME / "notebook.json").exists() else 1
-    update(number)
+    surround = update(number)
+    put_image(surround)
     # The game's container has no network: it makes the picture, and this machine adds sound and sends it.
     picture = subprocess.Popen(["docker", "exec", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
                                 "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15",
@@ -291,10 +301,17 @@ def main():
                                "-ar", "44100", "-ac", "2", *target], stdin=picture.stdout)
     picture.stdout.close()
     try:
+        refreshed, subtitle = time.monotonic(), ""
         while sender.poll() is None:
-            time.sleep(5)
+            time.sleep(0.3)
+            stale = time.monotonic() - refreshed >= 5
+            if not stale and speaker.caption == subtitle:
+                continue
             try:
-                update(number)
+                if stale:
+                    surround, refreshed = update(number), time.monotonic()
+                subtitle = speaker.caption
+                put_image(surround, subtitle)
             except (subprocess.SubprocessError, ValueError):
                 pass  # the game is busy saving or loading
     finally:

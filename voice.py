@@ -51,6 +51,7 @@ class Speaker:
         self.pipe.unlink(missing_ok=True)
         os.mkfifo(self.pipe)
         self.read_rows, self.pending, self.stop = read_rows, b"", threading.Event()
+        self.caption = ""  # the words being spoken right now, for subtitles
         # say only the latest line from before we started
         self.heard = max(len(lines(read_rows())) - 1, 0)
         for work in (self._feed, self._prepare):
@@ -68,7 +69,8 @@ class Speaker:
             if text in said[max(self.heard - 6, 0):self.heard - 1]:
                 continue  # do not repeat itself
             try:
-                self.pending = synthesize(text)
+                sound = synthesize(text)
+                self.caption, self.pending = text, sound
             except (subprocess.SubprocessError, OSError, wave.Error) as error:
                 print(f"(voice failed: {type(error).__name__})", flush=True)
 
@@ -79,6 +81,8 @@ class Speaker:
                 due = time.monotonic()
                 while not self.stop.is_set():
                     sound, self.pending = self.pending[:chunk], self.pending[chunk:]
+                    if not sound:
+                        self.caption = ""
                     out.write(sound.ljust(chunk, b"\0"))
                     due += 0.1
                     time.sleep(max(due - time.monotonic(), 0))
