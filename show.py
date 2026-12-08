@@ -84,7 +84,7 @@ def main():
                 next_try = time.monotonic() + min(20 * 2 ** failures, 600)
                 print(f"fort run ended (code {game.returncode})", flush=True)
                 game = None
-                if live:  # rehearsals do not go into the record
+                if live and not os.environ.get("NO_MEMORIALS"):  # rehearsals do not go into the record
                     publish_memorial()
             if not game and time.monotonic() >= next_try and not out_of_calls():
                 ollama_up()
