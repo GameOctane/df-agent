@@ -14,6 +14,7 @@ from overseer import english
 
 VOICE = "kokoro:am_onyx"
 RATE = 24000  # what Kokoro produces
+DELAY = 4.8   # seconds the picture runs behind the sound, measured; the voice waits for it
 FOLDER = fort.ROOT / "runs" / "voices"
 
 
@@ -70,7 +71,8 @@ class Speaker:
                 continue  # do not repeat itself
             try:
                 sound = synthesize(text)
-                self.caption, self.pending = text, sound
+                wait = bytes(int(DELAY * RATE) * 2)
+                self.caption, self.pending = text, wait + sound
             except (subprocess.SubprocessError, OSError, wave.Error) as error:
                 print(f"(voice failed: {type(error).__name__})", flush=True)
 
@@ -81,7 +83,8 @@ class Speaker:
                 due = time.monotonic()
                 while not self.stop.is_set():
                     sound, self.pending = self.pending[:chunk], self.pending[chunk:]
-                    if not sound:
+                    # the words leave the screen late by DELAY too, so clear them that much early
+                    if len(self.pending) <= int(DELAY * RATE) * 2:
                         self.caption = ""
                     out.write(sound.ljust(chunk, b"\0"))
                     due += 0.1

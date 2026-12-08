@@ -14,6 +14,7 @@ import random
 import re
 import subprocess
 import sys
+import threading
 import time
 
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont
@@ -214,6 +215,23 @@ def skin(number, day, s, rows, book, caption, found=()):
     return image
 
 
+frame = [b""]  # the surround as it should look now, sent to ffmpeg several times a second
+IMAGE_RATE = 4
+
+
+def send_images(pipe):
+    """Push the current surround in real time, so it never drifts behind the fort picture."""
+    due = time.monotonic()
+    try:
+        while True:
+            pipe.write(frame[0])
+            pipe.flush()
+            due += 1 / IMAGE_RATE
+            time.sleep(max(due - time.monotonic(), 0))
+    except (BrokenPipeError, ValueError):
+        pass  # the picture has stopped
+
+
 def put_image(surround, subtitle=""):
     left, top, width, height = GAME
     image = surround.convert("RGBA")
@@ -228,8 +246,7 @@ def put_image(surround, subtitle=""):
             y += 30
     data = io.BytesIO()
     image.save(data, "PNG", compress_level=1)
-    subprocess.run(["docker", "exec", "-i", fort.NAME, "sh", "-c", "cat > /tmp/skin.new && mv /tmp/skin.new /tmp/skin.png"],
-                   input=data.getvalue(), check=True)
+    frame[0] = data.getvalue()
 
 
 def update(number):
@@ -279,25 +296,31 @@ def main():
     surround = update(number)
     put_image(surround)
     # The game's container has no network: it makes the picture, and this machine adds sound and sends it.
-    picture = subprocess.Popen(["docker", "exec", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
+    picture = subprocess.Popen(["docker", "exec", "-i", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
                                 "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15",
                                 "-video_size", "1600x1200", "-i", ":99",
-                                "-re", "-thread_queue_size", "1", "-f", "image2", "-loop", "1", "-framerate", "2", "-i", "/tmp/skin.png",
+                                "-thread_queue_size", "4", "-probesize", "32", "-analyzeduration", "0",
+                                "-f", "image2pipe", "-framerate", str(IMAGE_RATE), "-c:v", "png", "-i", "-",
                                 "-filter_complex", filters(), "-r", "30",
-                                "-c:v", "libx264", "-preset", "veryfast", "-b:v", "2500k", "-maxrate", "2500k",
+                                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-b:v", "2500k", "-maxrate", "2500k",
                                 "-bufsize", "5000k", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-                                "-pix_fmt", "yuv420p", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
+                                "-pix_fmt", "yuv420p", "-f", "mpegts", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    threading.Thread(target=send_images, args=(picture.stdin,), daemon=True).start()
     speaker = voice.Speaker(log_rows)
     # the music ducks whenever the voice speaks
-    mix = ("[2:a]aresample=44100,asplit[say][key];[1:a]volume=0.25[music];"
+    mix = ("[1:a]aresample=44100,asplit[say][key];[0:a]volume=0.25[music];"
            "[music][key]sidechaincompress=threshold=0.01:ratio=20:attack=100:release=800[quiet];"
            "[quiet][say]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9[sound]")
+    # The sound inputs are listed first so their clock starts with the picture's. Listed after it, they
+    # opened seconds late and the voice ran ahead of its subtitles.
     sender = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                               "-thread_queue_size", "1024", "-i", "-",
                                "-re", "-stream_loop", "-1", "-f", "concat", "-safe", "0", "-i", playlist(),
-                               "-thread_queue_size", "64", "-f", "s16le", "-ar", str(voice.RATE), "-ac", "1",
-                               "-i", str(speaker.pipe),
-                               "-filter_complex", mix, "-map", "0:v", "-map", "[sound]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+                               "-thread_queue_size", "64", "-probesize", "32", "-analyzeduration", "0",
+                               "-f", "s16le", "-ar", str(voice.RATE), "-ac", "1", "-i", str(speaker.pipe),
+                               "-thread_queue_size", "1024", "-probesize", "200000", "-analyzeduration", "500000",
+                               "-f", "mpegts", "-i", "-",
+                               "-filter_complex", mix, "-map", "2:v", "-map", "[sound]", "-c:v", "copy",
+                               "-c:a", "aac", "-b:a", "128k",
                                "-ar", "44100", "-ac", "2", *target], stdin=picture.stdout)
     picture.stdout.close()
     try:
