@@ -167,3 +167,9 @@ Retire a fort after N game years and start on a new map (user floated 1000, depe
 - Candidates: Alexander Nakarada (CC BY 4.0), Scott Buckley (CC BY 4.0), RandomMind on OpenGameArt (CC0, unverified).
 - 2026-12-08: Nakarada tracks downloaded to music/ (not in git), credits in music/CREDITS.md; put the credit in a
   Twitch panel before streaming. Scott Buckley's site refused automated requests: download by hand if wanted.
+
+## Stream limit (user, 2026-12-08)
+720p maximum.
+
+## Rehearsal fort 1 (started 2026-12-08)
+Blank rulebook and notebook. Wipe runs/overseer/ before going live.
