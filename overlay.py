@@ -17,7 +17,7 @@ import sys
 import threading
 import time
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+from PIL import ImageOps, Image, ImageDraw, ImageEnhance, ImageFont
 
 import fort
 import rulebook
@@ -316,56 +316,54 @@ def fallen(rows):
 
 
 CAUSES = {"hunger": "starved", "thirst": "died of thirst", "bleed": "bled to death", "drown": "drowned"}
+BACKDROP = fort.ROOT / "chronicle" / "art" / "isle.jpg"
 STONE, STONE_LIGHT, CHISEL = (92, 92, 100), (128, 128, 136), (28, 28, 34)
 
 
 def memorial(number, lost, subtitle=""):
     """A graveyard for a fallen fort: a stone for each dwarf, and what the overseer made of it."""
     days, dead, thought = lost
-    image = Image.new("RGB", (1280, 720))
+    painting = Image.open(BACKDROP).convert("RGB")
+    image = ImageOps.fit(painting, (1280, 720), centering=(0.5, 0.5))
+    # darker at the top and bottom, where the words are
+    shade = Image.new("L", (1, 720))
+    for y in range(720):
+        shade.putpixel((0, y), int(max(170 * (1 - y / 190), 200 * (y - 430) / 150 if y > 430 else 0, 45)))
+    image.paste((6, 5, 8), (0, 0), shade.resize((1280, 720)).point(lambda v: min(v, 215)))
     draw = ImageDraw.Draw(image)
-    for y in range(720):  # dusk
-        k = y / 720
-        draw.line((0, y, 1280, y), fill=(int(12 + 36 * k), int(10 + 18 * k), int(30 + 12 * k)))
-    stars = random.Random(number)  # the same sky every time this fort is shown
-    for _ in range(140):
-        x, y, v = stars.randrange(1280), stars.randrange(420), stars.randrange(110, 230)
-        draw.point((x, y), fill=(v, v, v))
-    draw.ellipse((1130, 34, 1200, 104), fill=(226, 222, 196))  # moon, with a bite out of it
-    draw.ellipse((1110, 24, 1178, 92), fill=(15, 12, 31))
-    draw.rectangle((0, 462, 1280, 720), fill=(20, 24, 16))
 
     def centred(x, y, text, size, bold=False, colour=CREAM):
         draw.text((x, y), text, font=font(size, bold), fill=colour, anchor="mm")
 
-    centred(640, 52, f"Here Lies Fort {number}", 50, True, GOLD)
-    centred(640, 104, f"It stood for {days} days. {len(dead)} dwarves did not leave it.", 22)
+    def title(y, text, size, bold, colour):
+        draw.text((640, y), text, font=font(size, bold), fill=colour, anchor="mm", stroke_width=3, stroke_fill=(10, 8, 6))
+
+    title(52, f"Here Lies Fort {number}", 54, True, GOLD)
+    title(106, f"It stood for {days} days. {len(dead)} dwarves did not leave it.", 23, False, CREAM)
 
     shown = dead[-14:]
-    rows = [shown[:7], shown[7:]]
-    for r, row in enumerate(x for x in rows if x):
-        base = (290 if shown[7:] else 370) + 172 * r
+    rows = [row for row in (shown[:7], shown[7:]) if row]
+    for r, row in enumerate(rows):
+        base = 522 - 118 * (len(rows) - 1 - r)
         for i, (name, cause, day) in enumerate(row):
-            x = 640 + int((i - (len(row) - 1) / 2) * 172)
-            draw.ellipse((x - 82, base - 10, x + 82, base + 12), fill=(10, 14, 8))
-            draw.rounded_rectangle((x - 70, base - 146, x + 70, base), 58, fill=STONE_LIGHT, corners=(True, True, False, False))
-            draw.rounded_rectangle((x - 65, base - 140, x + 70, base), 54, fill=STONE, corners=(True, True, False, False))
-            draw.line((x - 9, base - 100, x + 8, base - 126), fill=CHISEL, width=5)  # a pickaxe
-            draw.arc((x - 18, base - 130, x + 18, base - 96), 232, 22, fill=CHISEL, width=5)
+            x = 640 + int((i - (len(row) - 1) / 2) * 164)
+            draw.ellipse((x - 76, base - 8, x + 76, base + 9), fill=(8, 9, 6))
+            draw.rounded_rectangle((x - 68, base - 108, x + 68, base), 40, fill=STONE_LIGHT, corners=(True, True, False, False))
+            draw.rounded_rectangle((x - 64, base - 103, x + 68, base), 37, fill=STONE, corners=(True, True, False, False))
             size = 19
-            while size > 12 and font(size, True).getlength(name) > 124:
+            while size > 12 and font(size, True).getlength(name) > 120:
                 size -= 1
-            centred(x, base - 76, name, size, True, (245, 240, 225))
-            centred(x, base - 50, CAUSES.get(cause, cause), 14, False, (225, 220, 205))
-            centred(x, base - 26, f"day {day}", 13, False, CHISEL)
+            centred(x, base - 72, name, size, True, (245, 240, 225))
+            centred(x, base - 46, CAUSES.get(cause, cause), 14, False, (225, 220, 205))
+            centred(x, base - 22, f"day {day}", 13, False, CHISEL)
     if len(dead) > len(shown):
-        centred(640, 128, f"({len(dead) - len(shown)} more lie unmarked)", 15)
+        title(136, f"({len(dead) - len(shown)} more lie unmarked)", 15, False, CREAM)
 
-    draw.rounded_rectangle((90, 484, 1190, 700), 14, fill=(30, 20, 12), outline=GOLD_DARK, width=3)
+    draw.rounded_rectangle((90, 540, 1190, 708), 14, fill=(30, 20, 12), outline=GOLD_DARK, width=3)
     words = subtitle or thought
-    centred(640, 512, "WHAT IT TOOK FROM THIS" if words else "The overseer is thinking about what went wrong.", 22, True, GOLD)
-    for i, line in enumerate(wrap(words, font(21), 1040, 5) if words else []):
-        centred(640, 550 + 30 * i, line, 21)
+    centred(640, 564, "WHAT IT TOOK FROM THIS" if words else "The overseer is thinking about what went wrong.", 22, True, GOLD)
+    for i, line in enumerate(wrap(words, font(19), 1050, 4) if words else []):
+        centred(640, 596 + 27 * i, line, 19)
     return image
 
 
