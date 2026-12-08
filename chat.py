@@ -58,8 +58,15 @@ def listen(token, name, channel):
                     except (OSError, ValueError, KeyError) as error:  # records mid-write
                         print(f"(chat reply failed: {type(error).__name__})", flush=True)
                         continue
+                    if f" JOIN #{channel}" in line:
+                        print(f"chat: joined #{channel}", flush=True)
+                    if " NOTICE " in line:  # why Twitch refused a message
+                        print(f"chat: {line.split(' NOTICE ', 1)[1]}", flush=True)
                     if reply:
                         send(reply)
+                        if reply.startswith("PRIVMSG"):
+                            word = line.rsplit(" :", 1)[-1].split()[0]
+                            print(f"{time.strftime('%T')} chat: answered {word}", flush=True)
 
 
 def main():
