@@ -105,3 +105,12 @@ Wanted: learn from no food or drink, upset dwarves, no defences, etc. Done: deat
 food/drink. Recorded without remedy: unhappy dwarves, violent deaths. Next: describe each Dreamfort stage
 (cost, requirement, purpose), a swappable chooser (script, rules, notebook, local model, poll), remedies =
 dining hall/bedrooms for unhappiness, walls/gates for raids; compare forts per chooser.
+
+## The vision (user, 2026-12-07) — supersedes the scripted-fort direction
+Our own agent that starts clueless and learns Dwarf Fortress by failing, in public. Goal given to it:
+survive as long as possible. No pre-built designs: it gets the map, the complaints, the basic verbs and the
+rules/wiki, then chooses. Failure and comedy are wanted. Later reuse for another game (OpenTTD).
+Proposed first step ("clueless overseer"): pause; read complaints, stocks and a small text map; a local model
+picks one of about six primitive actions (dig a room WxH at a place, place furniture, build a workshop, make an
+item, farm, gather); run a few days; record what changed; keep lessons in the notebook that the next choice
+reads. Main risk: so inept that nothing happens. Test for that first.
