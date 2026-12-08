@@ -13,7 +13,7 @@ def lines(rows):
     previous, dead, done, season, brewed = None, set(), set(), None, 0
     for row in rows:
         when = (row["year"], row["tick"] // 100800)
-        if "popup" in row:
+        if "population" not in row:
             continue
         if when != season:
             if brewed:

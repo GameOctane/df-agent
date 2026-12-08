@@ -121,3 +121,6 @@ Order: (1) a standard "fort story" export file, (2) our own page (Railway or Git
 by GitHub pull request, reviewed by a human, (4) uploads on the site only once moderation, limits and a
 removal route exist. Show claims as self-reported unless the run can be reproduced.
 - Setup option: "share your fort stories?" default No; show exactly what is sent; strip viewer names; nickname only; deletion route; rate limits; review before public; update privacy page first.
+- A shared story has two layers: a scorecard (days, deaths, lessons in order) and the full saga (who did what,
+  what was tried and why, good and bad calls). Announcements are now logged by run.py (from 2026-12-07);
+  combat blow-by-blow needs condensing. Viewer names are stripped before sharing.

@@ -78,7 +78,12 @@ def main():
                     log.flush()
                 time.sleep(3)
                 before = when(s)
-                s = fort.snapshot()
+                s = fort.snapshot(s["last_report"])
+                # the game's own announcements, so a fort's story can be told later
+                for event in fort.as_list(s["events"]):
+                    if "cancels " not in event["text"]:
+                        log.write(json.dumps({"year": event["year"], "tick": event["tick"], "event": event["text"]},
+                                             ensure_ascii=False) + "\n")
                 if s["drink"] == 0:
                     dry_ticks += when(s) - before
                 if s["meals"] + s["raw_food"] == 0:
