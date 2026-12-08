@@ -14,7 +14,7 @@ from overseer import english
 
 VOICE = "kokoro:am_onyx"
 RATE = 24000  # what Kokoro produces
-DELAY = 4.8   # seconds the picture runs behind the sound, measured; the voice waits for it
+DELAY = 0.5   # seconds the picture runs behind the sound, measured; the voice waits for it
 FOLDER = fort.ROOT / "runs" / "voices"
 
 

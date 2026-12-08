@@ -297,7 +297,7 @@ def main():
     put_image(surround)
     # The game's container has no network: it makes the picture, and this machine adds sound and sends it.
     picture = subprocess.Popen(["docker", "exec", "-i", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
-                                "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15",
+                                "-thread_queue_size", "256", "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15",
                                 "-video_size", "1600x1200", "-i", ":99",
                                 "-thread_queue_size", "4", "-probesize", "32", "-analyzeduration", "0",
                                 "-f", "image2pipe", "-framerate", str(IMAGE_RATE), "-c:v", "png", "-i", "-",
