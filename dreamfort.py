@@ -16,7 +16,10 @@ import run
 # (blueprint, z, what has to run out before the next stage)
 STAGES = [("surface1", 164, "dig"), ("surface2", 164, "dig"), ("farming1", 163, "dig"),
           # the soil above gives no stone, so dig the industry level in rock before furnishing
-          ("central_stairs", 162, "dig"), ("industry1", 161, "dig"), ("farming2", 163, "unbuilt")]
+          ("central_stairs", 162, "dig"), ("industry1", 161, "dig"), ("farming2", 163, "unbuilt"),
+          ("industry2", 161, "unbuilt"),
+          # services (dining hall, hospital) is four levels deep, below industry
+          ("central_stairs", 160, "dig"), ("services1", 159, "dig"), ("services2", 159, "unbuilt")]
 CENTRE = "24,165"
 
 
@@ -32,7 +35,7 @@ def main():
     fort.act("manager")
     for tool in ("suspendmanager", "prioritize", "autochop", "seedwatch", "orders-sort"):
         cmd("enable", tool)
-    print(cmd("quickfort", "orders", "library/dreamfort.csv", "-n", "/surface2, /farming2")[-600:])
+    print(cmd("quickfort", "orders", "library/dreamfort.csv", "-n", "/surface2, /farming2, /industry2, /services2")[-600:])
     fort.act("fast")
     decide = rules.basic(("drink", "food"))
     stage, applied, deadline, last_report, history = 0, False, time.time() + minutes * 60, 0, []
@@ -55,12 +58,12 @@ def main():
             last_report = time.time()
             print(f"{name}: tick {s['tick']} year {s['year']} pop {s['population']} dead {len(fort.as_list(s['dead']))} {left}", flush=True)
         done = left[waits_for] == 0
-        stalled = len(history) > 12 and history[-1] >= history[-12]  # three minutes without progress
+        stalled = len(history) > 32 and min(history[-32:]) >= min(history[:-32])  # eight minutes without progress
         if done or stalled:
             print(f"== {name} {'finished' if done else 'STALLED'} with {left}", flush=True)
             stage, applied = stage + 1, False
     fort.act("pause")
-    print("stages done:", stage, fort.game("progress.lua"))
+    print("stages done:", stage, "of", len(STAGES), fort.game("progress.lua"))
 
 
 if __name__ == "__main__":
