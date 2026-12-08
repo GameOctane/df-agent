@@ -1,0 +1,457 @@
+-- Runs inside the game, for the clueless overseer.
+--   look            print the fort as JSON, with every action that is possible right now
+--   do VERB ARGS    carry one of them out
+-- It reports only what a player could see. Finding places to dig still skips hidden water.
+local json = require('json')
+local args = {...}
+
+local KEY = 'df-agent/overseer'
+local state = dfhack.persistent.getSiteData(KEY)
+if not state then
+    local p = dfhack.units.getCitizens()[1].pos
+    state = {origin = {x = p.x, y = p.y, z = p.z}, rooms = {}}
+    dfhack.persistent.saveSiteData(KEY, state)
+end
+local origin = state.origin
+local shape, material = df.tiletype_shape, df.tiletype_material
+
+local function tile(x, y, z)
+    local tt = dfhack.maps.getTileType(x, y, z)
+    if not tt then return end
+    local d, occupancy = dfhack.maps.getTileFlags(x, y, z)
+    return df.tiletype.attrs[tt], d, occupancy
+end
+
+local function walkable(x, y, z)
+    return dfhack.maps.canWalkBetween(xyz2pos(origin.x, origin.y, origin.z), xyz2pos(x, y, z))
+end
+
+local function diggable(x, y, z)
+    local a, d = tile(x, y, z)
+    if not a or a.shape ~= shape.WALL or d.flow_size > 0 or d.water_table
+            or d.dig ~= df.tile_dig_designation.No then return false end
+    return a.material == material.SOIL or a.material == material.STONE or a.material == material.MINERAL
+end
+
+local function room_tiles(x1, y1, size)
+    local t = {}
+    for y = y1, y1 + size - 1 do
+        for x = x1, x1 + size - 1 do t[#t + 1] = {x, y} end
+    end
+    return t
+end
+
+local function all(tiles, z)
+    for _, t in ipairs(tiles) do
+        if not diggable(t[1], t[2], z) then return false end
+    end
+    return true
+end
+
+local sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+
+-- the corner of a room of this size lying two steps from x,y in direction d
+local function corner(x, y, d, size)
+    local half = size // 2
+    return d[1] == 1 and x + 2 or d[1] == -1 and x - size - 1 or x - half,
+           d[2] == 1 and y + 2 or d[2] == -1 and y - size - 1 or y - half
+end
+
+-- Nearest place for a room: into a wall beside ground a dwarf can reach, else down new stairs.
+local function find_site(size, depth)
+    local z = origin.z + depth
+    local maxx, maxy = dfhack.maps.getTileSize()
+    local best, best_distance
+    local function search(test)
+        for y = 8, maxy - 9 do
+            for x = 8, maxx - 9 do
+                local distance = math.abs(x - origin.x) + math.abs(y - origin.y)
+                if not best or distance < best_distance then
+                    local found = test(x, y)
+                    if found then best, best_distance = found, distance end
+                end
+            end
+        end
+    end
+    local function beside(x, y, stairs)
+        for _, d in ipairs(sides) do
+            local x1, y1 = corner(x, y, d, size)
+            local corridor = {x + d[1], y + d[2]}
+            local room = room_tiles(x1, y1, size)
+            if diggable(corridor[1], corridor[2], z) and all(room, z) then
+                return {x = x1, y = y1, z = z, size = size, corridor = corridor, stairs = stairs}
+            end
+        end
+    end
+    search(function(x, y)
+        local a = tile(x, y, z)
+        if a and a.shape ~= shape.WALL and walkable(x, y, z) then return beside(x, y) end
+    end)
+    if not best and depth < 0 then
+        search(function(x, y)
+            local a, _, occupancy = tile(x, y, origin.z)
+            if not (a and a.shape == shape.FLOOR and occupancy.building == 0
+                    and walkable(x, y, origin.z)) then return end
+            for level = origin.z - 1, z, -1 do
+                if not diggable(x, y, level) then return end
+            end
+            return beside(x, y, {x, y})
+        end)
+    end
+    if best then
+        local a = tile(best.x, best.y, z)
+        best.soil = a.material == material.SOIL
+    end
+    return best
+end
+
+local function where(x, y, z)
+    local dx, dy, parts = x - origin.x, y - origin.y, {}
+    if dy ~= 0 then parts[#parts + 1] = math.abs(dy) .. (dy < 0 and ' north' or ' south') end
+    if dx ~= 0 then parts[#parts + 1] = math.abs(dx) .. (dx < 0 and ' west' or ' east') end
+    local level = z == origin.z and 'ground level' or (origin.z - z) .. ' level(s) down'
+    return (parts[1] and table.concat(parts, ', ') .. ', ' or '') .. level
+end
+
+local function dug(room)
+    local n = 0
+    for _, t in ipairs(room_tiles(room.x, room.y, room.size)) do
+        if tile(t[1], t[2], room.z).shape == shape.FLOOR then n = n + 1 end
+    end
+    return n
+end
+
+-- A free floor tile (or 3x3 square) in a room, or outdoors near the start.
+local function spot(room, size)
+    local function free(x, y, z)
+        for _, t in ipairs(room_tiles(x, y, size)) do
+            local a = tile(t[1], t[2], z)
+            if not a or a.shape ~= shape.FLOOR or not walkable(t[1], t[2], z) then return false end
+        end
+        return dfhack.buildings.checkFreeTiles(xyz2pos(x, y, z), {x = size, y = size})
+    end
+    if room then
+        for y = room.y, room.y + room.size - size do
+            for x = room.x, room.x + room.size - size do
+                if free(x, y, room.z) then return x, y, room.z end
+            end
+        end
+        return
+    end
+    for r = 2, 30 do
+        for dy = -r, r do
+            for dx = -r, r do
+                local x, y = origin.x + dx, origin.y + dy
+                if math.max(math.abs(dx), math.abs(dy)) == r and free(x, y, origin.z) then
+                    return x, y, origin.z
+                end
+            end
+        end
+    end
+end
+
+local function usable(item)
+    local f = item.flags
+    return not (f.rotten or f.trader or f.forbid or f.dump or f.garbage_collect or f.removed
+                or f.hostile or f.in_building or f.construction)
+end
+
+local function count(kind)
+    local n = 0
+    for _, item in ipairs(df.global.world.items.other[kind]) do
+        if usable(item) then n = n + item:getStackSize() end
+    end
+    return n
+end
+
+local shops = {
+    carpenter = {df.workshop_type.Carpenters, "carpenter's workshop"},
+    still = {df.workshop_type.Still, 'still'},
+    kitchen = {df.workshop_type.Kitchen, 'kitchen'},
+    mason = {df.workshop_type.Masons, "mason's workshop"},
+}
+
+local function shop(kind)
+    for _, b in ipairs(df.global.world.buildings.all) do
+        if b:getType() == df.building_type.Workshop and b.type == shops[kind][1] then
+            return b, b:getBuildStage() == b:getMaxBuildStage()
+        end
+    end
+end
+
+local goods = {
+    bed = {'carpenter', 'ConstructBed'}, table = {'carpenter', 'ConstructTable'},
+    chair = {'carpenter', 'ConstructThrone'}, door = {'carpenter', 'ConstructDoor'},
+    barrel = {'carpenter', 'MakeBarrel'},
+    drink = {'still', reaction = 'BREW_DRINK_FROM_PLANT'},
+    meal = {'kitchen', 'PrepareMeal'},
+}
+local furniture = {bed = 'BED', table = 'TABLE', chair = 'CHAIR', door = 'DOOR'}
+local buildings = {bed = 'Bed', table = 'Table', chair = 'Chair', door = 'Door'}
+
+local function recipe(good)
+    local g = goods[good]
+    for _, j in ipairs(require('dfhack.workshops').getJobs(df.building_type.Workshop, shops[g[1]][1], -1)) do
+        if g.reaction and j.job_fields.reaction_name == g.reaction
+                or g[2] and j.job_fields.job_type == df.job_type[g[2]] then return j end
+    end
+end
+
+local function plots_in(room)
+    return room and dfhack.buildings.findAtTile(room.x, room.y, room.z)
+end
+
+local function underground(plant)
+    for name, set in pairs(plant.flags) do
+        if set and tostring(name):match('^BIOME_SUBTERRANEAN') then return true end
+    end
+    return false
+end
+
+-- Like choosing from a plot's menu: a crop needs seeds in stock, the right season and the right
+-- place (surface biomes are not checked). Returns what is planted in each plot now.
+local function tend_farms()
+    local seeds = {}
+    for _, item in ipairs(df.global.world.items.other.SEEDS) do
+        local f = item.flags
+        if not (f.rotten or f.trader or f.forbid or f.removed or f.garbage_collect) then
+            seeds[item.mat_index] = true
+        end
+    end
+    local report = {}
+    for _, b in ipairs(df.global.world.buildings.all) do
+        if b:getType() == df.building_type.FarmPlot then
+            local d = dfhack.maps.getTileFlags(b.x1, b.y1, b.z)
+            for season, flag in ipairs({'SPRING', 'SUMMER', 'AUTUMN', 'WINTER'}) do
+                local choice = -1
+                for i, plant in ipairs(df.global.world.raws.plants.all) do
+                    if seeds[i] and plant.flags[flag] and underground(plant) == d.subterranean then
+                        choice = i
+                        if plant.id == 'MUSHROOM_HELMET_PLUMP' then break end
+                    end
+                end
+                b.plant_id[season - 1] = choice
+            end
+            local now = b.plant_id[df.global.cur_season]
+            local place = d.subterranean and 'underground' or 'outdoors'
+            report[#report + 1] = ('farm plot %s: %s'):format(place, now >= 0
+                and ('planting ' .. dfhack.df2utf(df.global.world.raws.plants.all[now].name_plural))
+                or 'nothing can be planted here (no seeds that grow here this season)')
+        end
+    end
+    return report
+end
+
+-- plants a player could see, nearest first
+local function plants(want_tree, limit)
+    local found = {}
+    for _, p in ipairs(df.global.world.plants.all) do
+        local a, d = tile(p.pos.x, p.pos.y, p.pos.z)
+        local right = a and not d.hidden and (want_tree and p.tree_info ~= nil
+            or not want_tree and a.shape == shape.SHRUB)
+        if right and dfhack.designations.canMarkPlant(p) then found[#found + 1] = p end
+    end
+    local function distance(p)
+        return math.abs(p.pos.x - origin.x) + math.abs(p.pos.y - origin.y) + 10 * math.abs(p.pos.z - origin.z)
+    end
+    table.sort(found, function(a, b) return distance(a) < distance(b) end)
+    while #found > limit do table.remove(found) end
+    return found
+end
+
+local actions = {}
+local function reply(ok, message) print(json.encode({ok = ok, message = message}, {pretty = false})) end
+
+function actions.dig(size, depth)
+    size, depth = math.tointeger(tonumber(size)), math.tointeger(tonumber(depth))
+    local site = find_site(size, depth)
+    if not site then return reply(false, 'nowhere to dig that') end
+    local function mark(x, y, z, kind)
+        local _, d = tile(x, y, z)
+        d.dig = df.tile_dig_designation[kind or 'Default']
+        dfhack.maps.getTileBlock(x, y, z).flags.designated = true
+    end
+    if site.stairs then
+        local x, y = site.stairs[1], site.stairs[2]
+        mark(x, y, origin.z, 'DownStair')
+        for level = origin.z - 1, site.z + 1, -1 do mark(x, y, level, 'UpDownStair') end
+        mark(x, y, site.z, 'UpStair')
+    end
+    mark(site.corridor[1], site.corridor[2], site.z)
+    for _, t in ipairs(room_tiles(site.x, site.y, size)) do mark(t[1], t[2], site.z) end
+    state.rooms[#state.rooms + 1] = {x = site.x, y = site.y, z = site.z, size = size, soil = site.soil}
+    dfhack.persistent.saveSiteData(KEY, state)
+    reply(true, ('marked room %d for digging'):format(#state.rooms))
+end
+
+function actions.workshop(kind)
+    local x, y, z = spot(nil, 3)
+    if not x then return reply(false, 'no open ground') end
+    local b = dfhack.buildings.constructBuilding{type = df.building_type.Workshop,
+        subtype = shops[kind][1], pos = xyz2pos(x, y, z), width = 3, height = 3}
+    reply(b ~= nil, b and ('ordered a ' .. shops[kind][2]) or 'could not place it')
+end
+
+function actions.make(good)
+    local b, built = shop(goods[good][1])
+    if not built then return reply(false, 'no finished workshop') end
+    local r = recipe(good)
+    local job = df.job:new()
+    for field, value in pairs(r.job_fields) do job[field] = value end
+    job.pos = xyz2pos(b.centerx, b.centery, b.z)
+    job.general_refs:insert('#', {new = df.general_ref_building_holderst, building_id = b.id})
+    for _, item in ipairs(r.items) do
+        local want = df.job_item:new()
+        want:assign(item)
+        job.job_items.elements:insert('#', want)
+    end
+    b.jobs:insert('#', job)
+    dfhack.job.linkIntoWorld(job, true)
+    dfhack.job.checkBuildingsNow()
+    reply(true, 'queued ' .. good)
+end
+
+function actions.put(good, number)
+    local x, y, z = spot(state.rooms[tonumber(number)], 1)
+    if not x then return reply(false, 'no free floor') end
+    local b = dfhack.buildings.constructBuilding{type = df.building_type[buildings[good]], pos = xyz2pos(x, y, z)}
+    reply(b ~= nil, b and ('ordered the ' .. good .. ' placed') or 'could not place it there')
+end
+
+function actions.farm(number)
+    local room = state.rooms[tonumber(number)]
+    local x, y, z = spot(room, 3)
+    if not x then return reply(false, 'no free 3x3 floor') end
+    local b = dfhack.buildings.constructBuilding{type = df.building_type.FarmPlot,
+        pos = xyz2pos(x, y, z), width = 3, height = 3}
+    if not b then return reply(false, 'could not lay a plot there') end
+    tend_farms()
+    reply(true, 'ordered a farm plot')
+end
+
+function actions.gather()
+    local list = plants(false, 20)
+    for _, p in ipairs(list) do dfhack.designations.markPlant(p) end
+    reply(#list > 0, ('marked %d shrubs to gather'):format(#list))
+end
+
+function actions.chop()
+    local list = plants(true, 5)
+    for _, p in ipairs(list) do dfhack.designations.markPlant(p) end
+    reply(#list > 0, ('marked %d trees to fell'):format(#list))
+end
+
+function actions.wait() reply(true, 'waited') end
+
+local function map()
+    local rows = {}
+    for y = origin.y - 8, origin.y + 8 do
+        local row = {}
+        for x = origin.x - 12, origin.x + 12 do
+            local a, d, occupancy = tile(x, y, origin.z)
+            local c = ' '
+            if x == origin.x and y == origin.y then c = '@'
+            elseif not a or d.hidden then c = '?'
+            elseif occupancy.building > 0 then c = 'B'
+            elseif d.flow_size > 0 then c = '~'
+            elseif a.material == material.TREE then c = 'T'
+            elseif a.shape == shape.SHRUB then c = '"'
+            elseif a.shape == shape.WALL then c = '#'
+            elseif a.shape == shape.FLOOR then c = '.'
+            elseif a.shape == shape.RAMP then c = '^' end
+            row[#row + 1] = c
+        end
+        rows[#rows + 1] = table.concat(row)
+    end
+    return table.concat(rows, '\n')
+end
+
+function actions.look()
+    local options = {}
+    local function offer(text, ...) options[#options + 1] = {text = text, cmd = {...}} end
+
+    for _, size in ipairs({3, 5, 7}) do
+        for depth = 0, -2, -1 do
+            local s = find_site(size, depth)
+            if s then
+                local _, d = tile(s.x, s.y, s.z)
+                offer(('dig a %dx%d room in %s, %s%s'):format(size, size,
+                      d.hidden and 'unexplored ground' or s.soil and 'soil' or 'rock',
+                      where(s.x, s.y, s.z), s.stairs and ', with stairs down' or ''), 'dig', size, depth)
+            end
+        end
+    end
+    for _, kind in ipairs({'carpenter', 'still', 'kitchen', 'mason'}) do
+        if not shop(kind) then offer("build a " .. shops[kind][2] .. ' outdoors', 'workshop', kind) end
+    end
+    for _, good in ipairs({'bed', 'table', 'chair', 'door', 'barrel', 'drink', 'meal'}) do
+        local b, built = shop(goods[good][1])
+        if built and #b.jobs < 3 and recipe(good) then
+            offer(('make one %s at the %s'):format(good, shops[goods[good][1]][2]), 'make', good)
+        end
+    end
+
+    local rooms, farm_room, floor_room = {}, nil, nil
+    for i, room in ipairs(state.rooms) do
+        local total, done = room.size * room.size, dug(room)
+        local plot = plots_in(room)
+        local farmed = plot and plot:getType() == df.building_type.FarmPlot
+        rooms[#rooms + 1] = ('room %d: %dx%d %s, %s, dug %d of %d%s'):format(i, room.size, room.size,
+            done == 0 and 'unexplored ground' or room.soil and 'soil' or 'rock', where(room.x, room.y, room.z), done, total,
+            farmed and ', has a farm plot' or '')
+        if spot(room, 3) and room.soil and not farm_room then farm_room = i end
+        if not farmed and spot(room, 1) then floor_room = floor_room or i end
+    end
+    if farm_room then offer(('lay a 3x3 farm plot in room %d'):format(farm_room), 'farm', farm_room) end
+    if spot(nil, 3) then offer('lay a 3x3 farm plot outdoors', 'farm', 0) end
+
+    for good, kind in pairs(furniture) do
+        if count(kind) > 0 then
+            if floor_room then offer(('put a %s in room %d'):format(good, floor_room), 'put', good, floor_room) end
+            offer(('put a %s outdoors'):format(good), 'put', good, 0)
+        end
+    end
+    if #plants(false, 1) > 0 then offer('gather plants from 20 shrubs', 'gather') end
+    if #plants(true, 1) > 0 then offer('fell 5 trees for wood', 'chop') end
+    offer('do nothing and wait', 'wait')
+
+    local built = {}
+    for _, b in ipairs(df.global.world.buildings.all) do
+        local kind = df.building_type[b:getType()]
+        if kind == 'Workshop' then
+            for _, s in pairs(shops) do if b.type == s[1] then kind = s[2] end end
+        end
+        if kind ~= 'Wagon' and kind ~= 'Stockpile' and kind ~= 'Civzone' then
+            local name = kind .. (b:getBuildStage() == b:getMaxBuildStage() and '' or ' (not built yet)')
+            built[name] = (built[name] or 0) + 1
+        end
+    end
+
+    local empty_barrels = 0
+    for _, b in ipairs(df.global.world.items.other.BARREL) do
+        if usable(b) and not b.flags.in_job and #dfhack.items.getContainedItems(b) == 0 then
+            empty_barrels = empty_barrels + 1
+        end
+    end
+
+    -- the same states the game shows on a dwarf
+    local thirsty, hungry = 0, 0
+    for _, u in ipairs(dfhack.units.getCitizens()) do
+        if u.counters2.thirst_timer >= 25000 then thirsty = thirsty + 1 end
+        if u.counters2.hunger_timer >= 50000 then hungry = hungry + 1 end
+    end
+
+    print(json.encode({
+        thirsty = thirsty, hungry = hungry, farms = tend_farms(),
+        options = options, rooms = rooms, buildings = built, map = map(),
+        stocks = {drink = count('DRINK'), meals = count('FOOD'),
+            ['raw food'] = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
+                           + count('EGG') + count('PLANT_GROWTH'),
+            logs = count('WOOD'), seeds = count('SEEDS'), ['empty barrels'] = empty_barrels,
+            beds = count('BED'), tables = count('TABLE'), chairs = count('CHAIR'), doors = count('DOOR')},
+    }, {pretty = false}))
+end
+
+if args[1] == 'look' then actions.look()
+elseif args[1] == 'do' and actions[args[2]] and args[2] ~= 'look' then actions[args[2]](table.unpack(args, 3))
+else reply(false, 'unknown action') end

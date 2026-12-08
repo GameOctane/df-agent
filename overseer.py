@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""The clueless overseer: a model that learns the game by playing it badly.
+
+Pause, look, act, run a few days, note what changed. Each turn the standing rules and the next
+procedure step in its rulebook (rulebook.py) run by themselves; the model is asked to pick an action
+only when the book has nothing to do, and to rewrite the book when something goes wrong.
+
+Usage: DF_NAME=df-lab ./overseer.py [--random] [--turns N] [--days N] [--model NAME]
+--random picks without a model, to check that the actions themselves do something.
+Writes runs/overseer/<time>/log.jsonl; the book is runs/overseer/rulebook.json, lessons notebook.json.
+"""
+import argparse
+import json
+import random
+import re
+import subprocess
+import time
+import urllib.request
+
+import fort
+import rulebook
+from run import wait_for_fort, when
+
+HOME = fort.ROOT / "runs" / "overseer"
+DAY = 1200  # ticks
+DAILY_CALLS = 500  # hard limit on model calls per calendar day
+
+RULES = """You are the overseer of seven dwarves who have just arrived. Your only goal: keep them alive
+as long as possible. You do not know this game well. Learn from what happens.
+You choose one action at a time;
+dwarves carry it out when they can, which takes days. Building and making things needs materials.
+Write in plain English only."""
+
+
+# --- what happened -------------------------------------------------------------------------
+
+def changes(before, after, events):
+    """Plain facts about what differs between two looks, for the journal."""
+    found = []
+    for name, value in after["stocks"].items():
+        old = before["stocks"][name]
+        if value != old:
+            found.append(f"{name} {old}->{value}")
+    for name, count in (after["buildings"] or {}).items():
+        if "not built" not in name and count > (before["buildings"] or {}).get(name, 0):
+            found.append(f"finished: {name}")
+    found += [f for f in after.get("farms") or [] if f not in (before.get("farms") or [])]
+    old_rooms = set(before["rooms"] or [])
+    found += [r for r in after["rooms"] or [] if r not in old_rooms]
+    found += sorted({e for e in events if "cancels " in e})[:3]
+    return "; ".join(found) or "nothing changed"
+
+
+MOODS = {"Anguished", "Horrified", "Grieving", "Shaken"}  # feelings, not lessons
+
+
+def trouble(events):
+    """Why the game says a job could not be done, without the dwarf's name."""
+    found = []
+    for text in events:
+        match = re.search(r"cancels (.+?): (.+?)\.?$", text)
+        if match and match[2] not in MOODS:
+            found.append(f"'{match[1].replace('unknown material ', '')}' was cancelled: {match[2]}.")
+    return found
+
+
+# --- the notebook --------------------------------------------------------------------------
+
+def load_book():
+    path = HOME / "notebook.json"
+    return json.loads(path.read_text()) if path.exists() else {"forts": 0, "lessons": []}
+
+
+def save_book(book):
+    HOME.mkdir(parents=True, exist_ok=True)
+    (HOME / "notebook.json").write_text(json.dumps(book, indent=1, ensure_ascii=False) + "\n")
+
+
+def note(book, text):
+    """Keep a lesson once, counting how often it comes up."""
+    for lesson in book["lessons"]:
+        if lesson["text"] == text:
+            lesson["seen"] += 1
+            return
+    book["lessons"].append({"fort": book["forts"], "text": text, "seen": 1})
+
+
+def lessons_for_prompt(book, limit=8):
+    # the model's own conclusions first, then the most repeated facts
+    ranked = sorted(book["lessons"], key=lambda x: (not x.get("own"), -x["seen"]))
+    return [x["text"] for x in ranked[:limit]]
+
+
+# --- the model -----------------------------------------------------------------------------
+
+def count_call():
+    path = HOME / "calls.json"
+    today = time.strftime("%Y-%m-%d")
+    used = json.loads(path.read_text()) if path.exists() else {}
+    if used.get(today, 0) >= DAILY_CALLS:
+        raise SystemExit("daily model limit reached")
+    HOME.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({today: used.get(today, 0) + 1}))
+
+
+def ask(model, prompt, schema, tokens=120):
+    count_call()
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/generate",
+        json.dumps({"model": model, "prompt": prompt, "stream": False, "think": False,
+                    "format": schema, "keep_alive": "10m",
+                    "options": {"temperature": 0.7, "num_thread": 4, "num_predict": tokens,
+                                "num_ctx": 4096}}).encode(),
+        {"Content-Type": "application/json"})
+    with urllib.request.urlopen(request, timeout=1800) as response:
+        return json.loads(json.load(response)["response"])
+
+
+def english(text):
+    """The words we show or read aloud: Latin letters and ordinary punctuation, ending cleanly.
+
+    Models sometimes drift into another script, or run into the length limit mid-sentence."""
+    foreign = re.search(r"[^\x20-\u024F\u2010-\u2027]", text)
+    if foreign:
+        text = text[:foreign.start()]
+    text = " ".join(text.split())
+    if text and text[-1] not in ".!?\"')":
+        end = max(text.rfind(mark) for mark in ".!?")
+        text = text[:end + 1] if end > 0 else text.rsplit(" ", 1)[0] + "..."
+    return text
+
+
+def food_and_drink(seen, before):
+    """The two supplies that kill, with which way they are going."""
+    def line(label, key_names):
+        now = sum(seen["stocks"][k] for k in key_names)
+        text = f"{label}: {now}"
+        if not now:
+            text += f"  (0 = no {label.lower()} left)"
+        if before:
+            text += f"  (was {sum(before['stocks'][k] for k in key_names)} last turn)"
+        return text
+
+    return ["Food and drink:", line("Drink", ["drink"]), line("Food", ["meals", "raw food"]),
+            f"Thirsty dwarves: {seen.get('thirsty', 0)}. Hungry dwarves: {seen.get('hungry', 0)}."]
+
+
+def prompt_for(seen, snap, journal, lessons, day, before=None, news=()):
+    def done(text):  # the journal is trimmed, so say how often each action has been picked
+        times = sum(f": {text} ->" in line or f": {text} (failed" in line for line in journal)
+        return f" (you have done this {times} times)" if times else ""
+
+    options = "\n".join(f"{i}. {o['text']}{done(o['text'])}" for i, o in enumerate(seen["options"], 1))
+    complaints = ", ".join(f"{n} want {w}" for w, n in (snap["complaints"] or {}).items()) or "none"
+    return "\n".join([
+        RULES, "",
+        "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
+        f"Day {day}. Dwarves alive: {snap['population']}, idle: {snap['idle']}. "
+        f"Dead: {len(fort.as_list(snap['dead']))}.",
+        *food_and_drink(seen, before),
+        f"Complaints: {complaints}. Unhappy dwarves: {snap.get('unhappy', 0)}.",
+        "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
+        "Announcements: " + (" / ".join(news) or "none"),
+        "Other stocks: " + ", ".join(f"{k} {v}" for k, v in seen["stocks"].items()
+                                     if k not in ("drink", "meals", "raw food")),
+        "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
+        "Rooms: " + ("; ".join(seen["rooms"] or []) or "none"),
+        "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
+        'Ground level around the start (@). . floor, " shrub, T tree, # wall, ^ slope, ~ water, B building:',
+        seen["map"], "",
+        "What you did lately and what changed:", *(journal[-6:] or ["nothing yet"]), "",
+        "Possible actions:", options, "",
+        "Give a short reason in your own words, then the number of one action.",
+    ])
+
+
+def choose(model, seen, snap, journal, lessons, day, before=None, news=()):
+    if not model:
+        return random.randrange(len(seen["options"])), "picked at random"
+    schema = {"type": "object", "required": ["why", "choice"], "properties": {
+        "why": {"type": "string", "maxLength": 160},
+        "choice": {"type": "integer", "enum": list(range(1, len(seen["options"]) + 1))}}}
+    try:
+        answer = ask(model, prompt_for(seen, snap, journal, lessons, day, before, news), schema)
+        return answer["choice"] - 1, english(answer["why"])
+    except (ValueError, KeyError, OSError) as error:  # a bad answer costs the turn, not the fort
+        return len(seen["options"]) - 1, f"(no usable answer: {type(error).__name__})"
+
+
+def stats_of(seen, snap, day):
+    """The numbers a standing rule may watch."""
+    stocks = seen["stocks"]
+    return {"drink": stocks["drink"], "food": stocks["meals"] + stocks["raw food"], "logs": stocks["logs"],
+            "seeds": stocks["seeds"], "empty barrels": stocks["empty barrels"], "beds": stocks["beds"],
+            "thirsty": seen["thirsty"], "hungry": seen["hungry"], "idle": snap["idle"],
+            "population": snap["population"], "dead": len(fort.as_list(snap["dead"])),
+            "threats": len(fort.as_list(snap["threats"])), "unhappy": snap["unhappy"], "day": day}
+
+
+def troubles(stats, deaths):
+    """What has gone wrong, in words. Each is worth rethinking the book, once per fort."""
+    found = [f"{d['name']} died ({d['cause']})" for d in deaths]
+    found += [f"there is no {name} left" for name in ("drink", "food") if not stats[name]]
+    found += [f"dwarves are {name}" for name in ("thirsty", "hungry") if stats[name]]
+    if stats["threats"]:
+        found.append("a threat is in sight")
+    return found
+
+
+def review(model, book, why, seen, snap, journal, lessons, day):
+    """Ask the model to rewrite its own rulebook. Returns its thought, or None if no usable answer."""
+    past = [f"  fort {f['fort']}: {f['days']} days, {f['deaths']} died, book version {f['version']}"
+            for f in book["forts"][-6:]]
+    stats = stats_of(seen, snap, day)
+    prompt = "\n".join([
+        RULES, "",
+        "You keep a rulebook. Its procedure and standing rules are carried out for you without asking, "
+        "in this fort and every later one. You may rewrite it now.", "",
+        *rulebook.text(book), "",
+        "Your past forts:", *(past or ["  none"]), "",
+        "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
+        f"Why you are rethinking: {why}", f"Day {day}. " + ", ".join(f"{k} {v}" for k, v in stats.items()),
+        "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
+        "Farms: " + ("; ".join(seen.get("farms") or []) or "none"), "",
+        "What happened lately:", *(journal[-10:] or ["nothing yet"]), "",
+        "Give your thought, then the whole new procedure and rules. Keep what works. "
+        "Write only what you have a reason for."])
+    try:
+        answer = ask(model, prompt, rulebook.schema(), tokens=900)
+    except (ValueError, KeyError, OSError) as error:
+        print(f"        (could not rewrite the book: {type(error).__name__})", flush=True)
+        return None
+    answer["thought"] = english(str(answer.get("thought", "")))
+    rulebook.rewrite(book, answer, why, book["current"], day)
+    rulebook.save(book)
+    return book["thoughts"][-1]["thought"]
+
+
+# --- the game ------------------------------------------------------------------------------
+
+def play_days(days, events):
+    """Run the game for some days, then pause. Returns the last snapshot, or None if stuck."""
+    s = fort.snapshot()
+    last, end, stuck = s["last_report"], when(s) + days * DAY, 0
+    fort.act("unpause")
+    while when(s) < end and s["population"]:
+        time.sleep(1)
+        before = when(s)
+        s = fort.snapshot(last)
+        last = s["last_report"]
+        events += [e["text"] for e in fort.as_list(s["events"])]
+        if s["paused"]:
+            fort.act("unpause")
+        stuck = stuck + 1 if when(s) == before else 0
+        if stuck >= 3:
+            events += fort.as_list(fort.act("popups").get("texts"))
+        if stuck >= 40:
+            return None
+    fort.act("pause")
+    return s
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--random", action="store_true")
+    ap.add_argument("--model", default="qwen3:8b")
+    ap.add_argument("--turns", type=int, default=0, help="stop after this many (0: until the fort ends)")
+    ap.add_argument("--days", type=int, default=14, help="game days per turn")
+    ap.add_argument("--years", type=float, default=0, help="stop after this long (0: when the fort falls)")
+    ap.add_argument("--fort", default="egenber")
+    args = ap.parse_args()
+    model = None if args.random else args.model
+    if fort.NAME == "df-agent":
+        raise SystemExit("set DF_NAME=df-lab")
+
+    folder = HOME / time.strftime("%Y%m%d-%H%M%S")
+    folder.mkdir(parents=True)
+    book, pages = load_book(), rulebook.load()
+    if model:
+        book["forts"] += 1
+    pages["current"] = book["forts"]
+    fort.sh(str(fort.ROOT / "df.sh"), "start", args.fort)
+    try:
+        wait_for_fort()
+        fort.act("fast")
+        fort.act("pause")
+        snap = fort.snapshot()
+        start = when(snap)
+        seen = fort.game("overseer.lua", "look")
+        journal, outcome, turn, before, news = [], "stopped", 0, None, []
+        history, fired, rethought, day, waiting, waited = {}, {}, set(), 0, None, 0
+        auto = asked_for = 0
+        with (folder / "log.jsonl").open("w") as log:
+            def record(**row):
+                log.write(json.dumps(row, ensure_ascii=False) + "\n")
+                log.flush()
+
+            while ((not args.years or when(snap) - start < args.years * YEAR)
+                   and (not args.turns or turn < args.turns)):
+                turn += 1
+                day = (when(snap) - start) // DAY
+                moves = []  # (who decided, option, why)
+
+                def do(who, option, why):
+                    done = fort.game("overseer.lua", "do", *option["cmd"])
+                    refused = "" if done["ok"] else f" (failed: {done['message']})"
+                    moves.append(option["text"] + refused)
+                    if done["ok"]:
+                        name = rulebook.key(option["cmd"])
+                        history[name] = history.get(name, 0) + 1
+                    record(day=day, who=who, action=option["text"], why=why, ok=done["ok"])
+                    print(f"day {day:>4} [{who}] {option['text']}{refused} | {why}", flush=True)
+                    return done["ok"]
+
+                for rule, option in rulebook.triggered(pages, stats_of(seen, snap, day), seen["options"], fired, turn):
+                    auto += do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}")
+                wanted, step = rulebook.next_step(pages, history, seen["options"])
+                waited = waited + 1 if wanted and not step and wanted == waiting else 0
+                waiting = wanted
+                if step:
+                    auto += do("procedure", step, "next step")
+                elif not moves:
+                    index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news)
+                    do("thought" if model else "random", seen["options"][index], why)
+                    asked_for += 1
+
+                events = []
+                dead_before = {d["id"] for d in fort.as_list(snap["dead"])}
+                snap = play_days(args.days, events)
+                if snap is None:
+                    outcome = "stuck"
+                    break
+                after = fort.game("overseer.lua", "look")
+                what = changes(seen, after, events)
+                deaths = [d for d in fort.as_list(snap["dead"]) if d["id"] not in dead_before]
+                for d in deaths:
+                    what += f"; {d['name']} DIED ({d['cause']})"
+                before, seen = seen, after
+                news = [e for e in dict.fromkeys(events) if "cancels " not in e][-5:]
+                journal.append(f"day {day}: {', '.join(moves) or 'nothing'} -> {what}")
+                record(day=day, changed=what, news=news, population=snap["population"])
+                print(f"        {what}", flush=True)
+                if model:
+                    for text in trouble(events):
+                        note(book, text)
+                    for d in deaths:
+                        note(book, f"A dwarf died of {d['cause']}.")
+                    save_book(book)
+                if not snap["population"]:
+                    outcome = "fort fell"
+                    break
+                if model:
+                    # a death is always worth a thought; other troubles once per fort
+                    found = troubles(stats_of(seen, snap, day), deaths)
+                    if waited >= 4:
+                        found.append(f"your step '{rulebook.describe(waiting)}' has not been possible for a long time")
+                    fresh = [t for t in found if t not in rethought]
+                    if fresh:
+                        why = "; ".join(fresh)
+                        thought = review(model, pages, why, seen, snap, journal, lessons_for_prompt(book), day)
+                        if thought is not None:
+                            rethought.update(fresh)
+                            record(day=day, rethought=why, thought=thought, version=pages["version"])
+                            print(f"        RULEBOOK v{pages['version']} ({why}): {thought}", flush=True)
+                            print("\n".join("        " + line for line in rulebook.text(pages)), flush=True)
+        if snap:
+            days, dead = (when(snap) - start) // DAY, len(fort.as_list(snap["dead"]))
+            result = (f"{days} days, {snap['population']} dwarves alive, {dead} died. "
+                      f"Outcome: {outcome}. Moves: {auto} automatic, {asked_for} thought through.")
+            print(result)
+            (folder / "result.txt").write_text(result + "\n")
+            # only a finished attempt counts, and is worth rewriting the book for
+            finished = outcome == "fort fell" or args.years and when(snap) - start >= args.years * YEAR
+            if model and finished:
+                pages["forts"].append({"fort": book["forts"], "days": days, "deaths": dead,
+                                       "version": pages["version"], "automatic": auto, "thought": asked_for})
+                rulebook.save(pages)
+                thought = review(model, pages, f"this fort is over. {result}", seen, snap, journal,
+                                 lessons_for_prompt(book), day)
+                print("Last thought:", thought)
+                print("\n".join(rulebook.text(pages)))
+    finally:
+        subprocess.run([str(fort.ROOT / "df.sh"), "stop"], check=False)
+
+
+if __name__ == "__main__":
+    main()

@@ -125,3 +125,32 @@ removal route exist. Show claims as self-reported unless the run can be reproduc
   what was tried and why, good and bad calls). Announcements are now logged by run.py (from 2026-12-07);
   combat blow-by-blow needs condensing. Viewer names are stripped before sharing.
 - Dreamfort clean run (stopped 2026-12-07, direction changed): 55 buildings, 8 never built, farming2 and industry2 stalled; services not reached. Kept only as reference.
+
+## Clueless overseer: first version (`DF_NAME=df-lab ./overseer.py`)
+- Each turn: pause, list the possible actions (dig, workshop, make, put furniture, farm, gather, fell, wait),
+  the model picks one with a reason, run 14 days, journal what changed. `--random` runs without a model.
+- Lessons (`runs/overseer/notebook.json`): the game's cancellation reasons and death causes, counted, plus
+  one conclusion written by the model when a fort ends (may be wrong; nothing crosses it out yet).
+- Random choices, 21 turns: rooms dug, workshops finished, drink brewed, farm plot laid. So things do happen.
+- `qwen3:8b`: about 2 minutes a decision on CPU. `qwen3:4b` works when the answer is held to a JSON schema,
+  about twice as fast. Ollama is capped at 4 cores, so use 4 threads.
+- Not yet: supervisor, panel and chronicle still run the old `learner`.
+
+## Fairness rule (user, 2026-12-07)
+The overseer sees what a player would see, no more and no less. To fix once the current run ends:
+- Farm plots: report what can be planted there (as the plot menu does); plant surface crops outdoors when
+  seeds exist. Today outdoor plots never get a crop.
+- Dig sites: `find_site` looks into unrevealed ground and names it soil or rock; a player could not.
+
+## Going live (user, 2026-12-08)
+The overseer goes live with an empty notebook. Lessons from test forts never carry over to the stream.
+
+## Fresh start (user, 2026-12-08)
+The rule-based fort was retired: df-supervisor and df-relay-push are stopped and disabled. Overlay and Twitch
+extension need changing for the overseer. Old records are in runs/archive-20261208/ (not in git).
+
+## Stream ideas (user, 2026-12-08)
+- Voice: read the overseer's reasons aloud (local TTS such as Piper; ask before installing).
+- Chat commands `!why`, `!rules`, `!deaths`, answered by code from records. Gemma never reads chat.
+- `!deaths` with a story line, e.g. "Grogur picked a fight with a rabid squirrel" (needs the killer recorded).
+- Saved and resumed forts, then different maps, then the overlay.
