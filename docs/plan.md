@@ -120,3 +120,4 @@ Open source so others run their own overseer; a place to share stories and lesso
 Order: (1) a standard "fort story" export file, (2) our own page (Railway or GitHub Pages), (3) submissions
 by GitHub pull request, reviewed by a human, (4) uploads on the site only once moderation, limits and a
 removal route exist. Show claims as self-reported unless the run can be reproduced.
+- Setup option: "share your fort stories?" default No; show exactly what is sent; strip viewer names; nickname only; deletion route; rate limits; review before public; update privacy page first.
