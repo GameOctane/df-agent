@@ -18,7 +18,6 @@ import random
 import re
 import shutil
 import subprocess
-import threading
 import time
 import urllib.request
 
@@ -301,39 +300,8 @@ def thinking(about):
         THINKING.unlink(missing_ok=True)
 
 
-@contextlib.contextmanager
-def kept_running(on, wiped=None):
-    """While the model thinks, close announcement boxes and keep the game unpaused (stream mode).
-
-    wiped(snapshot) is called as soon as nobody is left, so the show need not wait for the thinking."""
-    stop = threading.Event()
-
-    def keep():
-        while not stop.wait(1):
-            try:
-                fort.act("popups")  # a box can freeze the game without pausing it
-                s = fort.snapshot()
-                if wiped and not s["population"]:
-                    wiped(s)
-                    return
-                if s["paused"]:
-                    fort.act("unpause")
-            except (subprocess.SubprocessError, ValueError):
-                pass  # try again in a moment
-
-    thread = threading.Thread(target=keep, daemon=True)
-    if on:
-        thread.start()
-    try:
-        yield
-    finally:
-        stop.set()
-        if on:
-            thread.join()
-
-
-def play_days(days, events, since=-1, pause=True):
-    """Run the game for some days. Returns the last snapshot, or None if stuck.
+def play_days(days, events, since=-1):
+    """Run the game for some days, then pause it. Returns the last snapshot, or None if stuck.
 
     since: the last announcement already seen, so none are missed while the model was thinking."""
     s = fort.snapshot(since)
@@ -354,8 +322,7 @@ def play_days(days, events, since=-1, pause=True):
             events += fort.as_list(fort.act("popups").get("texts"))
         if stuck >= 40:
             return None
-    if pause:
-        fort.act("pause")
+    fort.act("pause")
     return s
 
 
@@ -416,7 +383,7 @@ def main():
     ap.add_argument("--days", type=int, default=14, help="game days per turn")
     ap.add_argument("--years", type=float, default=0, help="stop after this long (0: when the fort falls)")
     ap.add_argument("--fort", default="egenber")
-    ap.add_argument("--stream", action="store_true", help="normal speed; never pause to think")
+    ap.add_argument("--stream", action="store_true", help="normal speed, for watching")
     ap.add_argument("--new", action="store_true", help="abandon the saved fort and start again")
     args = ap.parse_args()
     model = None if args.random else args.model
@@ -437,11 +404,9 @@ def main():
     fort.sh(str(fort.ROOT / "df.sh"), "start", "../runs/overseer/checkpoint" if state else args.fort)
     try:
         wait_for_fort()
-        if args.stream:
-            fort.act("unpause")
-        else:
+        if not args.stream:
             fort.act("fast")
-            fort.act("pause")
+        fort.act("pause")  # the game waits while the model thinks, as it would for a player
         snap = fort.snapshot()
         start = when(snap)
         seen = fort.game("overseer.lua", "look")
@@ -459,15 +424,6 @@ def main():
             def record(**row):
                 log.write(json.dumps(row, ensure_ascii=False) + "\n")
                 log.flush()
-
-            told = set()  # deaths already written down while the model was still thinking
-
-            def wiped(s):
-                known = {d["id"] for d in fort.as_list(snap["dead"])}
-                new = [d for d in fort.as_list(s["dead"]) if d["id"] not in known]
-                told.update(d["id"] for d in new)
-                record(day=(when(s) - start) // DAY, changed="".join(f"; {d['name']} DIED ({d['cause']})" for d in new),
-                       population=0)
 
             saved_at = 0.0
             while ((not args.years or when(snap) - start < args.years * YEAR)
@@ -500,7 +456,7 @@ def main():
                 if step:
                     auto += do("procedure", step, "next step")
                 elif not moves:
-                    with kept_running(args.stream, wiped), thinking("its next move"):
+                    with thinking("its next move"):
                         index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news,
                                             lambda menu, reason: record(day=day, musing=reason, menu=menu))
                     do("thought" if model else "random", seen["options"][index], why)
@@ -508,7 +464,7 @@ def main():
 
                 events = []
                 dead_before = {d["id"] for d in fort.as_list(snap["dead"])}
-                snap = play_days(args.days, events, snap["last_report"], pause=not args.stream)
+                snap = play_days(args.days, events, snap["last_report"])
                 if snap is None:
                     outcome = "stuck"
                     break
@@ -516,8 +472,7 @@ def main():
                 what = changes(seen, after, events)
                 deaths = [d for d in fort.as_list(snap["dead"]) if d["id"] not in dead_before]
                 for d in deaths:
-                    if d["id"] not in told:
-                        what += f"; {d['name']} DIED ({d['cause']})"
+                    what += f"; {d['name']} DIED ({d['cause']})"
                 before, seen = seen, after
                 news = [e for e in dict.fromkeys(events) if "cancels " not in e][-5:]
                 journal.append(f"day {day}: {', '.join(moves) or 'nothing'} -> {what}")
@@ -540,7 +495,7 @@ def main():
                     fresh = [t for t in found if t not in rethought]
                     if fresh:
                         why = "; ".join(fresh)
-                        with kept_running(args.stream, wiped), thinking("its rulebook"):
+                        with thinking("its rulebook"):
                             thought = review(model, pages, why, seen, snap, journal, lessons_for_prompt(book), day)
                         if thought is not None:
                             rethought.update(fresh)
@@ -551,14 +506,10 @@ def main():
                 if args.stream and not (args.turns and turn >= last_turn) and time.monotonic() - saved_at < STREAM_SAVE_EVERY:
                     continue
                 saved_at = time.monotonic()
-                if args.stream:
-                    fort.act("pause")  # only for the moment it takes to save
                 checkpoint({"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
                             "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
                             "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
                             "turn": turn, "day": day})
-                if args.stream:
-                    fort.act("unpause")
         if snap:
             days, dead = (when(snap) - start) // DAY, len(fort.as_list(snap["dead"]))
             result = (f"{days} days, {snap['population']} dwarves alive, {dead} died. "
