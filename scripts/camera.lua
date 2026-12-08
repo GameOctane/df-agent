@@ -119,7 +119,8 @@ elseif new_building and not incident then
     cam.hold, cam.calls = HOLD, TOUR
     look(new_building.pos, 'Newly built: ' .. new_building.name)
 elseif incident then
-    cam.hold, cam.calls = HOLD, TOUR
+    -- a body being found is worth a glance, not a vigil
+    cam.hold, cam.calls = incident.text:find('has been found') and 0 or HOLD, TOUR
     look(xyz2pos(incident.r.pos.x, incident.r.pos.y, incident.r.pos.z), incident.text)
 elseif cam.hold > 0 then
     cam.hold = cam.hold - 1
@@ -138,15 +139,16 @@ else
         local enough = math.max(2, #levels[order[1]] // 2)
         while #order > 1 and #levels[order[#order]] < enough do table.remove(order) end
         local group = levels[order[(cam.turn - 1) % #order + 1]]
-        -- the dwarf with the most neighbours
-        local best, most = group[1], 0
+        -- the dwarf with the most neighbours; when several tie (all scattered), take turns
+        local best, most = {}, 0
         for _, a in ipairs(group) do
             local n = 0
             for _, b in ipairs(group) do
                 if math.abs(a.pos.x - b.pos.x) <= 10 and math.abs(a.pos.y - b.pos.y) <= 6 then n = n + 1 end
             end
-            if n > most then best, most = a, n end
+            if n > most then best, most = {a}, n elseif n == most then best[#best + 1] = a end
         end
+        best = best[(cam.turn - 1) // #order % #best + 1]
         look(xyz2pos(best.pos.x, best.pos.y, best.pos.z), ('%d %s here'):format(most, most == 1 and 'dwarf' or 'dwarves'))
     end
 end

@@ -50,9 +50,14 @@ local dead = {}
 for _, u in ipairs(df.global.world.units.all) do
     if dfhack.units.isDead(u) and dfhack.units.isOwnGroup(u) then
         dead[#dead + 1] = {id = u.id, name = name(u),
-                           cause = cause(u)}
+                           cause = cause(u), order = u.counters.death_id}
     end
 end
+-- oldest death first: incidents are numbered as they happen
+table.sort(dead, function(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.id < b.id
+end)
 
 local events, last = {}, since
 local reports = df.global.world.status.reports
