@@ -27,6 +27,9 @@ INK, RED, FADED = (52, 33, 16), (128, 30, 18), (112, 84, 50)
 GOLD, GOLD_DARK, CREAM, WOOD = (214, 170, 82), (122, 88, 38), (244, 230, 196), (28, 18, 11)
 PANEL = (880, 56, 1272, 664)  # left, top, right, bottom of the parchment
 GAME = (8, 56, 864, 608)      # left, top, width, height of the fort picture
+KEY_TOP = 506                 # the symbol key fills the panel below this
+TILE = (9, 13)                # pixels of one map tile in the game window
+ORIGIN = (3, 2)               # the game centres its grid in the 1600x1200 window
 
 
 def log_rows():
@@ -87,7 +90,7 @@ def side(draw, rows, book, dead):
         nonlocal y
         face = font(size, bold)
         for line in wrap(text, face, width, lines):
-            if y + size + 4 > PANEL[3] - 8:
+            if y + size + 4 > KEY_TOP - 6:
                 return
             draw.text((left, y), line, font=face, fill=colour)
             y += size + 6
@@ -120,12 +123,68 @@ def side(draw, rows, book, dead):
         say("Nobody. Yet.", 15, 1, FADED)
 
 
-def skin(number, day, s, rows, book, caption):
+# the game's sixteen colours
+PALETTE = [(0, 0, 0), (32, 112, 220), (0, 170, 60), (0, 170, 170), (190, 30, 40), (150, 60, 190),
+           (200, 150, 40), (190, 190, 190), (120, 120, 120), (90, 150, 255), (20, 250, 100),
+           (30, 250, 230), (250, 40, 70), (200, 110, 250), (255, 230, 40), (255, 255, 255)]
+
+
+def creature_icon(symbol, colour):
+    """An 18x26 picture of a creature: its letter in its colour, or a smiling face for a dwarf."""
+    icon = Image.new("RGB", (18, 26), (0, 0, 0))
+    draw = ImageDraw.Draw(icon)
+    shade = PALETTE[colour % 16]
+    if symbol == "smiley":
+        draw.ellipse((1, 5, 16, 20), fill=shade)
+        draw.rectangle((5, 9, 6, 11), fill=(0, 0, 0))
+        draw.rectangle((11, 9, 12, 11), fill=(0, 0, 0))
+        draw.arc((4, 8, 13, 17), 25, 155, fill=(0, 0, 0), width=2)
+    else:
+        draw.text((9, 13), symbol, font=font(20, True), fill=shade, anchor="mm")
+    return icon
+
+
+def symbols():
+    """One example of each thing in view: [(picture, name)].
+
+    Things that stay put are cut from the game's own screen; creatures are drawn."""
+    out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/key.lua")
+    shot = subprocess.run(["docker", "exec", "-e", "DISPLAY=:99", fort.NAME, "import", "-window", "root", "png:-"],
+                          capture_output=True, check=True, timeout=30).stdout
+    screen = Image.open(io.BytesIO(shot)).convert("RGB")
+    found = []
+    for line in re.sub(r"\x1b\[[0-9;]*m", "", out).splitlines():
+        match = re.match(r"(\d+) (\d+) (.+)", line.strip())
+        if match:
+            name, _, extra = match[3].partition("|")
+            if extra:
+                symbol, colour = extra.rsplit(" ", 1)
+                found.append((creature_icon(symbol, int(colour)), name))
+                continue
+            x, y = ORIGIN[0] + int(match[1]) * TILE[0], ORIGIN[1] + int(match[2]) * TILE[1]
+            icon = screen.crop((x, y, x + TILE[0], y + TILE[1])).resize((18, 26), Image.NEAREST)
+            found.append((icon, name))
+    return found
+
+
+def draw_key(image, draw, found):
+    left, width = PANEL[0] + 22, PANEL[2] - PANEL[0] - 44
+    draw.text((left, KEY_TOP), "ON SCREEN", font=font(15, True), fill=RED)
+    draw.line((left, KEY_TOP + 20, left + width, KEY_TOP + 20), fill=GOLD_DARK, width=2)
+    for index, (icon, name) in enumerate(found[:10]):
+        x, y = left + (index % 2) * (width // 2), KEY_TOP + 27 + (index // 2) * 26
+        draw.rectangle((x, y, x + 21, y + 23), fill=(0, 0, 0))
+        image.paste(icon.resize((16, 23), Image.NEAREST), (x + 3, y))
+        for text in wrap(name, font(14), width // 2 - 34, 1):
+            draw.text((x + 29, y + 3), text, font=font(14), fill=INK)
+
+
+def skin(number, day, s, rows, book, caption, found=()):
     """Everything around the fort picture, as one 720p image."""
     image = Image.new("RGB", (1280, 720), WOOD)
     draw = ImageDraw.Draw(image)
     draw.text((16, 10), f"FORT {number}", font=font(26, True), fill=GOLD)
-    draw.text((150, 18), f"day {day}", font=font(18), fill=CREAM)
+    draw.text((150, 18), f"Day {day}", font=font(18), fill=CREAM)
     x = 330
     for label, value in (("DWARVES", s["population"]), ("DRINK", s["drink"]),
                          ("FOOD", s["meals"] + s["raw_food"]), ("DEAD", len(fort.as_list(s["dead"])))):
@@ -135,13 +194,14 @@ def skin(number, day, s, rows, book, caption):
         draw.text((x + 12, 19), label, font=font(13, True), fill=GOLD)
         draw.text((x + 138, 27), str(value), font=font(22, True), fill=CREAM, anchor="rm")
         x += 164
-    draw.text((1264, 27), "learns by failing", font=font(16), fill=GOLD, anchor="rm")
+    draw.text((1264, 27), "Learns By Failing", font=font(16), fill=GOLD, anchor="rm")
     left, top, width, height = GAME
     draw.rectangle((left - 5, top - 5, left + width + 4, top + height + 4), outline=GOLD_DARK, width=3)
     draw.rectangle((left - 2, top - 2, left + width + 1, top + height + 1), outline=GOLD, width=2)
     image.paste(parchment((PANEL[2] - PANEL[0], PANEL[3] - PANEL[1])), PANEL[:2])
     draw.rectangle(PANEL, outline=GOLD, width=2)
     side(draw, rows, book, fort.as_list(s["dead"]))
+    draw_key(image, draw, found)
     changed = [r for r in rows if "changed" in r]
     news = changed[-1]["news"] if changed else []
     for line, y, face, colour in ((caption, 672, font(18, True), CREAM), (news[-1] if news else "", 697, font(14), GOLD)):
@@ -153,8 +213,11 @@ def skin(number, day, s, rows, book, caption):
 
 
 def put_image(image):
+    left, top, width, height = GAME
+    image = image.convert("RGBA")
+    image.paste((0, 0, 0, 0), (left, top, left + width, top + height))  # the window onto the fort
     data = io.BytesIO()
-    image.save(data, "PNG")
+    image.save(data, "PNG", compress_level=1)
     subprocess.run(["docker", "exec", "-i", fort.NAME, "sh", "-c", "cat > /tmp/skin.new && mv /tmp/skin.new /tmp/skin.png"],
                    input=data.getvalue(), check=True)
 
@@ -163,13 +226,15 @@ def update(number):
     s = fort.snapshot()
     out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua")
     caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
-    put_image(skin(number, today(s), s, log_rows(), rulebook.load(), caption))
+    time.sleep(0.5)  # let the game redraw after the camera moves
+    put_image(skin(number, today(s), s, log_rows(), rulebook.load(), caption, symbols()))
 
 
 def filters():
     left, top, width, height = GAME
     return (f"[0:v]crop={width // 2}:{height // 2}:{800 - width // 4}:{600 - height // 4},"
-            f"scale={width}:{height}:flags=neighbor[fort];[1:v][fort]overlay={left}:{top},format=yuv420p")
+            f"scale={width}:{height}:flags=neighbor,pad=1280:720:{left}:{top}[fort];"
+            "[fort][1:v]overlay=0:0,format=yuv420p")
 
 
 def playlist():
@@ -206,7 +271,7 @@ def main():
     picture = subprocess.Popen(["docker", "exec", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
                                 "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15",
                                 "-video_size", "1600x1200", "-i", ":99",
-                                "-f", "image2", "-loop", "1", "-framerate", "2", "-i", "/tmp/skin.png",
+                                "-re", "-thread_queue_size", "1", "-f", "image2", "-loop", "1", "-framerate", "2", "-i", "/tmp/skin.png",
                                 "-filter_complex", filters(), "-r", "30",
                                 "-c:v", "libx264", "-preset", "veryfast", "-b:v", "2500k", "-maxrate", "2500k",
                                 "-bufsize", "5000k", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
