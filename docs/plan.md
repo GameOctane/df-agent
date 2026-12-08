@@ -96,3 +96,5 @@
   curve balls on ticker and panel, protect or not protect named animals, more negative curve balls.
 - Wanted (user): the agent should build many more kinds of buildings. Try DFHack's Dreamfort blueprint
   library in stages before hand-writing blueprints; it needs suitable ground, which Egenber may not have.
+- Dreamfort site on Egenber: 45x45 around 24,165,164 is 98% flat, 98% soil below, no water (sampled).
+  Next: quickfort orders for the core stages, then /surface1 there in a lab game, stage by stage.
