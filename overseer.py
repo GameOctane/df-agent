@@ -129,7 +129,7 @@ def english(text):
     if foreign:
         text = text[:foreign.start()]
     text = " ".join(text.split())
-    if text and text[-1] not in ".!?\"')":
+    if text and not re.search(r"""[.!?]["')]*$""", text):
         end = max(text.rfind(mark) for mark in ".!?")
         text = text[:end + 1] if end > 0 else text.rsplit(" ", 1)[0] + "..."
     return text

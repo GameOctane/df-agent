@@ -3,7 +3,7 @@
 
 Usage: DF_NAME=df-lab ./overlay.py SECONDS OUT.mp4     record a test file
        DF_NAME=df-lab ./overlay.py --live              BROADCAST to Twitch until stopped
-Music from music/ is mixed in. The key is read from ~/.config/twitch-stream/env. It only reads the fort and moves the camera, so it can run
+Music from music/ and the overseer's voice (voice.py) are mixed in. The key is read from ~/.config/twitch-stream/env. It only reads the fort and moves the camera, so it can run
 beside overseer.py.
 """
 import io
@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 import fort
 import rulebook
+import voice
 from video import plain
 
 HOME = fort.ROOT / "runs" / "overseer"
@@ -276,10 +277,17 @@ def main():
                                 "-c:v", "libx264", "-preset", "veryfast", "-b:v", "2500k", "-maxrate", "2500k",
                                 "-bufsize", "5000k", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
                                 "-pix_fmt", "yuv420p", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
+    speaker = voice.Speaker(log_rows)
+    # the music ducks whenever the voice speaks
+    mix = ("[2:a]aresample=44100,asplit[say][key];[1:a]volume=0.6[music];"
+           "[music][key]sidechaincompress=threshold=0.02:ratio=12:attack=100:release=800[quiet];"
+           "[quiet][say]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9[sound]")
     sender = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                                "-thread_queue_size", "1024", "-i", "-",
                                "-re", "-stream_loop", "-1", "-f", "concat", "-safe", "0", "-i", playlist(),
-                               "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+                               "-thread_queue_size", "64", "-f", "s16le", "-ar", str(voice.RATE), "-ac", "1",
+                               "-i", str(speaker.pipe),
+                               "-filter_complex", mix, "-map", "0:v", "-map", "[sound]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
                                "-ar", "44100", "-ac", "2", *target], stdin=picture.stdout)
     picture.stdout.close()
     try:
@@ -290,6 +298,7 @@ def main():
             except (subprocess.SubprocessError, ValueError):
                 pass  # the game is busy saving or loading
     finally:
+        speaker.close()
         picture.kill()
         sender.terminate()
         sender.wait()
