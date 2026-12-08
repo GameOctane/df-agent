@@ -259,7 +259,7 @@ def review(model, book, why, seen, snap, journal, lessons, day):
     prompt = "\n".join([
         RULES, "",
         "You keep a rulebook. Its procedure and standing rules are carried out for you without asking, "
-        "in this fort and every later one. You may rewrite it now.", "",
+        "in this fort and every later one. You may change it now.", "",
         *rulebook.text(book), "",
         "Your past forts:", *(past or ["  none"]), "",
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
@@ -268,7 +268,8 @@ def review(model, book, why, seen, snap, journal, lessons, day):
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"), "",
         "What happened lately:", *(journal[-10:] or ["nothing yet"]), "",
         "Actions you can write down:", ", ".join(actions), "",
-        "Give your thought, then the whole new procedure and rules. Keep what works. "
+        "Give your thought, then only your changes: the numbers of steps and rules to remove, and what to add. "
+        "For a new step, 'at' is the step number it should take (0 = at the end). Everything else stays. "
         "Write only what you have a reason for."])
     try:
         answer = ask(model, prompt, rulebook.schema(actions), tokens=900)

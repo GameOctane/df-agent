@@ -11,7 +11,8 @@ PATH = pathlib.Path(__file__).resolve().parent / "runs" / "overseer" / "rulebook
 
 STATS = ["drink", "food", "logs", "seeds", "empty barrels", "beds", "thirsty", "hungry", "idle",
          "population", "dead", "threats", "unhappy", "day"]
-MAX_STEPS, MAX_RULES = 12, 8
+MAX_STEPS, MAX_RULES = 200, 100  # how big the book may grow
+ADD_STEPS, ADD_RULES = 15, 10    # how much one rethink may add
 COOLDOWN = 2  # turns before the same rule may fire again
 
 
@@ -48,27 +49,49 @@ def save(book, path=PATH):
 
 def text(book):
     steps = [f"  {i}. {describe(a)}" for i, a in enumerate(book["procedure"], 1)]
-    rules = [f"  when {r['stat']} is {r['is']} {r['number']}: {describe(r['do'])}" for r in book["rules"]]
+    rules = [f"  {i}. when {r['stat']} is {r['is']} {r['number']}: {describe(r['do'])}"
+             for i, r in enumerate(book["rules"], 1)]
     return ["Procedure for a new fort:", *(steps or ["  (empty)"]), "Standing rules:", *(rules or ["  (empty)"])]
 
 
 def schema(actions):
-    return {"type": "object", "required": ["thought", "procedure", "rules"], "properties": {
-        "thought": {"type": "string", "maxLength": 300},
-        "procedure": {"type": "array", "maxItems": MAX_STEPS, "items": {"type": "string", "enum": actions}},
-        "rules": {"type": "array", "maxItems": MAX_RULES, "items": {
-            "type": "object", "required": ["stat", "is", "number", "do"], "properties": {
-                "stat": {"type": "string", "enum": STATS},
-                "is": {"type": "string", "enum": ["below", "above"]},
-                "number": {"type": "integer"},
-                "do": {"type": "string", "enum": actions}}}}}}
+    """One rethink is a set of edits, so the book can grow far past what could be written out each time."""
+    action = {"type": "string", "enum": actions}
+    numbers = {"type": "array", "maxItems": 30, "items": {"type": "integer"}}
+    return {"type": "object", "required": ["thought", "remove_steps", "add_steps", "remove_rules", "add_rules"],
+            "properties": {
+                "thought": {"type": "string", "maxLength": 300},
+                "remove_steps": numbers,
+                "add_steps": {"type": "array", "maxItems": ADD_STEPS, "items": {
+                    "type": "object", "required": ["at", "do"],
+                    "properties": {"at": {"type": "integer"}, "do": action}}},
+                "remove_rules": numbers,
+                "add_rules": {"type": "array", "maxItems": ADD_RULES, "items": {
+                    "type": "object", "required": ["stat", "is", "number", "do"], "properties": {
+                        "stat": {"type": "string", "enum": STATS},
+                        "is": {"type": "string", "enum": ["below", "above"]},
+                        "number": {"type": "integer"},
+                        "do": action}}}}}
 
 
 def rewrite(book, answer, why, fort_number, day, actions):
-    """Replace the book with the model's new one, keeping a history of every version."""
-    procedure = [a for a in answer.get("procedure", []) if a in actions][:MAX_STEPS]
-    rules = [{k: r[k] for k in ("stat", "is", "number", "do")} for r in answer.get("rules", [])
-             if r.get("stat") in STATS and r.get("do") in actions][:MAX_RULES]
+    """Apply the model's edits to the book, keeping a history of every version.
+
+    Removals go by the numbers it was shown. Then each new step goes in at the number it asked for
+    (0 or past the end: last)."""
+    gone = set(answer.get("remove_steps", []))
+    procedure = [a for i, a in enumerate(book["procedure"], 1) if i not in gone]
+    for new in answer.get("add_steps", []):
+        if new.get("do") in actions and len(procedure) < MAX_STEPS:
+            at = new.get("at", 0)
+            procedure.insert(at - 1 if 0 < at <= len(procedure) else len(procedure), new["do"])
+    gone = set(answer.get("remove_rules", []))
+    rules = [r for i, r in enumerate(book["rules"], 1) if i not in gone]
+    for new in answer.get("add_rules", []):
+        if new.get("stat") in STATS and new.get("do") in actions:
+            rule = {k: new[k] for k in ("stat", "is", "number", "do")}
+            if rule not in rules and len(rules) < MAX_RULES:
+                rules.append(rule)
     book["version"] += 1
     book["procedure"], book["rules"] = procedure, rules
     book["thoughts"].append({"version": book["version"], "fort": fort_number, "day": day, "after": why,
