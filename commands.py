@@ -6,7 +6,7 @@ Usage: ./commands.py !why | !rules | !deaths      (prints the reply; not connect
 import sys
 
 import rulebook
-from overlay import log_rows
+from overlay import deaths_in, log_rows
 
 LIMIT = 450  # a Twitch message holds 500 characters
 
@@ -31,10 +31,10 @@ def rules(rows, book):
 
 
 def deaths(rows, book):
-    found = [part.strip() for r in rows if "changed" in r for part in r["changed"].split(";") if " DIED (" in part]
+    found = deaths_in(rows)
     if not found:
         return "Nobody has died in this fort. Yet."
-    latest = "; ".join(f"{d.split(',')[0]} ({d.rsplit('(', 1)[1].rstrip(')').lower()})" for d in found[-3:])
+    latest = "; ".join(f"{name} ({cause})" for name, cause, _ in found[-3:])
     return f"{len(found)} dead. Latest: {latest}"
 
 

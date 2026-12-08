@@ -304,13 +304,26 @@ def fort_number():
     return json.loads(path.read_text())["forts"] if path.exists() else 1
 
 
+def deaths_in(rows):
+    """[(name, cause, day)] in order of death, each dwarf once.
+
+    Resuming from a save replays some days and the log keeps both tellings, so the later one wins."""
+    found = {}
+    for r in rows:
+        for part in r.get("changed", "").split(";"):
+            if " DIED (" in part:
+                who = part.strip().split(",")[0]
+                found.pop(who, None)
+                found[who] = (who, part.rsplit("(", 1)[1].rstrip(") ").lower(), r["day"])
+    return list(found.values())
+
+
 def fallen(rows):
     """The fort in the log, if everyone in it is dead: (days, [(name, cause, day)], last thought). Else None."""
     counts = [r for r in rows if "population" in r]
     if not counts or counts[-1]["population"]:
         return None
-    dead = [(part.strip().split(",")[0].split(' "')[0], part.rsplit("(", 1)[1].rstrip(") ").lower(), r["day"])
-            for r in rows for part in r.get("changed", "").split(";") if " DIED (" in part]
+    dead = [(who.split(' "')[0], cause, day) for who, cause, day in deaths_in(rows)]
     thought = next((r["final"] for r in reversed(rows) if r.get("final")), "")
     return counts[-1]["day"], dead, thought
 
