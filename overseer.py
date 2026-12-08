@@ -249,10 +249,10 @@ def kept_running(on):
     stop = threading.Event()
 
     def keep():
-        while not stop.wait(3):
+        while not stop.wait(1):
             try:
+                fort.act("popups")  # a box can freeze the game without pausing it
                 if fort.snapshot()["paused"]:
-                    fort.act("popups")
                     fort.act("unpause")
             except (subprocess.SubprocessError, ValueError):
                 pass  # try again in a moment
@@ -283,6 +283,7 @@ def play_days(days, events, since=-1, pause=True):
         last = s["last_report"]
         events += [e["text"] for e in fort.as_list(s["events"])]
         if s["paused"]:
+            events += fort.as_list(fort.act("popups").get("texts"))
             fort.act("unpause")
         stuck = stuck + 1 if when(s) == before else 0
         if stuck >= 3:
@@ -296,6 +297,7 @@ def play_days(days, events, since=-1, pause=True):
 
 # --- save and resume -----------------------------------------------------------------------
 
+STREAM_SAVE_EVERY = 15 * 60  # seconds
 CHECKPOINT = HOME / "checkpoint"  # the game's save plus resume.json, replaced as one folder
 SAVES = "/data/Bay 12 Games/Dwarf Fortress/save"
 
@@ -311,6 +313,7 @@ def newest_save():
 def checkpoint(state):
     """Save the game and where the overseer is up to. The game must be paused."""
     last = newest_save()[0]
+    fort.act("popups")  # the game will not save with a box open
     fort.sh(str(fort.ROOT / "df.sh"), "run", "quicksave")
     for _ in range(60):
         time.sleep(2)
@@ -393,6 +396,7 @@ def main():
                 log.write(json.dumps(row, ensure_ascii=False) + "\n")
                 log.flush()
 
+            saved_at = 0.0
             while ((not args.years or when(snap) - start < args.years * YEAR)
                    and (not args.turns or turn < last_turn)):
                 turn += 1
@@ -463,6 +467,10 @@ def main():
                             record(day=day, rethought=why, thought=thought, version=pages["version"])
                             print(f"        RULEBOOK v{pages['version']} ({why}): {thought}", flush=True)
                             print("\n".join("        " + line for line in rulebook.text(pages)), flush=True)
+                # saving freezes the picture for some seconds, so a stream does it only now and then
+                if args.stream and not (args.turns and turn >= last_turn) and time.monotonic() - saved_at < STREAM_SAVE_EVERY:
+                    continue
+                saved_at = time.monotonic()
                 if args.stream:
                     fort.act("pause")  # only for the moment it takes to save
                 checkpoint({"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
