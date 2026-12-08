@@ -404,12 +404,21 @@ local function map()
     return table.concat(rows, '\n')
 end
 
-function actions.look()
-    local options = {}
-    local function offer(menu, text, ...) options[#options + 1] = {menu = menu, text = text, cmd = {...}} end
+local options = {}
+local function offer(menu, text, ...) options[#options + 1] = {menu = menu, text = text, cmd = {...}} end
 
-    for _, size in ipairs({3, 5, 7}) do
-        for depth = 0, -2, -1 do
+-- further groups of actions, each in its own file; each returns a function that offers what is possible
+local more = {}
+for _, name in ipairs({'areas'}) do
+    local chunk = assert(loadfile(dfhack.getDFPath() .. '/agent/' .. name .. '.lua'))
+    more[#more + 1] = chunk({tile = tile, offer = offer, actions = actions, reply = reply, spot = spot,
+        where = where, origin = origin, state = state, diggable = diggable, walkable = walkable})
+end
+
+function actions.look()
+
+    for _, size in ipairs({3, 5, 7, 9}) do
+        for depth = 0, -3, -1 do
             local site = find_site(size, depth)
             if site then
                 local _, d = tile(site.x, site.y, site.z)
@@ -457,6 +466,7 @@ function actions.look()
             end
         end
     end
+    for _, offer_group in ipairs(more) do offer_group() end
     offer({'wait'}, 'do nothing and wait', 'wait')
 
     local built = {}

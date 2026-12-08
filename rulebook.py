@@ -19,10 +19,10 @@ COOLDOWN = 2  # turns before the same rule may fire again
 def key(cmd):
     """The name of an offered action, as written in the book. Room numbers differ between forts."""
     verb = cmd[0]
-    if verb == "farm":
-        return "farm outdoors" if str(cmd[1]) == "0" else "farm room"
-    if verb == "build":
-        return f"build {cmd[1]} {'outdoors' if str(cmd[2]) == '0' else 'room'}"
+    if verb in ("farm", "smooth", "engrave"):
+        return f"{verb} {'outdoors' if str(cmd[1]) == '0' else 'room'}"
+    if verb in ("build", "zone", "stockpile"):
+        return f"{verb} {cmd[1]} {'outdoors' if str(cmd[2]) == '0' else 'room'}"
     return " ".join(str(part) for part in cmd)
 
 
