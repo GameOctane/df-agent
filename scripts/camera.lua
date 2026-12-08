@@ -57,7 +57,38 @@ for _, b in ipairs(df.global.world.buildings.all) do
     end
 end
 
-if new_building and not incident then
+-- creatures: newly named ones first, then newborn or newly arrived animals and visible wildlife
+cam.units, cam.names = cam.units or {}, cam.names or {}
+local named, animal
+for _, u in ipairs(df.global.world.units.active) do
+    if dfhack.units.isAlive(u) and not dfhack.units.isHidden(u) then
+        local pos = xyz2pos(dfhack.units.getPosition(u))
+        local nick = u.name.nickname
+        if nick ~= '' and cam.names[u.id] ~= nick then
+            cam.names[u.id] = nick
+            if not first then named = {pos = pos, text = 'Meet ' .. dfhack.df2utf(dfhack.units.getReadableName(u))} end
+        end
+        if not cam.units[u.id] then
+            cam.units[u.id] = true
+            local race = dfhack.units.getRaceReadableName(u)
+            if not first and dfhack.units.isAnimal(u) then
+                if dfhack.units.isFortControlled(u) then
+                    animal = {pos = pos, text = (dfhack.units.isBaby(u) or dfhack.units.isChild(u)) and ('Born: ' .. race) or ('New to the fort: ' .. race)}
+                elseif dfhack.units.isWildlife(u) then
+                    animal = {pos = pos, text = 'Wildlife: ' .. race}
+                end
+            end
+        end
+    end
+end
+
+if named then
+    cam.hold, cam.calls = HOLD, TOUR
+    look(named.pos, named.text)
+elseif animal and not incident and not new_building and cam.hold == 0 then
+    cam.hold, cam.calls = HOLD, TOUR
+    look(animal.pos, animal.text)
+elseif new_building and not incident then
     cam.hold, cam.calls = HOLD, TOUR
     look(new_building.pos, 'Newly built: ' .. new_building.name)
 elseif incident then
