@@ -114,8 +114,8 @@ def ask(model, prompt, schema, tokens=120):
         "http://127.0.0.1:11434/api/generate",
         json.dumps({"model": model, "prompt": prompt, "stream": False, "think": False,
                     "format": schema, "keep_alive": "10m",
-                    "options": {"temperature": 0.7, "num_thread": 4, "num_predict": tokens,
-                                "num_ctx": 4096}}).encode(),
+                    "options": {"temperature": 0.7, "num_thread": 8, "num_predict": tokens,
+                                "num_ctx": 8192}}).encode(),
         {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=1800) as response:
         return json.loads(json.load(response)["response"])
@@ -150,12 +150,13 @@ def food_and_drink(seen, before):
             f"Thirsty dwarves: {seen.get('thirsty', 0)}. Hungry dwarves: {seen.get('hungry', 0)}."]
 
 
-def prompt_for(seen, snap, journal, lessons, day, before=None, news=()):
-    def done(text):  # the journal is trimmed, so say how often each action has been picked
-        times = sum(f": {text} ->" in line or f": {text} (failed" in line for line in journal)
-        return f" (you have done this {times} times)" if times else ""
+def done_times(journal, text):
+    """The journal is trimmed, so say how often each action has been picked."""
+    times = sum(f": {text} ->" in line or f", {text} ->" in line or f": {text} (failed" in line for line in journal)
+    return f" (you have done this {times} times)" if times else ""
 
-    options = "\n".join(f"{i}. {o['text']}{done(o['text'])}" for i, o in enumerate(seen["options"], 1))
+
+def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=()):
     complaints = ", ".join(f"{n} want {w}" for w, n in (snap["complaints"] or {}).items()) or "none"
     return "\n".join([
         RULES, "",
@@ -174,22 +175,59 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=()):
         'Ground level around the start (@). . floor, " shrub, T tree, # wall, ^ slope, ~ water, B building:',
         seen["map"], "",
         "What you did lately and what changed:", *(journal[-6:] or ["nothing yet"]), "",
-        "Possible actions:", options, "",
-        "Give a short reason in your own words, then the number of one action.",
+        ("Menu: " + " > ".join(where)) if where else "Menu:", *(f"{i}. {text}" for i, text in enumerate(listed, 1)), "",
+        "Give a short reason in your own words, then the number of one entry.",
     ])
 
 
+def branches(options, depth):
+    """The entries at one level of the menu: (names of submenus, actions found right here)."""
+    menus, leaves = {}, []
+    for i, option in enumerate(options):
+        if len(option["menu"]) > depth:
+            menus.setdefault(option["menu"][depth], []).append(i)
+        else:
+            leaves.append(i)
+    return menus, leaves
+
+
 def choose(model, seen, snap, journal, lessons, day, before=None, news=()):
+    """Walk down the menu, one question per level, as a player would. Returns (option index, why)."""
     if not model:
         return random.randrange(len(seen["options"])), "picked at random"
-    schema = {"type": "object", "required": ["why", "choice"], "properties": {
-        "why": {"type": "string", "maxLength": 160},
-        "choice": {"type": "integer", "enum": list(range(1, len(seen["options"]) + 1))}}}
+    inside, path, why = list(range(len(seen["options"]))), [], ""
     try:
-        answer = ask(model, prompt_for(seen, snap, journal, lessons, day, before, news), schema)
-        return answer["choice"] - 1, english(answer["why"])
+        while True:
+            menus, leaves = branches([seen["options"][i] for i in inside], len(path))
+            # a menu holding a single action is that action
+            entries = [(name, [inside[i] for i in found]) for name, found in menus.items()]
+            entries += [(seen["options"][inside[i]]["text"], [inside[i]]) for i in leaves]
+            if len(entries) == 1:
+                if len(entries[0][1]) == 1:
+                    return entries[0][1][0], why
+                path.append(entries[0][0])
+                inside = entries[0][1]
+                continue
+            listed = [name + (f" ({len(found)} choices)" if len(found) > 1 else done_times(journal, name))
+                      for name, found in entries]
+            schema = {"type": "object", "required": ["why", "choice"], "properties": {
+                "why": {"type": "string", "maxLength": 160},
+                "choice": {"type": "integer", "enum": list(range(1, len(entries) + 1))}}}
+            answer = ask(model, prompt_for(seen, snap, journal, lessons, day, before, news, listed, path), schema)
+            name, found = entries[answer["choice"] - 1]
+            why = english(answer["why"])
+            if len(found) == 1:
+                return found[0], why
+            path.append(name)
+            inside = found
     except (ValueError, KeyError, OSError) as error:  # a bad answer costs the turn, not the fort
         return len(seen["options"]) - 1, f"(no usable answer: {type(error).__name__})"
+
+
+def writable(book, seen):
+    """What the book may name: everything it has done, then what is on the menu now."""
+    names = list(dict.fromkeys(book.get("tried", []) + [rulebook.key(o["cmd"]) for o in seen["options"]]))
+    return names[:450]
 
 
 def stats_of(seen, snap, day):
@@ -217,6 +255,7 @@ def review(model, book, why, seen, snap, journal, lessons, day):
     past = [f"  fort {f['fort']}: {f['days']} days, {f['deaths']} died, book version {f['version']}"
             for f in book["forts"][-6:]]
     stats = stats_of(seen, snap, day)
+    actions = writable(book, seen)
     prompt = "\n".join([
         RULES, "",
         "You keep a rulebook. Its procedure and standing rules are carried out for you without asking, "
@@ -228,15 +267,16 @@ def review(model, book, why, seen, snap, journal, lessons, day):
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"), "",
         "What happened lately:", *(journal[-10:] or ["nothing yet"]), "",
+        "Actions you can write down:", ", ".join(actions), "",
         "Give your thought, then the whole new procedure and rules. Keep what works. "
         "Write only what you have a reason for."])
     try:
-        answer = ask(model, prompt, rulebook.schema(), tokens=900)
+        answer = ask(model, prompt, rulebook.schema(actions), tokens=900)
     except (ValueError, KeyError, OSError) as error:
         print(f"        (could not rewrite the book: {type(error).__name__})", flush=True)
         return None
     answer["thought"] = english(str(answer.get("thought", "")))
-    rulebook.rewrite(book, answer, why, book["current"], day)
+    rulebook.rewrite(book, answer, why, book["current"], day, actions)
     rulebook.save(book)
     return book["thoughts"][-1]["thought"]
 
@@ -410,6 +450,9 @@ def main():
                     if done["ok"]:
                         name = rulebook.key(option["cmd"])
                         history[name] = history.get(name, 0) + 1
+                        if name not in pages.setdefault("tried", []):
+                            pages["tried"].append(name)
+                            rulebook.save(pages)
                     record(day=day, who=who, action=option["text"], why=why, ok=done["ok"])
                     print(f"day {day:>4} [{who}] {option['text']}{refused} | {why}", flush=True)
                     return done["ok"]

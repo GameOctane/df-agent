@@ -138,7 +138,7 @@ local function spot(room, size)
         end
         return
     end
-    for r = 2, 30 do
+    for r = 2, 80 do
         for dy = -r, r do
             for dx = -r, r do
                 local x, y = origin.x + dx, origin.y + dy
@@ -164,37 +164,71 @@ local function count(kind)
     return n
 end
 
-local shops = {
-    carpenter = {df.workshop_type.Carpenters, "carpenter's workshop"},
-    still = {df.workshop_type.Still, 'still'},
-    kitchen = {df.workshop_type.Kitchen, 'kitchen'},
-    mason = {df.workshop_type.Masons, "mason's workshop"},
-}
+-- Everything a player can build, straight from the game's own lists. Names only: no advice.
+local workshops = require('dfhack.workshops')
 
-local function shop(kind)
-    for _, b in ipairs(df.global.world.buildings.all) do
-        if b:getType() == df.building_type.Workshop and b.type == shops[kind][1] then
-            return b, b:getBuildStage() == b:getMaxBuildStage()
-        end
-    end
+local function words(name)  -- 'MetalsmithsForge' -> 'metalsmiths_forge'
+    return (name:gsub('(%l)(%u)', '%1_%2'):lower())
 end
 
-local goods = {
-    bed = {'carpenter', 'ConstructBed'}, table = {'carpenter', 'ConstructTable'},
-    chair = {'carpenter', 'ConstructThrone'}, door = {'carpenter', 'ConstructDoor'},
-    barrel = {'carpenter', 'MakeBarrel'},
-    drink = {'still', reaction = 'BREW_DRINK_FROM_PLANT'},
-    meal = {'kitchen', 'PrepareMeal'},
-}
-local furniture = {bed = 'BED', table = 'TABLE', chair = 'CHAIR', door = 'DOOR'}
-local buildings = {bed = 'Bed', table = 'Table', chair = 'Chair', door = 'Door'}
+local function slug(text)
+    return (dfhack.df2utf(text):lower():gsub('[^%w]+', '_'):gsub('^_', ''):gsub('_$', ''))
+end
 
-local function recipe(good)
-    local g = goods[good]
-    for _, j in ipairs(require('dfhack.workshops').getJobs(df.building_type.Workshop, shops[g[1]][1], -1)) do
-        if g.reaction and j.job_fields.reaction_name == g.reaction
-                or g[2] and j.job_fields.job_type == df.job_type[g[2]] then return j end
+local kinds, kind_list = {}, {}  -- key -> {type, subtype, label, group}
+local function kind(key, btype, subtype, group)
+    kinds[key] = {type = btype, subtype = subtype, label = key:gsub('_', ' '), group = group}
+    kind_list[#kind_list + 1] = key
+end
+local function subtypes(btype, enum, group, suffix, skip)
+    for i = enum._first_item, enum._last_item do
+        local name = enum[i]
+        if name and i >= 0 and not skip[name] and not name:find('^Track') then kind(words(name) .. suffix, btype, i, group) end
     end
+end
+local types = df.building_type
+subtypes(types.Workshop, df.workshop_type, 'workshop', '', {Custom = true, Tool = true})
+subtypes(types.Furnace, df.furnace_type, 'furnace', '', {Custom = true})
+subtypes(types.Construction, df.construction_type, 'construction', '', {NONE = true})
+subtypes(types.Trap, df.trap_type, 'trap or lever', '', {})
+subtypes(types.SiegeEngine, df.siegeengine_type, 'siege engine', '', {NONE = true})
+local elsewhere = {Workshop = true, Furnace = true, Construction = true, Trap = true, SiegeEngine = true,
+    Wagon = true, Stockpile = true, Civzone = true, FarmPlot = true, Shop = true, Nest = true}
+for i = types._first_item, types._last_item do
+    local name = types[i]
+    if name and i >= 0 and not elsewhere[name] then kind(words(name), i, -1, 'furniture and fittings') end
+end
+
+local function size_of(k)
+    local _, width, height = dfhack.buildings.getCorrectSize(3, 3, k.type, k.subtype, -1, 0)
+    return width or 1, height or 1
+end
+
+-- built or waiting to be built, by key
+local function standing()
+    local found = {}
+    for _, b in ipairs(df.global.world.buildings.all) do
+        for _, key in ipairs(kind_list) do
+            local k = kinds[key]
+            local sub = b:getSubtype()
+            if b:getType() == k.type and (k.subtype == -1 or sub == k.subtype) then
+                found[key] = found[key] or {}
+                table.insert(found[key], b)
+                break
+            end
+        end
+    end
+    return found
+end
+
+local function recipes(k)
+    local ok, jobs = pcall(workshops.getJobs, k.type, k.subtype, -1)
+    local list, seen = {}, {}
+    for _, j in ipairs(ok and jobs or {}) do
+        local name = slug(j.name)
+        if not seen[name] then seen[name] = true; list[#list + 1] = {name = name, job = j} end
+    end
+    return list
 end
 
 local function plots_in(room)
@@ -284,38 +318,42 @@ function actions.dig(size, depth)
     reply(true, ('marked room %d for digging'):format(#state.rooms))
 end
 
-function actions.workshop(kind)
-    local x, y, z = spot(nil, 3)
-    if not x then return reply(false, 'no open ground') end
-    local b = dfhack.buildings.constructBuilding{type = df.building_type.Workshop,
-        subtype = shops[kind][1], pos = xyz2pos(x, y, z), width = 3, height = 3}
-    reply(b ~= nil, b and ('ordered a ' .. shops[kind][2]) or 'could not place it')
+function actions.build(key, number)
+    local k = kinds[key]
+    if not k then return reply(false, 'no such building') end
+    local width, height = size_of(k)
+    local x, y, z = spot(state.rooms[tonumber(number)], math.max(width, height))
+    if not x then return reply(false, 'no free space for it there') end
+    local ok, b, err = pcall(dfhack.buildings.constructBuilding, {type = k.type, subtype = k.subtype,
+        pos = xyz2pos(x, y, z), width = width, height = height})
+    if not ok or not b then return reply(false, 'could not place it: ' .. tostring(ok and err or b)) end
+    reply(true, 'ordered: ' .. k.label)
 end
 
-function actions.make(good)
-    local b, built = shop(goods[good][1])
-    if not built then return reply(false, 'no finished workshop') end
-    local r = recipe(good)
-    local job = df.job:new()
-    for field, value in pairs(r.job_fields) do job[field] = value end
-    job.pos = xyz2pos(b.centerx, b.centery, b.z)
-    job.general_refs:insert('#', {new = df.general_ref_building_holderst, building_id = b.id})
-    for _, item in ipairs(r.items) do
-        local want = df.job_item:new()
-        want:assign(item)
-        job.job_items.elements:insert('#', want)
+function actions.make(key, name)
+    local k = kinds[key]
+    for _, b in ipairs(standing()[key] or {}) do
+        if b:getBuildStage() == b:getMaxBuildStage() and #b.jobs < 5 then
+            for _, r in ipairs(recipes(k)) do
+                if r.name == name then
+                    local job = df.job:new()
+                    for field, value in pairs(r.job.job_fields) do job[field] = value end
+                    job.pos = xyz2pos(b.centerx, b.centery, b.z)
+                    job.general_refs:insert('#', {new = df.general_ref_building_holderst, building_id = b.id})
+                    for _, item in ipairs(r.job.items) do
+                        local want = df.job_item:new()
+                        want:assign(item)
+                        job.job_items.elements:insert('#', want)
+                    end
+                    b.jobs:insert('#', job)
+                    dfhack.job.linkIntoWorld(job, true)
+                    dfhack.job.checkBuildingsNow()
+                    return reply(true, 'queued ' .. name:gsub('_', ' '))
+                end
+            end
+        end
     end
-    b.jobs:insert('#', job)
-    dfhack.job.linkIntoWorld(job, true)
-    dfhack.job.checkBuildingsNow()
-    reply(true, 'queued ' .. good)
-end
-
-function actions.put(good, number)
-    local x, y, z = spot(state.rooms[tonumber(number)], 1)
-    if not x then return reply(false, 'no free floor') end
-    local b = dfhack.buildings.constructBuilding{type = df.building_type[buildings[good]], pos = xyz2pos(x, y, z)}
-    reply(b ~= nil, b and ('ordered the ' .. good .. ' placed') or 'could not place it there')
+    reply(false, 'no finished workshop that can do that')
 end
 
 function actions.farm(number)
@@ -368,29 +406,19 @@ end
 
 function actions.look()
     local options = {}
-    local function offer(text, ...) options[#options + 1] = {text = text, cmd = {...}} end
+    local function offer(menu, text, ...) options[#options + 1] = {menu = menu, text = text, cmd = {...}} end
 
     for _, size in ipairs({3, 5, 7}) do
         for depth = 0, -2, -1 do
-            local s = find_site(size, depth)
-            if s then
-                local _, d = tile(s.x, s.y, s.z)
-                offer(('dig a %dx%d room in %s, %s%s'):format(size, size,
-                      d.hidden and 'unexplored ground' or s.soil and 'soil' or 'rock',
-                      where(s.x, s.y, s.z), s.stairs and ', with stairs down' or ''), 'dig', size, depth)
+            local site = find_site(size, depth)
+            if site then
+                local _, d = tile(site.x, site.y, site.z)
+                offer({'dig'}, ('dig a %dx%d room in %s, %s%s'):format(size, size,
+                      d.hidden and 'unexplored ground' or site.soil and 'soil' or 'rock',
+                      where(site.x, site.y, site.z), site.stairs and ', with stairs down' or ''), 'dig', size, depth)
             end
         end
     end
-    for _, kind in ipairs({'carpenter', 'still', 'kitchen', 'mason'}) do
-        if not shop(kind) then offer("build a " .. shops[kind][2] .. ' outdoors', 'workshop', kind) end
-    end
-    for _, good in ipairs({'bed', 'table', 'chair', 'door', 'barrel', 'drink', 'meal'}) do
-        local b, built = shop(goods[good][1])
-        if built and #b.jobs < 3 and recipe(good) then
-            offer(('make one %s at the %s'):format(good, shops[goods[good][1]][2]), 'make', good)
-        end
-    end
-
     local rooms, farm_room, floor_room = {}, nil, nil
     for i, room in ipairs(state.rooms) do
         local total, done = room.size * room.size, dug(room)
@@ -402,24 +430,41 @@ function actions.look()
         if spot(room, 3) and room.soil and not farm_room then farm_room = i end
         if not farmed and spot(room, 1) then floor_room = floor_room or i end
     end
-    if farm_room then offer(('lay a 3x3 farm plot in room %d'):format(farm_room), 'farm', farm_room) end
-    if spot(nil, 3) then offer('lay a 3x3 farm plot outdoors', 'farm', 0) end
+    if farm_room then offer({'fields and woods'}, ('lay a 3x3 farm plot in room %d'):format(farm_room), 'farm', farm_room) end
+    if spot(nil, 3) then offer({'fields and woods'}, 'lay a 3x3 farm plot outdoors', 'farm', 0) end
+    if #plants(false, 1) > 0 then offer({'fields and woods'}, 'gather plants from 20 shrubs', 'gather') end
+    if #plants(true, 1) > 0 then offer({'fields and woods'}, 'fell 5 trees for wood', 'chop') end
 
-    for good, kind in pairs(furniture) do
-        if count(kind) > 0 then
-            if floor_room then offer(('put a %s in room %d'):format(good, floor_room), 'put', good, floor_room) end
-            offer(('put a %s outdoors'):format(good), 'put', good, 0)
+    local outside = {}  -- whether open ground of each size exists
+    for _, key in ipairs(kind_list) do
+        local k = kinds[key]
+        local width, height = size_of(k)
+        local size = math.max(width, height)
+        if outside[size] == nil then outside[size] = spot(nil, size) ~= nil end
+        if outside[size] then offer({'build', k.group}, ('build: %s, outdoors'):format(k.label), 'build', key, 0) end
+        if floor_room and spot(state.rooms[floor_room], size) then
+            offer({'build', k.group}, ('build: %s, in room %d'):format(k.label, floor_room), 'build', key, floor_room)
         end
     end
-    if #plants(false, 1) > 0 then offer('gather plants from 20 shrubs', 'gather') end
-    if #plants(true, 1) > 0 then offer('fell 5 trees for wood', 'chop') end
-    offer('do nothing and wait', 'wait')
+    local have = standing()
+    for _, key in ipairs(kind_list) do
+        for _, b in ipairs(have[key] or {}) do
+            if b:getBuildStage() == b:getMaxBuildStage() and #b.jobs < 5 then
+                for _, r in ipairs(recipes(kinds[key])) do
+                    offer({'make', 'at the ' .. kinds[key].label}, (r.name:gsub('_', ' ')), 'make', key, r.name)
+                end
+                break
+            end
+        end
+    end
+    offer({'wait'}, 'do nothing and wait', 'wait')
 
     local built = {}
     for _, b in ipairs(df.global.world.buildings.all) do
         local kind = df.building_type[b:getType()]
-        if kind == 'Workshop' then
-            for _, s in pairs(shops) do if b.type == s[1] then kind = s[2] end end
+        for _, key in ipairs(kind_list) do
+            local k = kinds[key]
+            if b:getType() == k.type and (k.subtype == -1 or b:getSubtype() == k.subtype) then kind = k.label break end
         end
         if kind ~= 'Wagon' and kind ~= 'Stockpile' and kind ~= 'Civzone' then
             local name = kind .. (b:getBuildStage() == b:getMaxBuildStage() and '' or ' (not built yet)')
