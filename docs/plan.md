@@ -94,3 +94,5 @@
 - 2026-12-07: Channel Points tested end to end (a duckling took the redeemer's name). All rewards off and
   listener stopped until the fort is on stream. Wanted: camera jumps to redemptions / "show me my duck",
   curve balls on ticker and panel, protect or not protect named animals, more negative curve balls.
+- Wanted (user): the agent should build many more kinds of buildings. Try DFHack's Dreamfort blueprint
+  library in stages before hand-writing blueprints; it needs suitable ground, which Egenber may not have.
