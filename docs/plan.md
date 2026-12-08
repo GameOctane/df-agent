@@ -124,3 +124,4 @@ removal route exist. Show claims as self-reported unless the run can be reproduc
 - A shared story has two layers: a scorecard (days, deaths, lessons in order) and the full saga (who did what,
   what was tried and why, good and bad calls). Announcements are now logged by run.py (from 2026-12-07);
   combat blow-by-blow needs condensing. Viewer names are stripped before sharing.
+- Dreamfort clean run (stopped 2026-12-07, direction changed): 55 buildings, 8 never built, farming2 and industry2 stalled; services not reached. Kept only as reference.
