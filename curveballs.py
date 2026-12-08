@@ -20,7 +20,25 @@ import urllib.request
 import fort
 
 STORE = pathlib.Path.home() / ".df-twitch.json"
-SCOPE = "channel:manage:redemptions"
+SCOPE = "channel:manage:redemptions user:write:chat"
+# Chat announcements. {who} is the viewer; {what} is the animal or job the game reported.
+SAY = {
+    "rain": "🌧 {who} made it rain over the fort.",
+    "snow": "❄ {who} made it snow on the fort.",
+    "cats": "🐈 {who} caused a catsplosion.",
+    "adopt": "🐾 {who} adopted a fort animal: {what}. Long may it live.",
+    "namedwarf": "🧔 A dwarf now answers to {who}: {what}. Keep them alive.",
+    "revive": "💫 {who} has brought their own back from the dead!",
+    "babies": "👶 {who} started a baby boom.",
+    "speed": "☕ {who} served dwarven espresso. Watch them go.",
+    "legends": "⚡ {who} bought the blessing of Armok. Every dwarf is legendary.",
+    "caravan": "🛒 {who} sent traders to the fort.",
+    "migrants": "🚶 {who} sent more mouths to feed.",
+    "mood": "🔮 {who} possessed a dwarf.",
+    "rot": "🍄 {who} sent The Rot. The food is crumbling!",
+}
+REFUSALS = {"no migrants until a first wave has come", "someone is already in a mood",
+            "no dwarf could be struck", "nobody left to name", "nothing of yours has died"}
 REWARDS = {  # curve ball -> (title, cost, cooldown seconds, description)
     "rain": ("Dwarf Fortress: Make it rain", 200, 300, "Change the weather over the fort."),
     "snow": ("Dwarf Fortress: Let it snow", 200, 300, "Bring snow to the fort."),
@@ -107,6 +125,25 @@ def setup(config):
             print("created (off):", title, cost)
 
 
+def announcement(name, viewer, status, why):
+    if status == "CANCELED":
+        # `why` can be a technical error; only the game's own short reasons are shown
+        reason = f" ({why})" if why in REFUSALS else ""
+        return f"↩ @{viewer} that couldn't happen{reason}. Your points are refunded."
+    what = why.split("', ", 1)[-1] if name in ("adopt", "namedwarf") else ""
+    return SAY[name].format(who=viewer, what=what)
+
+
+def say(config, text):
+    """Post in chat as the channel. A failure here never affects the redemption."""
+    try:
+        web("https://api.twitch.tv/helix/chat/messages", body={
+            "broadcaster_id": config["channel"], "sender_id": config["channel"], "message": text[:500]},
+            headers={"Client-Id": config["client_id"], "Authorization": f"Bearer {config['access']}"})
+    except Exception as error:
+        print("chat failed:", error, flush=True)
+
+
 def handle(name, redemptions, act):
     """Try each redemption in the game. Returns (id, FULFILLED or CANCELED which refunds, why)."""
     for redemption, viewer in redemptions:
@@ -128,10 +165,12 @@ def listen(config):
                 query = {"broadcaster_id": config["channel"], "reward_id": reward}
                 waiting = helix(config, "GET", "custom_rewards/redemptions",
                                 dict(query, status="UNFULFILLED", first=5))["data"]
-                for redemption, status, why in handle(name, [(r["id"], r["user_login"]) for r in waiting], fort.act):
+                viewers = {r["id"]: r["user_login"] for r in waiting}
+                for redemption, status, why in handle(name, viewers.items(), fort.act):
                     helix(config, "PATCH", "custom_rewards/redemptions", dict(query, id=redemption),
                           {"status": status})
                     print(name, status, why, flush=True)
+                    say(config, announcement(name, viewers[redemption], status, why))
             except Exception as error:
                 print("twitch error:", error, flush=True)
         time.sleep(15)
