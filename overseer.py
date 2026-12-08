@@ -191,8 +191,10 @@ def branches(options, depth):
     return menus, leaves
 
 
-def choose(model, seen, snap, journal, lessons, day, before=None, news=()):
-    """Walk down the menu, one question per level, as a player would. Returns (option index, why)."""
+def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None):
+    """Walk down the menu, one question per level, as a player would. Returns (option index, why).
+
+    aloud(menu, why) hears each step on the way down, so the stream can follow the thinking."""
     if not model:
         return random.randrange(len(seen["options"])), "picked at random"
     inside, path, why = list(range(len(seen["options"]))), [], ""
@@ -220,6 +222,8 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=()):
                 return found[0], why
             path.append(name)
             inside = found
+            if aloud:
+                aloud(name, why)
     except (ValueError, KeyError, OSError) as error:  # a bad answer costs the turn, not the fort
         return len(seen["options"]) - 1, f"(no usable answer: {type(error).__name__})"
 
@@ -497,7 +501,8 @@ def main():
                     auto += do("procedure", step, "next step")
                 elif not moves:
                     with kept_running(args.stream, wiped), thinking("its next move"):
-                        index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news)
+                        index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news,
+                                            lambda menu, reason: record(day=day, musing=reason, menu=menu))
                     do("thought" if model else "random", seen["options"][index], why)
                     asked_for += 1
 

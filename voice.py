@@ -24,6 +24,8 @@ def lines(rows):
     for row in rows:
         if row.get("who") == "thought" and row.get("why") and not row["why"].startswith("("):
             said.append(english(row["why"]))
+        elif row.get("musing"):  # a step on the way to a decision
+            said.append(f"Looking at {row['menu']}. {english(row['musing'])}")
         elif row.get("final"):
             said.append("The fort has fallen. " + row["final"])
         elif "rethought" in row and row.get("thought"):

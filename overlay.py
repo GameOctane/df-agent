@@ -113,7 +113,11 @@ def side(draw, rows, book, dead):
     moves = [r for r in rows if "action" in r]
     pondering = thinking_for()
     heading("THE OVERSEER" + (f"  \u00b7  thinking {pondering}" if pondering else ""))
-    if moves:
+    steps = [r for r in rows if "action" in r or "musing" in r]
+    if steps and "musing" in steps[-1]:  # partway down the menus
+        say(f"Looking at: {steps[-1]['menu']}", 17, 2, bold=True)
+        say(f'"{steps[-1]["musing"]}"', 15, 6, FADED)
+    elif moves:
         last = moves[-1]
         if last.get("first"):
             say("FIRST TIME EVER", 13, 1, RED, True)
