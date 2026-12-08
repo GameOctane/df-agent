@@ -18,10 +18,10 @@ local function depth(z)
     return d == 0 and 'Ground level' or ('%d %s %s'):format(math.abs(d), math.abs(d) == 1 and 'level' or 'levels', d < 0 and 'below' or 'above')
 end
 
-local function look(pos, caption)
+local function look(pos, caption, even_in_air)
     -- never follow into mid-air (a bird overhead shows only empty sky)
     local tt = dfhack.maps.getTileType(pos)
-    if not tt or df.tiletype.attrs[tt].shape == df.tiletype_shape.EMPTY then return end
+    if not tt or (not even_in_air and df.tiletype.attrs[tt].shape == df.tiletype_shape.EMPTY) then return end
     dfhack.gui.revealInDwarfmodeMap(pos, true, false)
     cam.centre = {x = pos.x, y = pos.y, z = pos.z}
     cam.caption = depth(pos.z) .. ': ' .. caption
@@ -84,7 +84,32 @@ for _, u in ipairs(df.global.world.units.active) do
     end
 end
 
-if named then
+-- Danger beats everything: a beast or enemy newly in sight, or close to a dwarf. Followed even when flying.
+cam.dangers = cam.dangers or {}
+local danger, nearest
+for _, u in ipairs(df.global.world.units.active) do
+    if dfhack.units.isAlive(u) and dfhack.units.isDanger(u) and not dfhack.units.isHidden(u)
+            and not u.flags1.caged and not dfhack.units.isCitizen(u) then
+        local pos = xyz2pos(dfhack.units.getPosition(u))
+        local distance = math.huge
+        for _, c in ipairs(citizens) do
+            distance = math.min(distance, math.abs(c.pos.x - pos.x) + math.abs(c.pos.y - pos.y)
+                                          + 5 * math.abs(c.pos.z - pos.z))
+        end
+        local new = not cam.dangers[u.id]
+        cam.dangers[u.id] = true
+        if (new or distance <= 15) and (not nearest or distance < nearest) then
+            nearest = distance
+            danger = {pos = pos, text = (distance <= 3 and 'ATTACK: ' or 'DANGER: ')
+                      .. dfhack.df2utf(dfhack.units.getReadableName(u))}
+        end
+    end
+end
+
+if danger then
+    cam.hold, cam.calls = HOLD, TOUR
+    look(danger.pos, danger.text, true)
+elseif named then
     cam.hold, cam.calls = HOLD, TOUR
     look(named.pos, named.text)
 elseif animal and not incident and not new_building and cam.hold == 0 then
