@@ -305,51 +305,115 @@ def fort_number():
 
 
 def fallen(rows):
-    """The fort in the log, if everyone in it is dead: (days, [(name, cause)], last thought). Else None."""
+    """The fort in the log, if everyone in it is dead: (days, [(name, cause, day)], last thought). Else None."""
     counts = [r for r in rows if "population" in r]
     if not counts or counts[-1]["population"]:
         return None
-    dead = [(part.strip().split(",")[0].split(' "')[0], part.rsplit("(", 1)[1].rstrip(") ").lower())
+    dead = [(part.strip().split(",")[0].split(' "')[0], part.rsplit("(", 1)[1].rstrip(") ").lower(), r["day"])
             for r in rows for part in r.get("changed", "").split(";") if " DIED (" in part]
     thought = next((r["final"] for r in reversed(rows) if r.get("final")), "")
     return counts[-1]["day"], dead, thought
 
 
+CAUSES = {"hunger": "starved", "thirst": "died of thirst", "bleed": "bled to death", "drown": "drowned"}
+STONE, STONE_LIGHT, CHISEL = (92, 92, 100), (128, 128, 136), (28, 28, 34)
+
+
+def memorial(number, lost, subtitle=""):
+    """A graveyard for a fallen fort: a stone for each dwarf, and what the overseer made of it."""
+    days, dead, thought = lost
+    image = Image.new("RGB", (1280, 720))
+    draw = ImageDraw.Draw(image)
+    for y in range(720):  # dusk
+        k = y / 720
+        draw.line((0, y, 1280, y), fill=(int(12 + 36 * k), int(10 + 18 * k), int(30 + 12 * k)))
+    stars = random.Random(number)  # the same sky every time this fort is shown
+    for _ in range(140):
+        x, y, v = stars.randrange(1280), stars.randrange(420), stars.randrange(110, 230)
+        draw.point((x, y), fill=(v, v, v))
+    draw.ellipse((1130, 34, 1200, 104), fill=(226, 222, 196))  # moon, with a bite out of it
+    draw.ellipse((1110, 24, 1178, 92), fill=(15, 12, 31))
+    draw.rectangle((0, 462, 1280, 720), fill=(20, 24, 16))
+
+    def centred(x, y, text, size, bold=False, colour=CREAM):
+        draw.text((x, y), text, font=font(size, bold), fill=colour, anchor="mm")
+
+    centred(640, 52, f"Here Lies Fort {number}", 50, True, GOLD)
+    centred(640, 104, f"It stood for {days} days. {len(dead)} dwarves did not leave it.", 22)
+
+    shown = dead[-14:]
+    rows = [shown[:7], shown[7:]]
+    for r, row in enumerate(x for x in rows if x):
+        base = (290 if shown[7:] else 370) + 172 * r
+        for i, (name, cause, day) in enumerate(row):
+            x = 640 + int((i - (len(row) - 1) / 2) * 172)
+            draw.ellipse((x - 82, base - 10, x + 82, base + 12), fill=(10, 14, 8))
+            draw.rounded_rectangle((x - 70, base - 146, x + 70, base), 58, fill=STONE_LIGHT, corners=(True, True, False, False))
+            draw.rounded_rectangle((x - 65, base - 140, x + 70, base), 54, fill=STONE, corners=(True, True, False, False))
+            draw.line((x - 9, base - 100, x + 8, base - 126), fill=CHISEL, width=5)  # a pickaxe
+            draw.arc((x - 18, base - 130, x + 18, base - 96), 232, 22, fill=CHISEL, width=5)
+            size = 19
+            while size > 12 and font(size, True).getlength(name) > 124:
+                size -= 1
+            centred(x, base - 76, name, size, True, (245, 240, 225))
+            centred(x, base - 50, CAUSES.get(cause, cause), 14, False, (225, 220, 205))
+            centred(x, base - 26, f"day {day}", 13, False, CHISEL)
+    if len(dead) > len(shown):
+        centred(640, 128, f"({len(dead) - len(shown)} more lie unmarked)", 15)
+
+    draw.rounded_rectangle((90, 484, 1190, 700), 14, fill=(30, 20, 12), outline=GOLD_DARK, width=3)
+    words = subtitle or thought
+    centred(640, 512, "WHAT IT TOOK FROM THIS" if words else "The overseer is thinking about what went wrong.", 22, True, GOLD)
+    for i, line in enumerate(wrap(words, font(21), 1040, 5) if words else []):
+        centred(640, 550 + 30 * i, line, 21)
+    return image
+
+
 def card(subtitle=""):
     """What viewers see while no game is running: a memorial for a fallen fort, or a wait for the next."""
-    image = Image.new("RGB", (1280, 720), (22, 15, 9))
-    draw = ImageDraw.Draw(image)
-
-    def centred(y, text, size, bold=False, colour=CREAM):
-        draw.text((640, y), text, font=font(size, bold), fill=colour, anchor="mm")
-
     book, lost = rulebook.load(), fallen(log_rows())
     if lost:
-        days, dead, thought = lost
-        centred(70, f"Fort {fort_number()} has fallen", 48, True, GOLD)
-        centred(125, f"It lasted {days} days. {len(dead)} dwarves died.", 24)
-        shown = dead[-14:]  # two columns
-        for i, (name, cause) in enumerate(shown):
-            x, y = 340 if i < 7 else 940, 185 + 34 * (i % 7)
-            draw.text((x, y), f"{name}  \u00b7  {cause}", font=font(20), fill=CREAM, anchor="mm")
-        if len(dead) > len(shown):
-            centred(430, f"...and {len(dead) - len(shown)} before them", 18)
-        heading, words = ("WHAT IT TOOK FROM THIS", thought) if thought else ("The overseer is thinking about what went wrong.", "")
-        centred(480, heading, 24, True, GOLD)
-        for i, line in enumerate(wrap(words, font(22), 1100, 6) if words and not subtitle else []):
-            centred(525 + 30 * i, line, 22)
+        image = memorial(fort_number(), lost, subtitle)
     else:
+        image = Image.new("RGB", (1280, 720), (22, 15, 9))
+        draw = ImageDraw.Draw(image)
+
+        def centred(y, text, size, bold=False):
+            draw.text((640, y), text, font=font(size, bold), fill=CREAM, anchor="mm")
+
         total = sum(f["deaths"] for f in book.get("forts", []))
         centred(270, "The next expedition is on its way", 46, True)
         centred(350, f"Rulebook version {book['version']}  \u00b7  forts lost: {len(book.get('forts', []))}"
                      f"  \u00b7  dwarves lost in them: {total}", 24)
         centred(420, "It remembers what went wrong. Maybe.", 22)
-    for i, line in enumerate(wrap(subtitle, font(22, True), 1100, 6) if subtitle else []):
-        centred(525 + 30 * i, line, 22, True)
+        for i, line in enumerate(wrap(subtitle, font(22, True), 1100, 6) if subtitle else []):
+            centred(525 + 30 * i, line, 22, True)
     # ffmpeg turns it into the same raw form as the game's picture
     return subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1280x720",
                            "-i", "-", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"],
                           input=image.tobytes(), capture_output=True, check=True).stdout
+
+
+MEMORIALS = fort.ROOT / "docs" / "memorials"
+
+
+def save_memorial():
+    """Keep the fallen fort's graveyard in the project. Returns False if there is no new one."""
+    number, lost = fort_number(), fallen(log_rows())
+    picture = MEMORIALS / f"fort-{number:03d}.png"
+    if not lost or picture.exists():
+        return False
+    days, dead, thought = lost
+    MEMORIALS.mkdir(parents=True, exist_ok=True)
+    memorial(number, lost).save(picture)
+    index = MEMORIALS / "README.md"
+    if not index.exists():
+        index.write_text("# The fallen forts\n\nOldest first. Each one is a fort the overseer lost.\n")
+    book = rulebook.load()
+    with index.open("a") as out:
+        out.write(f"\n## Fort {number}: {days} days, {len(dead)} dead (rulebook version {book['version']})\n\n"
+                  f"![Fort {number}]({picture.name})\n\n" + (f"> {thought}\n" if thought else ""))
+    return True
 
 
 def read_frames(pipe):

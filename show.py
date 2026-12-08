@@ -15,6 +15,7 @@ import time
 import urllib.request
 
 import fort
+import overlay
 import overseer
 
 MODEL = "gemma4:12b"
@@ -34,6 +35,18 @@ def ollama_up():
 def out_of_calls():
     path = overseer.HOME / "calls.json"
     return path.exists() and json.loads(path.read_text()).get(time.strftime("%Y-%m-%d"), 0) >= overseer.DAILY_CALLS
+
+
+def publish_memorial():
+    """Add a fallen fort's graveyard to the project on GitHub. Only that folder is committed."""
+    try:
+        if not overlay.save_memorial():
+            return
+        folder = str(overlay.MEMORIALS)
+        for command in (["add", folder], ["commit", "-m", "A fort has fallen", "--", folder], ["push"]):
+            subprocess.run(["git", "-C", str(fort.ROOT), *command], check=True, capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError, ValueError) as error:  # never stop the show for this
+        print(f"(memorial not published: {type(error).__name__})", flush=True)
 
 
 def stop(signum, frame):
@@ -71,6 +84,8 @@ def main():
                 next_try = time.monotonic() + min(20 * 2 ** failures, 600)
                 print(f"fort run ended (code {game.returncode})", flush=True)
                 game = None
+                if live:  # rehearsals do not go into the record
+                    publish_memorial()
             if not game and time.monotonic() >= next_try and not out_of_calls():
                 ollama_up()
                 # a killed run can leave its container behind, which would block the next one
