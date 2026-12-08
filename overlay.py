@@ -264,15 +264,26 @@ def filters():
             "[fort][1:v]overlay=0:0,format=yuv420p")
 
 
-def playlist():
-    """A shuffled list of the music for ffmpeg."""
+def soundtrack():
+    """All the music joined into one long file, in a shuffled order. Made once.
+
+    Playing the tracks one by one froze the stream where the sample rate changed between two of them.
+    To remake it (after adding music), delete runs/soundtrack.mp3."""
+    path = fort.ROOT / "runs" / "soundtrack.mp3"
+    if path.exists():
+        return str(path)
     tracks = list((fort.ROOT / "music").glob("*.mp3"))
     if not tracks:
         raise SystemExit("no music in music/")
     random.shuffle(tracks)
-    path = fort.ROOT / "runs" / "video" / "playlist.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join("file '%s'\n" % str(t).replace("'", "'\\''") for t in tracks))
+    inputs = [x for t in tracks for x in ("-i", str(t))]
+    same = "".join(f"[{i}:a]aresample=44100,aformat=channel_layouts=stereo[a{i}];" for i in range(len(tracks)))
+    joined = "".join(f"[a{i}]" for i in range(len(tracks))) + f"concat=n={len(tracks)}:v=0:a=1[all]"
+    part = path.with_suffix(".part")
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex", same + joined,
+                    "-map", "[all]", "-map_metadata", "-1", "-b:a", "192k", "-f", "mp3", str(part)], check=True)
+    part.rename(path)
     return str(path)
 
 
@@ -284,6 +295,142 @@ def twitch_url():
     return f"rtmp://live.twitch.tv/app/{found[1]}"
 
 
+FRAME = 1280 * 720 * 3 // 2  # one yuv420p picture
+latest = [b""]               # the picture to send next
+
+
+def fort_number():
+    path = HOME / "notebook.json"
+    return json.loads(path.read_text())["forts"] if path.exists() else 1
+
+
+def fallen(rows):
+    """The fort in the log, if everyone in it is dead: (days, [(name, cause)], last thought). Else None."""
+    counts = [r for r in rows if "population" in r]
+    if not counts or counts[-1]["population"]:
+        return None
+    dead = [(part.strip().split(",")[0].split(' "')[0], part.rsplit("(", 1)[1].rstrip(") ").lower())
+            for r in rows for part in r.get("changed", "").split(";") if " DIED (" in part]
+    thought = next((r["final"] for r in reversed(rows) if r.get("final")), "")
+    return counts[-1]["day"], dead, thought
+
+
+def card(subtitle=""):
+    """What viewers see while no game is running: a memorial for a fallen fort, or a wait for the next."""
+    image = Image.new("RGB", (1280, 720), (22, 15, 9))
+    draw = ImageDraw.Draw(image)
+
+    def centred(y, text, size, bold=False, colour=CREAM):
+        draw.text((640, y), text, font=font(size, bold), fill=colour, anchor="mm")
+
+    book, lost = rulebook.load(), fallen(log_rows())
+    if lost:
+        days, dead, thought = lost
+        centred(70, f"Fort {fort_number()} has fallen", 48, True, GOLD)
+        centred(125, f"It lasted {days} days. {len(dead)} dwarves died.", 24)
+        shown = dead[-14:]  # two columns
+        for i, (name, cause) in enumerate(shown):
+            x, y = 340 if i < 7 else 940, 185 + 34 * (i % 7)
+            draw.text((x, y), f"{name}  \u00b7  {cause}", font=font(20), fill=CREAM, anchor="mm")
+        if len(dead) > len(shown):
+            centred(430, f"...and {len(dead) - len(shown)} before them", 18)
+        heading, words = ("WHAT IT TOOK FROM THIS", thought) if thought else ("The overseer is thinking about what went wrong.", "")
+        centred(480, heading, 24, True, GOLD)
+        for i, line in enumerate(wrap(words, font(22), 1100, 6) if words and not subtitle else []):
+            centred(525 + 30 * i, line, 22)
+    else:
+        total = sum(f["deaths"] for f in book.get("forts", []))
+        centred(270, "The next expedition is on its way", 46, True)
+        centred(350, f"Rulebook version {book['version']}  \u00b7  forts lost: {len(book.get('forts', []))}"
+                     f"  \u00b7  dwarves lost in them: {total}", 24)
+        centred(420, "It remembers what went wrong. Maybe.", 22)
+    for i, line in enumerate(wrap(subtitle, font(22, True), 1100, 6) if subtitle else []):
+        centred(525 + 30 * i, line, 22, True)
+    # ffmpeg turns it into the same raw form as the game's picture
+    return subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1280x720",
+                           "-i", "-", "-f", "rawvideo", "-pix_fmt", "yuv420p", "-"],
+                          input=image.tobytes(), capture_output=True, check=True).stdout
+
+
+def read_frames(pipe):
+    while len(data := pipe.read(FRAME)) == FRAME:
+        latest[0] = data
+
+
+def watch_fort(speaker, stop):
+    """Show the fort whenever one is running, and the card when none is."""
+    while not stop.is_set():
+        try:
+            if not fort.snapshot()["population"]:
+                raise ValueError("no fort loaded")
+            surround = update(fort_number())
+        except Exception:  # no game, or everyone in it is dead
+            latest[0] = card(speaker.caption)
+            stop.wait(1)
+            continue
+        put_image(surround)
+        # The game's container has no network: it makes the picture, and this machine adds sound and sends it.
+        picture = subprocess.Popen(["docker", "exec", "-i", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
+                                    "-thread_queue_size", "256", "-f", "x11grab", "-draw_mouse", "0",
+                                    "-framerate", "30", "-video_size", "1600x1200", "-i", ":99",
+                                    "-thread_queue_size", "4", "-probesize", "32", "-analyzeduration", "0",
+                                    "-f", "image2pipe", "-framerate", str(IMAGE_RATE), "-c:v", "png", "-i", "-",
+                                    "-filter_complex", filters(), "-r", "30", "-f", "rawvideo", "-"],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        threading.Thread(target=send_images, args=(picture.stdin,), daemon=True).start()
+        threading.Thread(target=read_frames, args=(picture.stdout,), daemon=True).start()
+        refreshed, subtitle = time.monotonic(), ""
+        while picture.poll() is None and not stop.wait(0.3):
+            if fallen(log_rows()):
+                break  # on to the memorial
+            stale = time.monotonic() - refreshed >= 5
+            if not stale and speaker.caption == subtitle:
+                continue
+            try:
+                if stale:
+                    surround, refreshed = update(fort_number()), time.monotonic()
+                subtitle = speaker.caption
+                put_image(surround, subtitle)
+            except Exception:
+                pass  # the game is busy saving or shutting down
+        picture.kill()
+        # killing "docker exec" does not stop the ffmpeg inside the container
+        subprocess.run(["docker", "exec", fort.NAME, "pkill", "-f", "x11grab"], check=False, capture_output=True)
+        if not stop.is_set():
+            latest[0] = card(speaker.caption)
+
+
+def send_frames(pipe):
+    """Thirty pictures a second by the clock, whatever the game does, so the stream never breaks."""
+    due = time.monotonic()
+    try:
+        while True:
+            pipe.write(latest[0])
+            due += 1 / 30
+            time.sleep(max(due - time.monotonic(), 0))
+    except (BrokenPipeError, ValueError):
+        pass  # the stream has ended
+
+
+def watch(sender, patience=45):
+    """Wait for the stream to end; end it ourselves if it stops moving."""
+    moved = [time.monotonic()]
+
+    def read():
+        last = None
+        for line in sender.stdout:
+            if line.startswith(b"out_time_us=") and line != last:
+                last, moved[0] = line, time.monotonic()
+
+    threading.Thread(target=read, daemon=True).start()
+    while sender.poll() is None:
+        time.sleep(1)
+        if time.monotonic() - moved[0] > patience:
+            print("the stream stopped moving; ending it", flush=True)
+            sender.kill()
+    sender.wait()
+
+
 def main():
     live = sys.argv[1:] == ["--live"]
     if live:
@@ -292,20 +439,7 @@ def main():
         seconds, out = int(sys.argv[1]), pathlib.Path(sys.argv[2])
         out.parent.mkdir(parents=True, exist_ok=True)
         target = ["-t", str(seconds), "-f", "mp4", str(out)]
-    number = json.loads((HOME / "notebook.json").read_text())["forts"] if (HOME / "notebook.json").exists() else 1
-    surround = update(number)
-    put_image(surround)
-    # The game's container has no network: it makes the picture, and this machine adds sound and sends it.
-    picture = subprocess.Popen(["docker", "exec", "-i", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
-                                "-thread_queue_size", "256", "-f", "x11grab", "-draw_mouse", "0", "-framerate", "30",
-                                "-video_size", "1600x1200", "-i", ":99",
-                                "-thread_queue_size", "4", "-probesize", "32", "-analyzeduration", "0",
-                                "-f", "image2pipe", "-framerate", str(IMAGE_RATE), "-c:v", "png", "-i", "-",
-                                "-filter_complex", filters(), "-r", "30",
-                                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-b:v", "2500k", "-maxrate", "2500k",
-                                "-bufsize", "5000k", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-                                "-pix_fmt", "yuv420p", "-f", "mpegts", "-"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-    threading.Thread(target=send_images, args=(picture.stdin,), daemon=True).start()
+    latest[0] = card()
     speaker = voice.Speaker(log_rows)
     # the music ducks whenever the voice speaks
     mix = ("[1:a]aresample=44100,asplit[say][key];[0:a]volume=0.25[music];"
@@ -313,39 +447,33 @@ def main():
            "[quiet][say]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9[sound]")
     # The sound inputs are listed first so their clock starts with the picture's. Listed after it, they
     # opened seconds late and the voice ran ahead of its subtitles.
-    sender = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                               "-re", "-stream_loop", "-1", "-f", "concat", "-safe", "0", "-i", playlist(),
+    sender = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-progress", "pipe:1",
+                               "-re", "-stream_loop", "-1", "-i", soundtrack(),
                                "-thread_queue_size", "64", "-probesize", "32", "-analyzeduration", "0",
                                "-f", "s16le", "-ar", str(voice.RATE), "-ac", "1", "-i", str(speaker.pipe),
-                               "-thread_queue_size", "1024", "-probesize", "200000", "-analyzeduration", "500000",
-                               "-f", "mpegts", "-i", "-",
-                               "-filter_complex", mix, "-map", "2:v", "-map", "[sound]", "-c:v", "copy",
-                               "-c:a", "aac", "-b:a", "128k",
-                               "-ar", "44100", "-ac", "2", *target], stdin=picture.stdout)
-    picture.stdout.close()
+                               "-thread_queue_size", "64", "-probesize", "32", "-analyzeduration", "0",
+                               "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "1280x720", "-framerate", "30", "-i", "-",
+                               "-filter_complex", mix, "-map", "2:v", "-map", "[sound]",
+                               "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-b:v", "2500k",
+                               "-maxrate", "2500k", "-bufsize", "5000k", "-g", "60", "-keyint_min", "60",
+                               "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                               "-ar", "44100", "-ac", "2", *target], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    stop = threading.Event()
+    watcher = threading.Thread(target=watch_fort, args=(speaker, stop), daemon=True)
+    watcher.start()
+    threading.Thread(target=send_frames, args=(sender.stdin,), daemon=True).start()
     try:
-        refreshed, subtitle = time.monotonic(), ""
-        while sender.poll() is None:
-            time.sleep(0.3)
-            stale = time.monotonic() - refreshed >= 5
-            if not stale and speaker.caption == subtitle:
-                continue
-            try:
-                if stale:
-                    surround, refreshed = update(number), time.monotonic()
-                subtitle = speaker.caption
-                put_image(surround, subtitle)
-            except (subprocess.SubprocessError, ValueError):
-                pass  # the game is busy saving or loading
+        watch(sender)
     finally:
+        stop.set()
+        watcher.join(timeout=30)
         speaker.close()
-        picture.kill()
         sender.terminate()
         sender.wait()
-        # killing "docker exec" does not stop the ffmpeg inside the container
-        subprocess.run(["docker", "exec", fort.NAME, "pkill", "-f", "x11grab"], check=False, capture_output=True)
-    if not live and not out.exists():
+    if not live and (sender.returncode or not out.exists()):
         raise SystemExit("recording failed")
+    if live:
+        raise SystemExit("the stream ended")
 
 
 if __name__ == "__main__":

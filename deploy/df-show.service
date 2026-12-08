@@ -1,0 +1,15 @@
+# Runs the stream whenever the server is up. THIS BROADCASTS: only enable it once you want to be live.
+[Unit]
+Description=Dwarf Fortress overseer, live on Twitch
+
+[Service]
+WorkingDirectory=%h/df-agent
+ExecStart=%h/df-agent/show.py --live
+Restart=always
+RestartSec=60
+# give the game and stream time to shut down cleanly
+KillMode=mixed
+TimeoutStopSec=150
+
+[Install]
+WantedBy=default.target

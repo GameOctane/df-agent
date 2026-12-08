@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Run the whole show unattended: fort after fort, with the stream staying up between them.
+
+    ./show.py --live              broadcast to Twitch until stopped
+    ./show.py SECONDS OUT.mp4     rehearse into a file, then stop
+
+Whatever dies is started again: a fallen fort is followed by a new one, a crash resumes from the last save.
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+import urllib.request
+
+import fort
+import overseer
+
+MODEL = "gemma4:12b"
+LOG = overseer.HOME / "show.txt"
+
+
+def ollama_up():
+    subprocess.run(["docker", "start", "df-ollama"], check=False, capture_output=True)
+    for _ in range(60):
+        try:
+            urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=5)
+            return
+        except OSError:
+            time.sleep(2)
+
+
+def out_of_calls():
+    path = overseer.HOME / "calls.json"
+    return path.exists() and json.loads(path.read_text()).get(time.strftime("%Y-%m-%d"), 0) >= overseer.DAILY_CALLS
+
+
+def stop(signum, frame):
+    raise KeyboardInterrupt
+
+
+def main():
+    args = sys.argv[1:]
+    if args != ["--live"] and len(args) != 2:
+        raise SystemExit(__doc__)
+    live = args == ["--live"]
+    env = {**os.environ, "DF_NAME": os.environ.get("DF_NAME", "df-lab")}
+    signal.signal(signal.SIGTERM, stop)
+    overseer.HOME.mkdir(parents=True, exist_ok=True)
+
+    def start_stream():
+        return subprocess.Popen([str(fort.ROOT / "overlay.py"), *args], env=env, start_new_session=True)
+
+    game, stream = None, start_stream()
+    # replies to !why and friends; it stops by itself if no bot token is set up
+    chat = subprocess.Popen([str(fort.ROOT / "chat.py")], env=env, start_new_session=True) if live else None
+    started, next_try, failures = 0.0, 0.0, 0
+    log = LOG.open("a")
+    try:
+        while True:
+            if stream.poll() is not None:
+                if not live:
+                    break  # the rehearsal recording is finished
+                print("stream stopped; starting it again", flush=True)
+                time.sleep(15)
+                stream = start_stream()
+            if game and game.poll() is not None:
+                # a run that dies young is probably broken, so wait longer each time
+                failures = failures + 1 if game.returncode and time.monotonic() - started < 300 else 0
+                next_try = time.monotonic() + min(20 * 2 ** failures, 600)
+                print(f"fort run ended (code {game.returncode})", flush=True)
+                game = None
+            if not game and time.monotonic() >= next_try and not out_of_calls():
+                ollama_up()
+                # a killed run can leave its container behind, which would block the next one
+                subprocess.run([str(fort.ROOT / "df.sh"), "stop"], env=env, check=False, capture_output=True)
+                game = subprocess.Popen([str(fort.ROOT / "overseer.py"), "--model", MODEL, "--stream"], env=env,
+                                        stdout=log, stderr=log, start_new_session=True)
+                started = time.monotonic()
+            time.sleep(2)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for process in (chat, stream, game):
+            if process and process.poll() is None:
+                process.send_signal(signal.SIGINT)  # lets each one shut its containers down
+                try:
+                    process.wait(60)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+        subprocess.run([str(fort.ROOT / "df.sh"), "stop"], env=env, check=False, capture_output=True)
+
+
+if __name__ == "__main__":
+    main()

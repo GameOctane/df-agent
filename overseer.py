@@ -496,6 +496,9 @@ def main():
                 thought = review(model, pages, f"this fort is over. {result}", seen, snap, journal,
                                  lessons_for_prompt(book), day)
                 print("Last thought:", thought)
+                if thought:
+                    with (folder / "log.jsonl").open("a") as log:
+                        log.write(json.dumps({"day": day, "final": thought}, ensure_ascii=False) + "\n")
                 print("\n".join(rulebook.text(pages)))
     finally:
         subprocess.run([str(fort.ROOT / "df.sh"), "stop"], check=False)
