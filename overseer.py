@@ -107,17 +107,23 @@ def count_call():
     path.write_text(json.dumps({today: used.get(today, 0) + 1}))
 
 
-def ask(model, prompt, schema, tokens=120):
+def ask(model, prompt, schema, tokens=120, chat=None):
+    """One answer, as parsed JSON. Pass the same list as chat to carry on a conversation: the model then
+    reads only what is new, instead of the whole fort again."""
     count_call()
+    chat = [] if chat is None else chat
+    chat.append({"role": "user", "content": prompt})
     request = urllib.request.Request(
-        "http://127.0.0.1:11434/api/generate",
-        json.dumps({"model": model, "prompt": prompt, "stream": False, "think": False,
+        "http://127.0.0.1:11434/api/chat",
+        json.dumps({"model": model, "messages": chat, "stream": False, "think": False,
                     "format": schema, "keep_alive": "10m",
                     "options": {"temperature": 0.7, "num_thread": 8, "num_predict": tokens,
                                 "num_ctx": 8192}}).encode(),
         {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=1800) as response:
-        return json.loads(json.load(response)["response"])
+        reply = json.load(response)["message"]
+    chat.append({"role": "assistant", "content": reply["content"]})
+    return json.loads(reply["content"])
 
 
 def english(text):
@@ -174,9 +180,14 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         'Ground level around the start (@). . floor, " shrub, T tree, # wall, ^ slope, ~ water, B building:',
         seen["map"], "",
         "What you did lately and what changed:", *(journal[-6:] or ["nothing yet"]), "",
-        ("Menu: " + " > ".join(where)) if where else "Menu:", *(f"{i}. {text}" for i, text in enumerate(listed, 1)), "",
-        "Give a short reason in your own words, then the number of one entry.",
+        menu_text(listed, where),
     ])
+
+
+def menu_text(listed, where):
+    return "\n".join([("Menu: " + " > ".join(where)) if where else "Menu:",
+                      *(f"{i}. {text}" for i, text in enumerate(listed, 1)), "",
+                      "Give a short reason in your own words, then the number of one entry."])
 
 
 def branches(options, depth):
@@ -197,6 +208,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
     if not model:
         return random.randrange(len(seen["options"])), "picked at random"
     inside, path, why = list(range(len(seen["options"]))), [], ""
+    chat = []  # one conversation down the menus
     try:
         while True:
             menus, leaves = branches([seen["options"][i] for i in inside], len(path))
@@ -214,7 +226,9 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
                 "why": {"type": "string", "maxLength": 160},
                 "choice": {"type": "integer", "enum": list(range(1, len(entries) + 1))}}}
-            answer = ask(model, prompt_for(seen, snap, journal, lessons, day, before, news, listed, path), schema)
+            prompt = (menu_text(listed, path) if chat
+                      else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path))
+            answer = ask(model, prompt, schema, chat=chat)
             name, found = entries[answer["choice"] - 1]
             why = english(answer["why"])
             if len(found) == 1:
