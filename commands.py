@@ -38,7 +38,11 @@ def deaths(rows, book):
     return f"{len(found)} dead. Latest: {latest}"
 
 
-COMMANDS = {"!why": why, "!rules": rules, "!deaths": deaths}
+def source(rows, book):
+    return "The code, and the memorials of fallen forts: https://github.com/GameOctane/df-agent"
+
+
+COMMANDS = {"!why": why, "!rules": rules, "!deaths": deaths, "!git": source}
 
 
 def answer(message):
