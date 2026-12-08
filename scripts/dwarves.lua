@@ -1,0 +1,238 @@
+-- Who does what: jobs (work details), positions and the military. Loaded by overseer.lua.
+local env = ...
+local offer, actions, reply = env.offer, env.actions, env.reply
+local origin = env.origin
+
+local function slug(text)
+    return (dfhack.df2utf(text):lower():gsub('[^%w]+', '_'):gsub('^_', ''):gsub('_$', ''))
+end
+
+local function adults()
+    local found = {}
+    for _, u in ipairs(dfhack.units.getCitizens()) do
+        if dfhack.units.isAdult(u) then found[#found + 1] = u end
+    end
+    -- whoever has nothing to do comes first
+    table.sort(found, function(a, b)
+        if (a.job.current_job == nil) ~= (b.job.current_job == nil) then return a.job.current_job == nil end
+        return a.id < b.id
+    end)
+    return found
+end
+
+-- ---- jobs ------------------------------------------------------------------------------
+
+local function details()
+    local found = {}
+    for _, w in ipairs(df.global.plotinfo.labor_info.work_details) do
+        found[#found + 1] = {name = slug(w.name), label = dfhack.df2utf(w.name):lower(), detail = w}
+    end
+    return found
+end
+
+local function has(vector, id)
+    for i, v in ipairs(vector) do if v == id then return i end end
+end
+
+local function apply(w)  -- give or take the labours, as the game does when the screen is used
+    local mode = df.work_detail_mode[w.flags.mode]
+    for _, u in ipairs(adults()) do
+        local can = mode == 'EverybodyDoesThis' or mode == 'OnlySelectedDoesThis' and has(w.assigned_units, u.id) ~= nil
+        for labor, allowed in ipairs(w.allowed_labors) do
+            if allowed then u.status.labors[labor] = can end
+        end
+    end
+end
+
+local modes = {everybody = 'EverybodyDoesThis', only_chosen = 'OnlySelectedDoesThis', nobody = 'NobodyDoesThis'}
+
+function actions.job(name, what)
+    for _, d in ipairs(details()) do
+        if d.name == name then
+            local w = d.detail
+            if modes[what] then
+                w.flags.mode = df.work_detail_mode[modes[what]]
+            elseif what == 'add' then
+                local chosen
+                for _, u in ipairs(adults()) do
+                    if not has(w.assigned_units, u.id) then chosen = u break end
+                end
+                if not chosen then return reply(false, 'everyone already does that') end
+                w.assigned_units:insert('#', chosen.id)
+                apply(w)
+                return reply(true, dfhack.df2utf(dfhack.units.getReadableName(chosen)) .. ' joins the ' .. d.label)
+            elseif what == 'remove' then
+                if #w.assigned_units == 0 then return reply(false, 'nobody to take off') end
+                w.assigned_units:erase(#w.assigned_units - 1)
+            else
+                return reply(false, 'unknown order')
+            end
+            apply(w)
+            return reply(true, d.label .. ': ' .. what:gsub('_', ' '))
+        end
+    end
+    reply(false, 'no such job')
+end
+
+-- ---- positions -------------------------------------------------------------------------
+
+local function fortress() return df.historical_entity.find(df.global.plotinfo.group_id) end
+
+local function assignments()  -- [code] = {assignment, index}
+    local entity, codes, found = fortress(), {}, {}
+    for _, p in ipairs(entity.positions.own) do codes[p.id] = p.code end
+    for index, a in ipairs(entity.positions.assignments) do
+        local code = codes[a.position_id]
+        if code and not found[code] then found[code] = {assignment = a, index = index} end
+    end
+    return found
+end
+
+local appointable = {'manager', 'bookkeeper', 'broker', 'chief_medical_dwarf', 'sheriff', 'militia_commander'}
+
+local function squad_of(found)
+    local a = found and found.assignment
+    return a and a.squad_id >= 0 and df.squad.find(a.squad_id) or nil
+end
+
+local function appoint(code)
+    local found = assignments()[code:upper()]
+    if not found or found.assignment.histfig >= 0 then return nil end
+    for _, u in ipairs(adults()) do
+        if #(dfhack.units.getNoblePositions(u) or {}) == 0 then
+            local hf = df.historical_figure.find(u.hist_figure_id)
+            if hf then
+                found.assignment.histfig = hf.id
+                found.assignment.histfig2 = hf.id
+                hf.entity_links:insert('#', {new = df.histfig_entity_link_positionst, entity_id = fortress().id,
+                    link_strength = 100, assignment_id = found.assignment.id, assignment_vector_idx = found.index,
+                    start_year = df.global.cur_year})
+                return u
+            end
+        end
+    end
+end
+
+function actions.appoint(code)
+    local u = appoint(code)
+    if not u then return reply(false, 'nobody could be appointed') end
+    reply(true, ('%s is now %s'):format(dfhack.df2utf(dfhack.units.getReadableName(u)), code:gsub('_', ' ')))
+end
+
+-- ---- military --------------------------------------------------------------------------
+
+local function squad()
+    return squad_of(assignments().MILITIA_COMMANDER)
+end
+
+local function members(s)
+    local n = 0
+    for _, p in ipairs(s.positions) do if p.occupant >= 0 then n = n + 1 end end
+    return n
+end
+
+local function civilians()
+    local found = {}
+    for _, u in ipairs(adults()) do
+        if u.military.squad_id < 0 then found[#found + 1] = u end
+    end
+    return found
+end
+
+local function dangers()
+    local found = {}
+    for _, u in ipairs(df.global.world.units.active) do
+        if dfhack.units.isAlive(u) and dfhack.units.isDanger(u) and not dfhack.units.isHidden(u)
+                and not dfhack.units.isCitizen(u) and not u.flags1.caged then
+            found[#found + 1] = u
+        end
+    end
+    return found
+end
+
+local function clear_orders(s)
+    while #s.orders > 0 do
+        local order = s.orders[0]
+        s.orders:erase(0)
+        order:delete()
+    end
+end
+
+function actions.squad(what)
+    if what == 'form' then
+        local found = assignments().MILITIA_COMMANDER
+        if not found then return reply(false, 'no militia commander position') end
+        if found.assignment.histfig < 0 and not appoint('militia_commander') then return reply(false, 'nobody to lead it') end
+        local s = squad() or dfhack.military.makeSquad(found.assignment.id)
+        if not s then return reply(false, 'could not form a squad') end
+        return reply(true, 'formed a squad')
+    end
+    local s = squad()
+    if not s then return reply(false, 'there is no squad') end
+    if what == 'recruit' then
+        local u = civilians()[1]
+        if not u then return reply(false, 'nobody left to recruit') end
+        local ok = false
+        for i = 1, #s.positions - 1 do  -- the first empty place in the squad
+            if s.positions[i].occupant < 0 then ok = dfhack.military.addToSquad(u.id, s.id, i) break end
+        end
+        return reply(ok, ok and (dfhack.df2utf(dfhack.units.getReadableName(u)) .. ' joins the squad') or 'no room')
+    elseif what == 'dismiss' then
+        for i = #s.positions - 1, 0, -1 do
+            local hf = s.positions[i].occupant >= 0 and df.historical_figure.find(s.positions[i].occupant)
+            if hf and hf.unit_id >= 0 then
+                dfhack.military.removeFromSquad(hf.unit_id)
+                return reply(true, 'dismissed a soldier')
+            end
+        end
+        return reply(false, 'nobody to dismiss')
+    elseif what == 'attack' then
+        local targets = dangers()
+        if #targets == 0 then return reply(false, 'no enemy in sight') end
+        clear_orders(s)
+        local order = df.squad_order_kill_listst:new()
+        for _, u in ipairs(targets) do order.units:insert('#', u.id) end
+        order.year, order.year_tick = df.global.cur_year, df.global.cur_year_tick
+        s.orders:insert('#', order)
+        return reply(true, ('ordered to attack %d'):format(#targets))
+    elseif what == 'gather' then
+        clear_orders(s)
+        local order = df.squad_order_movest:new()
+        order.pos.x, order.pos.y, order.pos.z = origin.x, origin.y, origin.z
+        order.year, order.year_tick = df.global.cur_year, df.global.cur_year_tick
+        s.orders:insert('#', order)
+        return reply(true, 'ordered to the starting place')
+    elseif what == 'stand_down' then
+        clear_orders(s)
+        return reply(true, 'orders cancelled')
+    end
+    reply(false, 'unknown order')
+end
+
+return function()
+    for _, d in ipairs(details()) do
+        local menu = {'dwarves', 'jobs', d.label}
+        offer(menu, ('%s: one more dwarf'):format(d.label), 'job', d.name, 'add')
+        if #d.detail.assigned_units > 0 then offer(menu, ('%s: one dwarf fewer'):format(d.label), 'job', d.name, 'remove') end
+        offer(menu, ('%s: everybody does this'):format(d.label), 'job', d.name, 'everybody')
+        offer(menu, ('%s: only chosen dwarves'):format(d.label), 'job', d.name, 'only_chosen')
+        offer(menu, ('%s: nobody does this'):format(d.label), 'job', d.name, 'nobody')
+    end
+    local found = assignments()
+    for _, code in ipairs(appointable) do
+        local f = found[code:upper()]
+        if f and f.assignment.histfig < 0 then
+            offer({'dwarves', 'positions'}, 'appoint a ' .. code:gsub('_', ' '), 'appoint', code)
+        end
+    end
+    local s = squad()
+    if not s then
+        if found.MILITIA_COMMANDER then offer({'military'}, 'form a squad', 'squad', 'form') end
+        return
+    end
+    if #civilians() > 0 and members(s) < #s.positions then offer({'military'}, 'recruit a dwarf into the squad', 'squad', 'recruit') end
+    if members(s) > 0 then offer({'military'}, 'dismiss a soldier', 'squad', 'dismiss') end
+    if #dangers() > 0 then offer({'military'}, 'order the squad to attack the enemies in sight', 'squad', 'attack') end
+    offer({'military'}, 'order the squad to the starting place', 'squad', 'gather')
+    if #s.orders > 0 then offer({'military'}, "cancel the squad's orders", 'squad', 'stand_down') end
+end
