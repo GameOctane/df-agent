@@ -220,7 +220,7 @@ def put_image(surround, subtitle=""):
     image.paste((0, 0, 0, 0), (left, top, left + width, top + height))  # the window onto the fort
     if subtitle:
         draw, face = ImageDraw.Draw(image), font(22, True)
-        text = wrap(subtitle, face, width - 80, 4)
+        text = wrap(subtitle, face, width - 80, 6)
         y = top + height - 16 - 30 * len(text)
         draw.rounded_rectangle((left + 20, y - 10, left + width - 20, top + height - 8), 12, fill=(16, 10, 6, 220))
         for line in text:
