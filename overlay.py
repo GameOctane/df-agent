@@ -239,6 +239,7 @@ def skin(number, day, s, rows, book, caption, found=()):
               fill=CREAM, anchor="rm")
     draw.text((1272, 700), "Music: Alexander Nakarada, CC BY 4.0  |  Parchment: Caleb Kimbrough, CC BY 2.0",
               font=font(10), fill=FADED, anchor="rm")
+    image.info["paused"] = bool(s.get("paused"))
     return image
 
 
@@ -259,10 +260,25 @@ def send_images(pipe):
         pass  # the picture has stopped
 
 
+def paused_sign(image):
+    """A badge in the corner of the fort picture, so a still game does not look like a broken stream."""
+    draw = ImageDraw.Draw(image)
+    pondering = thinking_for()
+    text = "PAUSED" + (" while it thinks" if pondering else "")
+    face, x, y = font(20, True), GAME[0] + 14, GAME[1] + 14
+    draw.rounded_rectangle((x, y, x + 62 + face.getlength(text), y + 44), 10, fill=(16, 10, 6, 225),
+                           outline=GOLD, width=2)
+    for bar in (x + 16, x + 28):
+        draw.rectangle((bar, y + 12, bar + 7, y + 32), fill=GOLD)
+    draw.text((x + 48, y + 22), text, font=face, fill=CREAM, anchor="lm")
+
+
 def put_image(surround, subtitle=""):
     left, top, width, height = GAME
     image = surround.convert("RGBA")
     image.paste((0, 0, 0, 0), (left, top, left + width, top + height))  # the window onto the fort
+    if surround.info.get("paused"):
+        paused_sign(image)
     if subtitle:
         draw, face = ImageDraw.Draw(image), font(22, True)
         text = wrap(subtitle, face, width - 80, 6)
