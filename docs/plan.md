@@ -91,3 +91,6 @@
 - Learner experiment, 1 year each, same start: fort 1 (blank) 2 deaths, food 0; fort 2 (learned food) 0 deaths,
   food 125; fort 3 0 deaths, food 114. No drink in any for over half the year, and no thirst deaths.
   One blank fort only (earlier `none` runs had 11 and 19 deaths), so repeat before claiming it.
+- 2026-12-07: Channel Points tested end to end (a duckling took the redeemer's name). All rewards off and
+  listener stopped until the fort is on stream. Wanted: camera jumps to redemptions / "show me my duck",
+  curve balls on ticker and panel, protect or not protect named animals, more negative curve balls.
