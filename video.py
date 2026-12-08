@@ -52,7 +52,10 @@ def update(rows):
     put("top", f"EGENBER   {season}, year {s['year']}     Dwarves {s['population']}   "
                f"Dead {len(fort.as_list(s['dead']))}   Drink {s['drink']}   Food {s['meals'] + s['raw_food']}")
     put("ticker", fit(ticker.lines(rows)))
-    fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua")
+    out = subprocess.run(["docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua"],
+                         capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
+    put("caption", caption[:70] or " ")
 
 
 def filters(lesson):
@@ -60,11 +63,12 @@ def filters(lesson):
     card = (f",drawbox=x=1200:y=760:w=690:h=200:color=0xe6d3a3@0.96:t=fill:enable='between(t,4,20)'"
             f",drawtext=fontfile={FONT}:textfile=/tmp/card:expansion=none:fontcolor=0x3a2410:fontsize=28:"
             f"line_spacing=10:x=1226:y=788:enable='between(t,4,20)'") if lesson else ""
-    return ("crop=960:540:320:330,scale=1920:1080:flags=neighbor"
+    return ("crop=640:360:480:420,scale=1920:1080:flags=neighbor"
             ",drawbox=x=0:y=0:w=iw:h=70:color=0x120c08@0.92:t=fill"
             f",drawtext={text}:textfile=/tmp/top:fontsize=32:x=28:y=18"
             ",drawbox=x=0:y=ih-70:w=iw:h=70:color=0x120c08@0.92:t=fill"
-            f",drawtext={text}:textfile=/tmp/ticker:fontsize=30:x=28:y=h-50" + card)
+            f",drawtext={text}:textfile=/tmp/ticker:fontsize=30:x=28:y=h-50"
+            f",drawtext={text}:textfile=/tmp/caption:fontsize=26:x=28:y=88:box=1:boxcolor=0x120c08@0.85:boxborderw=10" + card)
 
 
 def wrap(words, width=40):

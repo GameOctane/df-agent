@@ -1,20 +1,92 @@
--- Point the view at the busiest group of dwarves. Moves only the camera, never the game.
+-- Choose what to look at. Moves only the camera, never the game. Prints a short caption.
+-- First an incident with a known place, otherwise take turns between the levels dwarves are on.
+-- Call every few seconds.
+local HOLD, TOUR = 3, 4  -- calls to stay on an incident, and on a level
 local citizens = dfhack.units.getCitizens()
 if #citizens == 0 then return end
-local function near(a, b) return a.pos.z == b.pos.z and math.abs(a.pos.x - b.pos.x) <= 12 and math.abs(a.pos.y - b.pos.y) <= 7 end
-local best, group = nil, {}
-for _, a in ipairs(citizens) do
-    local g = {}
-    for _, b in ipairs(citizens) do if near(a, b) then g[#g + 1] = b end end
-    if #g > #group then best, group = a, g end
+
+local cam = _G.df_agent_camera
+local reports = df.global.world.status.reports
+if not cam then
+    cam = {seen = #reports > 0 and reports[#reports - 1].id or -1, hold = 0, turn = 0, calls = TOUR,
+           ground = citizens[1].pos.z}
+    _G.df_agent_camera = cam
 end
-local x, y = 0, 0
-for _, u in ipairs(group) do x, y = x + u.pos.x, y + u.pos.y end
-local target = xyz2pos(x // #group, y // #group, best.pos.z)
--- stay put unless the action has really moved, so the picture is not jumpy
-local last = _G.df_agent_camera
-if not last or last.z ~= target.z or math.abs(last.x - target.x) > 6 or math.abs(last.y - target.y) > 4 then
-    _G.df_agent_camera = {x = target.x, y = target.y, z = target.z}
-    dfhack.gui.revealInDwarfmodeMap(target, true, false)
+
+local function depth(z)
+    local d = z - cam.ground
+    return d == 0 and 'Ground level' or ('%d %s %s'):format(math.abs(d), math.abs(d) == 1 and 'level' or 'levels', d < 0 and 'below' or 'above')
 end
-print(('%d of %d dwarves in view'):format(#group, #citizens))
+
+local function look(pos, caption)
+    dfhack.gui.revealInDwarfmodeMap(pos, true, false)
+    cam.caption = depth(pos.z) .. ': ' .. caption
+end
+
+-- newest announcement with a place; job cancellations and sparring are noise
+local incident
+for i = #reports - 1, 0, -1 do
+    local r = reports[i]
+    if r.id <= cam.seen then break end
+    local text = dfhack.df2utf(r.text)
+    if r.pos.x >= 0 and not text:find('cancels ') and not r.flags.continuation then incident = {r = r, text = text} break end
+end
+if #reports > 0 then cam.seen = reports[#reports - 1].id end
+
+-- buildings finished since the last call (the first call only takes note of what exists)
+local function name_of(b)
+    local kind = df.building_type[b:getType()]
+    if kind == 'Civzone' then
+        local zone = df.civzone_type[b.type] or ''
+        return ({DiningHall = 'dining hall', Bedroom = 'bedroom', Office = 'office', Tomb = 'tomb',
+                 Dormitory = 'dormitory', MeetingHall = 'meeting hall'})[zone]
+    end
+    if kind == 'Stockpile' then return nil end
+    if kind == 'Workshop' then return (df.workshop_type[b.type] or 'new'):lower() .. ' workshop' end
+    return (kind:gsub('(%l)(%u)', '%1 %2')):lower()
+end
+
+local first = not cam.built
+cam.built = cam.built or {}
+local new_building
+for _, b in ipairs(df.global.world.buildings.all) do
+    if not cam.built[b.id] and b:getBuildStage() >= b:getMaxBuildStage() then
+        cam.built[b.id] = true
+        local name = not first and name_of(b)
+        if name then new_building = {pos = xyz2pos(b.centerx, b.centery, b.z), name = name} end
+    end
+end
+
+if new_building and not incident then
+    cam.hold, cam.calls = HOLD, TOUR
+    look(new_building.pos, 'Newly built: ' .. new_building.name)
+elseif incident then
+    cam.hold, cam.calls = HOLD, TOUR
+    look(xyz2pos(incident.r.pos.x, incident.r.pos.y, incident.r.pos.z), incident.text)
+elseif cam.hold > 0 then
+    cam.hold = cam.hold - 1
+else
+    cam.calls = cam.calls + 1
+    if cam.calls >= TOUR then
+        cam.calls, cam.turn = 0, cam.turn + 1
+        local levels, order = {}, {}
+        for _, u in ipairs(citizens) do
+            local z = u.pos.z
+            if not levels[z] then levels[z] = {}; order[#order + 1] = z end
+            table.insert(levels[z], u)
+        end
+        table.sort(order, function(a, b) return #levels[a] > #levels[b] end)
+        local group = levels[order[(cam.turn - 1) % #order + 1]]
+        -- the dwarf with the most neighbours
+        local best, most = group[1], 0
+        for _, a in ipairs(group) do
+            local n = 0
+            for _, b in ipairs(group) do
+                if math.abs(a.pos.x - b.pos.x) <= 10 and math.abs(a.pos.y - b.pos.y) <= 6 then n = n + 1 end
+            end
+            if n > most then best, most = a, n end
+        end
+        look(xyz2pos(best.pos.x, best.pos.y, best.pos.z), ('%d %s here'):format(most, most == 1 and 'dwarf' or 'dwarves'))
+    end
+end
+print(cam.caption or '')
