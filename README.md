@@ -35,6 +35,8 @@ The model is not trained or fine-tuned. What it learns lives in the rulebook and
 
 So "nobody taught it" means no strategy, not no help at all.
 
+**One shortcut, stated openly: trading.** The depot, the hauling and the caravan are the game's own, but the game's trade screen can't be driven from code, so **our code does the haggling**: goods carried to the depot are swapped for merchant goods worth two thirds as much. A broker has to be appointed, but doesn't have to walk over, and merchants are never offended.
+
 ## On stream
 
 720p overlay with a symbol key and its current rulebook, a camera that goes looking for trouble, a

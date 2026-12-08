@@ -409,7 +409,7 @@ local function offer(menu, text, ...) options[#options + 1] = {menu = menu, text
 
 -- further groups of actions, each in its own file; each returns a function that offers what is possible
 local more = {}
-for _, name in ipairs({'areas', 'dwarves'}) do
+for _, name in ipairs({'areas', 'dwarves', 'trade'}) do
     local chunk = assert(loadfile(dfhack.getDFPath() .. '/agent/' .. name .. '.lua'))
     more[#more + 1] = chunk({tile = tile, offer = offer, actions = actions, reply = reply, spot = spot,
         where = where, origin = origin, state = state, diggable = diggable, walkable = walkable})
