@@ -35,7 +35,7 @@ def habits(book):
     return {lesson["habit"] for lesson in book["lessons"]}
 
 
-def learn(book, causes, days, dry_days=0, hungry_days=0, unhappy=0):
+def learn(book, causes, days, dry_days=0, hungry_days=0, unhappy=0, complaints=None):
     """Add what one finished fort taught. causes: one cause per dead dwarf."""
     book["forts"] += 1
     new = []
@@ -57,6 +57,9 @@ def learn(book, causes, days, dry_days=0, hungry_days=0, unhappy=0):
             new.append(lesson)
     if unhappy >= 2:
         book["unexplained"].append({"fort": book["forts"], "cause": "unhappy dwarves", "deaths": 0, "count": unhappy})
+    for want, count in sorted((complaints or {}).items()):
+        book["unexplained"].append({"fort": book["forts"], "cause": f"dwarves wanting {want}", "deaths": 0,
+                                    "count": count})
     book.setdefault("history", []).append({"fort": book["forts"], "days": days, "deaths": len(causes)})
     return new
 

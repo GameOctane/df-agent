@@ -98,7 +98,7 @@ def main():
         result = {
             "decider": args.decider, "fort": args.fort, "outcome": outcome,
             "days_survived": (when(s) - start) // 1200, "days_without_drink": dry_ticks // 1200,
-            "days_without_food": hungry_ticks // 1200, "unhappy_end": s["unhappy"],
+            "days_without_food": hungry_ticks // 1200, "unhappy_end": s["unhappy"], "complaints": dict(s["complaints"] or {}),
             "population_start": first["population"], "population_end": s["population"],
             "deaths": len(fort.as_list(s["dead"])),
             "drink_end": s["drink"], "food_end": s["meals"] + s["raw_food"],
@@ -109,7 +109,7 @@ def main():
             book = notebook.load()
             causes = [d["cause"] for d in fort.as_list(s["dead"])]
             for lesson in notebook.learn(book, causes, result["days_survived"], result["days_without_drink"],
-                                         result["days_without_food"], result["unhappy_end"]):
+                                         result["days_without_food"], result["unhappy_end"], result["complaints"]):
                 print("Learned:", lesson["text"])
             notebook.save(book)
     finally:
