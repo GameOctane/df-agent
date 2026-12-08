@@ -56,6 +56,10 @@ def update(rows):
                          capture_output=True, check=True).stdout.decode("utf-8", "replace")
     caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
     put("caption", caption[:70] or " ")
+    out = subprocess.run(["docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/legend.lua"],
+                         capture_output=True, check=True).stdout.decode("utf-8", "replace")
+    lines = [line for line in re.sub(r"\x1b\[[0-9;]*m", "", out).splitlines() if line.strip()]
+    put("legend", "\n".join(line[:34] for line in lines) or " ")
 
 
 def filters(lesson):
@@ -68,7 +72,8 @@ def filters(lesson):
             f",drawtext={text}:textfile=/tmp/top:fontsize=32:x=28:y=18"
             ",drawbox=x=0:y=ih-70:w=iw:h=70:color=0x120c08@0.92:t=fill"
             f",drawtext={text}:textfile=/tmp/ticker:fontsize=30:x=28:y=h-50"
-            f",drawtext={text}:textfile=/tmp/caption:fontsize=26:x=28:y=88:box=1:boxcolor=0x120c08@0.85:boxborderw=10" + card)
+            f",drawtext={text}:textfile=/tmp/caption:fontsize=26:x=28:y=88:box=1:boxcolor=0x120c08@0.85:boxborderw=10"
+            f",drawtext={text}:textfile=/tmp/legend:fontsize=24:line_spacing=8:x=w-tw-28:y=96:box=1:boxcolor=0x120c08@0.85:boxborderw=14" + card)
 
 
 def wrap(words, width=40):

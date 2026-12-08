@@ -20,6 +20,7 @@ end
 
 local function look(pos, caption)
     dfhack.gui.revealInDwarfmodeMap(pos, true, false)
+    cam.centre = {x = pos.x, y = pos.y, z = pos.z}
     cam.caption = depth(pos.z) .. ': ' .. caption
 end
 
