@@ -165,3 +165,5 @@ Retire a fort after N game years and start on a new map (user floated 1000, depe
 ## Music (subagent research, 2026-12-08; verify each licence on its page before use)
 - No official permission found for streaming Dwarf Fortress music. To ask: toadyone@bay12games.com, info@kitfoxgames.com.
 - Candidates: Alexander Nakarada (CC BY 4.0), Scott Buckley (CC BY 4.0), RandomMind on OpenGameArt (CC0, unverified).
+- 2026-12-08: Nakarada tracks downloaded to music/ (not in git), credits in music/CREDITS.md; put the credit in a
+  Twitch panel before streaming. Scott Buckley's site refused automated requests: download by hand if wanted.
