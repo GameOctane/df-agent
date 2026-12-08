@@ -93,14 +93,6 @@ local function broker()
     end
 end
 
-local function broker()
-    for _, u in ipairs(dfhack.units.getCitizens()) do
-        for _, p in ipairs(dfhack.units.getNoblePositions(u) or {}) do
-            if p.position.code == 'BROKER' then return u end
-        end
-    end
-end
-
 function actions.buy(name)
     local b, built = depot()
     if not built then return reply(false, 'no finished trade depot') end
