@@ -60,7 +60,15 @@ To record the whole show to a file, also run `docker build -t df-tts tts` and pu
 ./show.py 900 runs/video/test.mp4
 ```
 
-`./show.py --live` broadcasts to Twitch; see [docs/twitch.md](docs/twitch.md).
+`./show.py --live` broadcasts to **your own** Twitch channel. Put your keys in `~/.config/twitch-stream/env`,
+outside the project, and never commit them:
+
+```
+TWITCH_KEY=your_stream_key
+```
+
+Chat commands need three more lines, described at the top of `chat.py`. Change the link that `!git`
+replies with in `commands.py` if you publish your own version. More in [docs/twitch.md](docs/twitch.md).
 
 ## Layout
 
