@@ -6,21 +6,27 @@ Usage: DF_NAME=df-lab ./overlay.py SECONDS OUT.mp4     record a test file
 Music from music/ is mixed in. The key is read from ~/.config/twitch-stream/env. It only reads the fort and moves the camera, so it can run
 beside overseer.py.
 """
+import io
 import json
 import pathlib
 import random
 import re
 import subprocess
 import sys
-import textwrap
 import time
+
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 import fort
 import rulebook
-from video import FONT, plain, put
+from video import plain
 
 HOME = fort.ROOT / "runs" / "overseer"
-WIDTH = 34  # characters across the side panel
+FONTS = "/usr/share/fonts/truetype/dejavu/DejaVuSerif"
+INK, RED, FADED = (52, 33, 16), (128, 30, 18), (112, 84, 50)
+GOLD, GOLD_DARK, CREAM, WOOD = (214, 170, 82), (122, 88, 38), (244, 230, 196), (28, 18, 11)
+PANEL = (880, 56, 1272, 664)  # left, top, right, bottom of the parchment
+GAME = (8, 56, 864, 608)      # left, top, width, height of the fort picture
 
 
 def log_rows():
@@ -38,58 +44,132 @@ def today(s):
     return (s["year"] * 403200 + s["tick"] - json.loads(saved.read_text())["start"]) // 1200
 
 
-def wrap(text, lines):
-    out = textwrap.wrap(plain(text), WIDTH)
+def font(size, bold=False):
+    return ImageFont.truetype(f"{FONTS}{'-Bold' if bold else ''}.ttf", size)
+
+
+def wrap(text, face, width, lines):
+    """Break text to fit a width in pixels, ending with ... if it does not all fit."""
+    out, line = [], ""
+    for word in plain(text).split():
+        trial = f"{line} {word}".strip()
+        if face.getlength(trial) > width and line:
+            out.append(line)
+            line = word
+        else:
+            line = trial
+    out += [line] if line else []
     if len(out) > lines:
         out = out[:lines]
-        out[-1] = out[-1][:WIDTH - 3] + "..."
+        while face.getlength(out[-1] + "...") > width:
+            out[-1] = out[-1][:-1]
+        out[-1] = out[-1].rstrip(" .,") + "..."
     return out
 
 
-def panel(rows, book, dead):
-    """The side panel as text."""
+def parchment(size):
+    paper = Image.open(fort.ROOT / "chronicle" / "art" / "parchment.jpg").convert("RGB")
+    return ImageEnhance.Brightness(paper.resize(size)).enhance(1.08)
+
+
+def side(draw, rows, book, dead):
+    """The side panel: what it did, its rulebook, the fallen."""
+    left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
+
+    def heading(text):
+        nonlocal y
+        draw.text((left, y), text, font=font(17, True), fill=RED)
+        y += 24
+        draw.line((left, y, left + width, y), fill=GOLD_DARK, width=2)
+        y += 8
+
+    def say(text, size=16, lines=1, colour=INK, bold=False):
+        nonlocal y
+        face = font(size, bold)
+        for line in wrap(text, face, width, lines):
+            if y + size + 4 > PANEL[3] - 8:
+                return
+            draw.text((left, y), line, font=face, fill=colour)
+            y += size + 6
+
     moves = [r for r in rows if "action" in r]
-    thought = next((r for r in reversed(rows) if "thought" in r), None)
-    out = ["WHAT IT DID"]
+    heading("THE OVERSEER")
     if moves:
         last = moves[-1]
-        out += wrap(last["action"], 3)
-        why = {"procedure": "(from its own procedure)", "rule": f"(its rule: {last['why']})"}
-        out += wrap(why.get(last["who"], f'"{last["why"]}"'), 6)
+        say(last["action"][:1].upper() + last["action"][1:], 17, 3, bold=True)
+        why = {"procedure": "From its own procedure.", "rule": f"Its own rule: {last['why']}."}
+        say(why.get(last["who"], f'"{last["why"]}"'), 15, 6, FADED)
     else:
-        out.append("Thinking about its first move...")
-    out += ["", f"ITS RULEBOOK  v{book['version']}"]
+        say("Thinking about its first move...", 16, 2, FADED)
+    y += 10
+    heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
     if not book["procedure"] and not book["rules"]:
-        out.append("Empty. Nothing has gone wrong yet.")
+        say("Blank. Nothing has gone wrong yet.", 15, 2, FADED)
     for number, action in enumerate(book["procedure"][:6], 1):
-        out += wrap(f"{number}. {rulebook.describe(action)}", 1)
+        say(f"{number}. {rulebook.describe(action)}", 15)
     for rule in book["rules"][:4]:
-        out += wrap(f"if {rule['stat']} {rule['is']} {rule['number']}: {rulebook.describe(rule['do'])}", 1)
-    if thought and thought["thought"]:
-        out += [""] + wrap(thought["thought"], 4)
-    out += ["", f"THE FALLEN  {len(dead)}"]
-    out += [wrap(f"{d['name'].split(',')[0]} - {d['cause'].lower()}", 1)[0] for d in dead[-4:]] or ["Nobody yet."]
-    return "\n".join(out)
+        say(f"\u2022 if {rule['stat']} {rule['is']} {rule['number']}: {rulebook.describe(rule['do'])}", 15)
+    thought = next((r for r in reversed(rows) if r.get("thought")), None)
+    if thought:
+        say(f'"{thought["thought"]}"', 14, 4, FADED)
+    y += 10
+    heading(f"THE FALLEN  \u00b7  {len(dead)}")
+    for d in dead[-4:]:
+        say(f"\u2020 {d['name'].split(',')[0]}, {d['cause'].lower()}", 15)
+    if not dead:
+        say("Nobody. Yet.", 15, 1, FADED)
+
+
+def skin(number, day, s, rows, book, caption):
+    """Everything around the fort picture, as one 720p image."""
+    image = Image.new("RGB", (1280, 720), WOOD)
+    draw = ImageDraw.Draw(image)
+    draw.text((16, 10), f"FORT {number}", font=font(26, True), fill=GOLD)
+    draw.text((150, 18), f"day {day}", font=font(18), fill=CREAM)
+    x = 330
+    for label, value in (("DWARVES", s["population"]), ("DRINK", s["drink"]),
+                         ("FOOD", s["meals"] + s["raw_food"]), ("DEAD", len(fort.as_list(s["dead"])))):
+        low = label in ("DRINK", "FOOD") and value < 3 * max(s["population"], 1)
+        draw.rounded_rectangle((x, 8, x + 150, 46), 8, fill=(112, 28, 18) if low else (56, 38, 22),
+                               outline=GOLD_DARK, width=2)
+        draw.text((x + 12, 19), label, font=font(13, True), fill=GOLD)
+        draw.text((x + 138, 27), str(value), font=font(22, True), fill=CREAM, anchor="rm")
+        x += 164
+    draw.text((1264, 27), "learns by failing", font=font(16), fill=GOLD, anchor="rm")
+    left, top, width, height = GAME
+    draw.rectangle((left - 5, top - 5, left + width + 4, top + height + 4), outline=GOLD_DARK, width=3)
+    draw.rectangle((left - 2, top - 2, left + width + 1, top + height + 1), outline=GOLD, width=2)
+    image.paste(parchment((PANEL[2] - PANEL[0], PANEL[3] - PANEL[1])), PANEL[:2])
+    draw.rectangle(PANEL, outline=GOLD, width=2)
+    side(draw, rows, book, fort.as_list(s["dead"]))
+    changed = [r for r in rows if "changed" in r]
+    news = changed[-1]["news"] if changed else []
+    for line, y, face, colour in ((caption, 672, font(18, True), CREAM), (news[-1] if news else "", 697, font(14), GOLD)):
+        for text in wrap(line, face, 860, 1):
+            draw.text((12, y), text, font=face, fill=colour)
+    draw.text((1272, 700), "Music: Alexander Nakarada, CC BY 4.0  |  Parchment: Caleb Kimbrough, CC BY 2.0",
+              font=font(10), fill=FADED, anchor="rm")
+    return image
+
+
+def put_image(image):
+    data = io.BytesIO()
+    image.save(data, "PNG")
+    subprocess.run(["docker", "exec", "-i", fort.NAME, "sh", "-c", "cat > /tmp/skin.new && mv /tmp/skin.new /tmp/skin.png"],
+                   input=data.getvalue(), check=True)
 
 
 def update(number):
     s = fort.snapshot()
-    rows = log_rows()
-    changed = [r for r in rows if "changed" in r]
-    put("top", f"FORT {number}    Day {today(s)}    Dwarves {s['population']}    Drink {s['drink']}    "
-               f"Food {s['meals'] + s['raw_food']}")
-    put("side", panel(rows, rulebook.load(), fort.as_list(s["dead"])))
-    news = changed[-1]["news"] if changed else []
-    put("ticker", plain(news[-1] if news else " ")[:90] or " ")
-    fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua")
+    out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua")
+    caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
+    put_image(skin(number, today(s), s, log_rows(), rulebook.load(), caption))
 
 
 def filters():
-    text = f"fontfile={FONT}:reload=1:expansion=none:fontcolor=0xf0e2c0"
-    return ("crop=440:310:580:445,scale=880:620:flags=neighbor,pad=1280:720:0:50:color=0x120c08"
-            f",drawtext={text}:textfile=/tmp/top:fontsize=24:x=20:y=13"
-            f",drawtext={text}:textfile=/tmp/side:fontsize=17:line_spacing=5:x=896:y=62"
-            f",drawtext={text}:textfile=/tmp/ticker:fontsize=18:x=20:y=686")
+    left, top, width, height = GAME
+    return (f"[0:v]crop={width // 2}:{height // 2}:{800 - width // 4}:{600 - height // 4},"
+            f"scale={width}:{height}:flags=neighbor[fort];[1:v][fort]overlay={left}:{top},format=yuv420p")
 
 
 def playlist():
@@ -125,7 +205,9 @@ def main():
     # The game's container has no network: it makes the picture, and this machine adds sound and sends it.
     picture = subprocess.Popen(["docker", "exec", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
                                 "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15",
-                                "-video_size", "1600x1200", "-i", ":99", "-vf", filters(), "-r", "30",
+                                "-video_size", "1600x1200", "-i", ":99",
+                                "-f", "image2", "-loop", "1", "-framerate", "2", "-i", "/tmp/skin.png",
+                                "-filter_complex", filters(), "-r", "30",
                                 "-c:v", "libx264", "-preset", "veryfast", "-b:v", "2500k", "-maxrate", "2500k",
                                 "-bufsize", "5000k", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
                                 "-pix_fmt", "yuv420p", "-f", "mpegts", "-"], stdout=subprocess.PIPE)

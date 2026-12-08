@@ -19,6 +19,9 @@ local function depth(z)
 end
 
 local function look(pos, caption)
+    -- never follow into mid-air (a bird overhead shows only empty sky)
+    local tt = dfhack.maps.getTileType(pos)
+    if not tt or df.tiletype.attrs[tt].shape == df.tiletype_shape.EMPTY then return end
     dfhack.gui.revealInDwarfmodeMap(pos, true, false)
     cam.centre = {x = pos.x, y = pos.y, z = pos.z}
     cam.caption = depth(pos.z) .. ': ' .. caption
@@ -75,8 +78,6 @@ for _, u in ipairs(df.global.world.units.active) do
             if not first and dfhack.units.isAnimal(u) then
                 if dfhack.units.isFortControlled(u) then
                     animal = {pos = pos, text = (dfhack.units.isBaby(u) or dfhack.units.isChild(u)) and ('Born: ' .. race) or ('New to the fort: ' .. race)}
-                elseif dfhack.units.isWildlife(u) then
-                    animal = {pos = pos, text = 'Wildlife: ' .. race}
                 end
             end
         end
