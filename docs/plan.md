@@ -114,3 +114,9 @@ Proposed first step ("clueless overseer"): pause; read complaints, stocks and a 
 picks one of about six primitive actions (dig a room WxH at a place, place furniture, build a workshop, make an
 item, farm, gather); run a few days; record what changed; keep lessons in the notebook that the next choice
 reads. Main risk: so inept that nothing happens. Test for that first.
+
+## Community (user, 2026-12-07)
+Open source so others run their own overseer; a place to share stories and lessons and compare approaches.
+Order: (1) a standard "fort story" export file, (2) our own page (Railway or GitHub Pages), (3) submissions
+by GitHub pull request, reviewed by a human, (4) uploads on the site only once moderation, limits and a
+removal route exist. Show claims as self-reported unless the run can be reproduced.
