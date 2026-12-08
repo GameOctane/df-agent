@@ -289,8 +289,8 @@ def main():
                                 "-pix_fmt", "yuv420p", "-f", "mpegts", "-"], stdout=subprocess.PIPE)
     speaker = voice.Speaker(log_rows)
     # the music ducks whenever the voice speaks
-    mix = ("[2:a]aresample=44100,asplit[say][key];[1:a]volume=0.6[music];"
-           "[music][key]sidechaincompress=threshold=0.02:ratio=12:attack=100:release=800[quiet];"
+    mix = ("[2:a]aresample=44100,asplit[say][key];[1:a]volume=0.25[music];"
+           "[music][key]sidechaincompress=threshold=0.01:ratio=20:attack=100:release=800[quiet];"
            "[quiet][say]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.9[sound]")
     sender = subprocess.Popen(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
                                "-thread_queue_size", "1024", "-i", "-",
