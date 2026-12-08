@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Answer !why, !rules and !deaths in Twitch chat.
+"""Answer !why, !rules and !deaths in Twitch chat, and announce deaths, rule changes, records and fallen forts.
 
 Needs these lines in ~/.config/twitch-stream/env (the token is a secret; never commit or paste it):
     TWITCH_BOT_TOKEN=...          a user token with the chat:read and chat:edit scopes
@@ -39,16 +39,33 @@ def handle(line, channel, last, now):
     return f"PRIVMSG #{channel} :{' '.join(commands.answer(word).split())}"
 
 
-def listen(token, name, channel):
+def listen(token, name, channel, seen):
     with socket.create_connection(("irc.chat.twitch.tv", 6697), timeout=30) as raw:
         with ssl.create_default_context().wrap_socket(raw, server_hostname="irc.chat.twitch.tv") as server:
-            server.settimeout(600)  # Twitch pings about every five minutes
+            server.settimeout(10)  # wake now and then to announce news
             send = lambda text: server.sendall((text + "\r\n").encode())
             send(f"PASS oauth:{token.removeprefix('oauth:')}")
             send(f"NICK {name.lower()}")
             send(f"JOIN #{channel}")
             last, buffer = {}, b""
-            while data := server.recv(4096):
+            heard = time.monotonic()
+            while True:
+                try:
+                    for text in commands.latest_news(seen):
+                        send(f"PRIVMSG #{channel} :{' '.join(text.split())}")
+                        print(f"{time.strftime('%T')} chat: announced {text[:60]}", flush=True)
+                        time.sleep(2)
+                except (ValueError, KeyError) as error:  # records mid-write
+                    print(f"(chat news failed: {type(error).__name__})", flush=True)
+                try:
+                    data = server.recv(4096)
+                except TimeoutError:
+                    if time.monotonic() - heard > 600:  # Twitch pings about every five minutes
+                        return
+                    continue
+                if not data:
+                    return
+                heard = time.monotonic()
                 *lines, buffer = (buffer + data).split(b"\r\n")
                 for line in (x.decode(errors="replace") for x in lines):
                     if "authentication failed" in line:
@@ -75,9 +92,10 @@ def main():
     if not all(env.get(key) for key in needed):
         print("chat commands off: no bot token set up", flush=True)
         return
+    seen = {}  # what has been announced, kept across reconnects
     while True:
         try:
-            listen(env[needed[0]], env[needed[1]], env[needed[2]].lower().lstrip("#"))
+            listen(env[needed[0]], env[needed[1]], env[needed[2]].lower().lstrip("#"), seen)
         except OSError as error:
             print(f"(chat disconnected: {type(error).__name__})", flush=True)
         time.sleep(30)
