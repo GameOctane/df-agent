@@ -61,6 +61,7 @@ def main():
         start, end, outcome, stuck = when(s), when(s) + int(args.years * YEAR), "survived", 0
         last_log = 0
         dry_ticks = 0
+        hungry_ticks = 0
         decide = DECIDERS[args.decider]()
         with (folder / "log.jsonl").open("w") as log:
             while when(s) < end:
@@ -80,6 +81,8 @@ def main():
                 s = fort.snapshot()
                 if s["drink"] == 0:
                     dry_ticks += when(s) - before
+                if s["meals"] + s["raw_food"] == 0:
+                    hungry_ticks += when(s) - before
                 if s["population"] == 0:
                     outcome = "fort fell"
                     break
@@ -95,6 +98,7 @@ def main():
         result = {
             "decider": args.decider, "fort": args.fort, "outcome": outcome,
             "days_survived": (when(s) - start) // 1200, "days_without_drink": dry_ticks // 1200,
+            "days_without_food": hungry_ticks // 1200, "unhappy_end": s["unhappy"],
             "population_start": first["population"], "population_end": s["population"],
             "deaths": len(fort.as_list(s["dead"])),
             "drink_end": s["drink"], "food_end": s["meals"] + s["raw_food"],
@@ -104,7 +108,8 @@ def main():
         if args.decider == "learner" and not outcome.startswith("stuck"):
             book = notebook.load()
             causes = [d["cause"] for d in fort.as_list(s["dead"])]
-            for lesson in notebook.learn(book, causes, result["days_survived"]):
+            for lesson in notebook.learn(book, causes, result["days_survived"], result["days_without_drink"],
+                                         result["days_without_food"], result["unhappy_end"]):
                 print("Learned:", lesson["text"])
             notebook.save(book)
     finally:

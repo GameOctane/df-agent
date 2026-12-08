@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The notebook: lessons a learner keeps between forts. No model involved.
 
-A recorded cause of death teaches a habit, and the next fort starts with it.
+A death, or a near miss, teaches a habit, and the next fort starts with it. Mistakes it has no
+remedy for yet are written down too.
 Usage: ./notebook.py            show the notebook
 """
 import json
@@ -16,6 +17,14 @@ LESSONS = {
 }
 
 
+# near misses: nobody need die for it to be a mistake
+DRY_DAYS, HUNGRY_DAYS = 56, 28
+NEAR_MISSES = {
+    "drink": "The drink ran dry for {days} days. Build a still and keep brewing.",
+    "food": "The food ran out for {days} days. Dig a farm and gather plants from the first week.",
+}
+
+
 def load(path=PATH):
     if path.exists():
         return json.loads(path.read_text())
@@ -26,7 +35,7 @@ def habits(book):
     return {lesson["habit"] for lesson in book["lessons"]}
 
 
-def learn(book, causes, days):
+def learn(book, causes, days, dry_days=0, hungry_days=0, unhappy=0):
     """Add what one finished fort taught. causes: one cause per dead dwarf."""
     book["forts"] += 1
     new = []
@@ -40,6 +49,14 @@ def learn(book, causes, days):
             lesson = {"fort": book["forts"], "habit": habit, "cause": cause, "deaths": count, "text": text}
             book["lessons"].append(lesson)
             new.append(lesson)
+    for habit, length, limit in (("drink", dry_days, DRY_DAYS), ("food", hungry_days, HUNGRY_DAYS)):
+        if length >= limit and habit not in habits(book):
+            lesson = {"fort": book["forts"], "habit": habit, "cause": "NEAR MISS", "deaths": 0,
+                      "text": NEAR_MISSES[habit].format(days=length)}
+            book["lessons"].append(lesson)
+            new.append(lesson)
+    if unhappy >= 2:
+        book["unexplained"].append({"fort": book["forts"], "cause": "unhappy dwarves", "deaths": 0, "count": unhappy})
     book.setdefault("history", []).append({"fort": book["forts"], "days": days, "deaths": len(causes)})
     return new
 
@@ -54,7 +71,8 @@ def show(book):
     for number, lesson in enumerate(book["lessons"], 1):
         print(f"Lesson {number} (fort {lesson['fort']}, {lesson['deaths']} dead): {lesson['text']}")
     for item in book["unexplained"]:
-        print(f"No lesson yet for {item['cause']} (fort {item['fort']}, {item['deaths']} dead)")
+        harm = f"{item['count']} dwarves" if "count" in item else f"{item['deaths']} dead"
+        print(f"No remedy yet for {item['cause']} (fort {item['fort']}, {harm})")
     for item in book.get("history", []):
         print(f"Fort {item['fort']}: {item['deaths']} deaths in {item['days']} days")
 

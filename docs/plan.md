@@ -99,3 +99,9 @@
 - Dreamfort site on Egenber: 45x45 around 24,165,164 is 98% flat, 98% soil below, no water (sampled).
   Next: quickfort orders for the core stages, then /surface1 there in a lab game, stage by stage.
 - 2026-12-07 lab: surface1, surface2, farming1, central stairs, industry1 (rock, z161), farming2 all completed on Egenber: 53 buildings, 19 dwarves, 0 deaths, drink 117, raw food 290, within year 1. industry1 was added by hand mid-run; dreamfort.py now has the order but has not been run clean.
+
+## Learning from mistakes (user, 2026-12-07)
+Wanted: learn from no food or drink, upset dwarves, no defences, etc. Done: deaths and near misses for
+food/drink. Recorded without remedy: unhappy dwarves, violent deaths. Next: describe each Dreamfort stage
+(cost, requirement, purpose), a swappable chooser (script, rules, notebook, local model, poll), remedies =
+dining hall/bedrooms for unhappiness, walls/gates for raids; compare forts per chooser.

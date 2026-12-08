@@ -66,6 +66,7 @@ end
 print(json.encode({
     year = df.global.cur_year, tick = df.global.cur_year_tick,
     paused = df.global.pause_state,
+    unhappy = (function() local n = 0 for _, u in ipairs(citizens) do if dfhack.units.getStressCategory(u) <= 1 then n = n + 1 end end return n end)(),
     population = #citizens, idle = idle, empty_barrels = empty_barrels,
     drink = count('DRINK'), meals = count('FOOD'),
     raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
