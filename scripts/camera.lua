@@ -134,6 +134,9 @@ else
             table.insert(levels[z], u)
         end
         table.sort(order, function(a, b) return #levels[a] > #levels[b] end)
+        -- stay with the crowd: other levels only if they hold a fair share, never a lone wanderer
+        local enough = math.max(2, #levels[order[1]] // 2)
+        while #order > 1 and #levels[order[#order]] < enough do table.remove(order) end
         local group = levels[order[(cam.turn - 1) % #order + 1]]
         -- the dwarf with the most neighbours
         local best, most = group[1], 0
