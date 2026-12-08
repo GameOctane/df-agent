@@ -5,7 +5,8 @@ Pause, look, act, run a few days, note what changed. Each turn the standing rule
 procedure step in its rulebook (rulebook.py) run by themselves; the model is asked to pick an action
 only when the book has nothing to do, and to rewrite the book when something goes wrong.
 
-Usage: DF_NAME=df-lab ./overseer.py [--random] [--turns N] [--days N] [--model NAME]
+Usage: DF_NAME=df-lab ./overseer.py [--random] [--turns N] [--days N] [--model NAME] [--new]
+An unfinished fort is saved after every turn and carried on next time; --new abandons it.
 --random picks without a model, to check that the actions themselves do something.
 Writes runs/overseer/<time>/log.jsonl; the book is runs/overseer/rulebook.json, lessons notebook.json.
 """
@@ -13,6 +14,7 @@ import argparse
 import json
 import random
 import re
+import shutil
 import subprocess
 import time
 import urllib.request
@@ -260,6 +262,53 @@ def play_days(days, events):
     return s
 
 
+# --- save and resume -----------------------------------------------------------------------
+
+CHECKPOINT = HOME / "checkpoint"  # the game's save plus resume.json, replaced as one folder
+SAVES = "/data/Bay 12 Games/Dwarf Fortress/save"
+
+
+def newest_save():
+    """(modified time, folder name) of the game's latest autosave, or (0, None)."""
+    out = fort.sh("docker", "exec", fort.NAME, "sh", "-c",
+                  f'cd "{SAVES}" && stat -c "%.Y %n" autosave*/world.sav 2>/dev/null || true')
+    found = [(float(t), name.rsplit("/", 1)[0]) for t, name in (line.split(" ", 1) for line in out.splitlines())]
+    return max(found, default=(0, None))
+
+
+def checkpoint(state):
+    """Save the game and where the overseer is up to. The game must be paused."""
+    last = newest_save()[0]
+    fort.sh(str(fort.ROOT / "df.sh"), "run", "quicksave")
+    for _ in range(60):
+        time.sleep(2)
+        when_saved, name = newest_save()
+        if when_saved > last:
+            break
+    else:
+        print("        (the game did not save; keeping the older checkpoint)", flush=True)
+        return
+    time.sleep(2)  # let the last files finish
+    new, old = HOME / "checkpoint.new", HOME / "checkpoint.old"
+    shutil.rmtree(new, ignore_errors=True)
+    fort.sh("docker", "cp", f"{fort.NAME}:{SAVES}/{name}", str(new))
+    (new / "resume.json").write_text(json.dumps(state, ensure_ascii=False))
+    shutil.rmtree(old, ignore_errors=True)
+    if CHECKPOINT.exists():
+        CHECKPOINT.rename(old)
+    new.rename(CHECKPOINT)
+    shutil.rmtree(old, ignore_errors=True)
+
+
+def saved_state():
+    """The state of an unfinished fort, or None."""
+    old = HOME / "checkpoint.old"
+    if old.exists() and not CHECKPOINT.exists():  # interrupted while swapping
+        old.rename(CHECKPOINT)
+    path = CHECKPOINT / "resume.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--random", action="store_true")
@@ -268,18 +317,24 @@ def main():
     ap.add_argument("--days", type=int, default=14, help="game days per turn")
     ap.add_argument("--years", type=float, default=0, help="stop after this long (0: when the fort falls)")
     ap.add_argument("--fort", default="egenber")
+    ap.add_argument("--new", action="store_true", help="abandon the saved fort and start again")
     args = ap.parse_args()
     model = None if args.random else args.model
     if fort.NAME == "df-agent":
         raise SystemExit("set DF_NAME=df-lab")
 
-    folder = HOME / time.strftime("%Y%m%d-%H%M%S")
-    folder.mkdir(parents=True)
+    if args.new:
+        shutil.rmtree(CHECKPOINT, ignore_errors=True)
+    state = saved_state()
+    folder = HOME / (state["folder"] if state else time.strftime("%Y%m%d-%H%M%S"))
+    folder.mkdir(parents=True, exist_ok=True)
     book, pages = load_book(), rulebook.load()
-    if model:
+    if model and not state:
         book["forts"] += 1
+        save_book(book)
     pages["current"] = book["forts"]
-    fort.sh(str(fort.ROOT / "df.sh"), "start", args.fort)
+    # df.sh looks under saves/, hence the ../ to reach the checkpoint
+    fort.sh(str(fort.ROOT / "df.sh"), "start", "../runs/overseer/checkpoint" if state else args.fort)
     try:
         wait_for_fort()
         fort.act("fast")
@@ -290,13 +345,20 @@ def main():
         journal, outcome, turn, before, news = [], "stopped", 0, None, []
         history, fired, rethought, day, waiting, waited = {}, {}, set(), 0, None, 0
         auto = asked_for = 0
-        with (folder / "log.jsonl").open("w") as log:
+        if state:
+            start, journal, before, news = state["start"], state["journal"], state["before"], state["news"]
+            history, fired, rethought = state["history"], state["fired"], set(state["rethought"])
+            waiting, waited, auto, asked_for = state["waiting"], state["waited"], state["auto"], state["asked_for"]
+            turn, day = state["turn"], state["day"]
+            print(f"carrying on the fort from day {(when(snap) - start) // DAY}", flush=True)
+        last_turn = turn + args.turns
+        with (folder / "log.jsonl").open("a") as log:
             def record(**row):
                 log.write(json.dumps(row, ensure_ascii=False) + "\n")
                 log.flush()
 
             while ((not args.years or when(snap) - start < args.years * YEAR)
-                   and (not args.turns or turn < args.turns)):
+                   and (not args.turns or turn < last_turn)):
                 turn += 1
                 day = (when(snap) - start) // DAY
                 moves = []  # (who decided, option, why)
@@ -363,6 +425,10 @@ def main():
                             record(day=day, rethought=why, thought=thought, version=pages["version"])
                             print(f"        RULEBOOK v{pages['version']} ({why}): {thought}", flush=True)
                             print("\n".join("        " + line for line in rulebook.text(pages)), flush=True)
+                checkpoint({"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
+                            "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
+                            "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
+                            "turn": turn, "day": day})
         if snap:
             days, dead = (when(snap) - start) // DAY, len(fort.as_list(snap["dead"]))
             result = (f"{days} days, {snap['population']} dwarves alive, {dead} died. "
@@ -371,6 +437,8 @@ def main():
             (folder / "result.txt").write_text(result + "\n")
             # only a finished attempt counts, and is worth rewriting the book for
             finished = outcome == "fort fell" or args.years and when(snap) - start >= args.years * YEAR
+            if finished:
+                shutil.rmtree(CHECKPOINT, ignore_errors=True)
             if model and finished:
                 pages["forts"].append({"fort": book["forts"], "days": days, "deaths": dead,
                                        "version": pages["version"], "automatic": auto, "thought": asked_for})

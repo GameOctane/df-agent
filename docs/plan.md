@@ -154,3 +154,14 @@ extension need changing for the overseer. Old records are in runs/archive-202612
 - Chat commands `!why`, `!rules`, `!deaths`, answered by code from records. Gemma never reads chat.
 - `!deaths` with a story line, e.g. "Grogur picked a fight with a rabid squirrel" (needs the killer recorded).
 - Saved and resumed forts, then different maps, then the overlay.
+
+## Save and resume (2026-12-08)
+The overseer saves the game and its state after every turn (runs/overseer/checkpoint/) and carries on from
+there; `--new` abandons the saved fort. Tested once with random choices. Not yet started automatically after a reboot.
+
+## Map age limit (user idea, 2026-12-08, number not decided)
+Retire a fort after N game years and start on a new map (user floated 1000, depending on map size).
+
+## Music (subagent research, 2026-12-08; verify each licence on its page before use)
+- No official permission found for streaming Dwarf Fortress music. To ask: toadyone@bay12games.com, info@kitfoxgames.com.
+- Candidates: Alexander Nakarada (CC BY 4.0), Scott Buckley (CC BY 4.0), RandomMind on OpenGameArt (CC0, unverified).
