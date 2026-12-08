@@ -12,6 +12,8 @@ Built for a Twitch stream ([GameOctane](https://www.twitch.tv/gameoctane)), for 
 - [Results so far](docs/overseer-results.md): what the early tests showed, mistakes included
 - [Notes and plans](docs/plan.md): what we are trying, and ideas for later
 
+Progress so far, once forts have fallen: [days survived](docs/memorials/progress.png) and [its rulebook](docs/memorials/rulebook.json).
+
 ## How it learns
 
 ```

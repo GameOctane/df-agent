@@ -44,7 +44,13 @@ def load(path=PATH):
 
 def save(book, path=PATH):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(book, indent=1, ensure_ascii=False) + "\n")
+    data = json.dumps(book, indent=1, ensure_ascii=False) + "\n"
+    new = path.with_suffix(".new")
+    new.write_text(data)
+    new.replace(path)  # never leave a half-written book
+    history = path.parent / "rulebook-history"
+    history.mkdir(exist_ok=True)
+    (history / f"v{book['version']:05d}.json").write_text(data)
 
 
 def text(book):

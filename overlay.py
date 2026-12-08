@@ -78,6 +78,18 @@ def parchment(size):
     return ImageEnhance.Brightness(paper.resize(size)).enhance(1.08)
 
 
+def thinking_for():
+    """How long the model has been pondering, as "2m 10s", or "" if it is not."""
+    try:
+        since = json.loads((HOME / "thinking.json").read_text())["since"]
+    except (OSError, ValueError, KeyError):
+        return ""
+    seconds = int(time.time() - since)
+    if not 0 <= seconds < 1800:  # left over from a run that was killed
+        return ""
+    return f"{seconds // 60}m {seconds % 60:02d}s" if seconds >= 60 else f"{seconds}s"
+
+
 def side(draw, rows, book, dead):
     """The side panel: what it did, its rulebook, the fallen."""
     left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
@@ -99,9 +111,12 @@ def side(draw, rows, book, dead):
             y += size + 6
 
     moves = [r for r in rows if "action" in r]
-    heading("THE OVERSEER")
+    pondering = thinking_for()
+    heading("THE OVERSEER" + (f"  \u00b7  thinking {pondering}" if pondering else ""))
     if moves:
         last = moves[-1]
+        if last.get("first"):
+            say("FIRST TIME EVER", 13, 1, RED, True)
         say(last["action"][:1].upper() + last["action"][1:], 17, 3, bold=True)
         why = {"procedure": "From its own procedure.", "rule": f"Its own rule: {last['why']}."}
         say(why.get(last["who"], f'"{last["why"]}"'), 15, 6, FADED)
@@ -109,6 +124,9 @@ def side(draw, rows, book, dead):
         say("Thinking about its first move...", 16, 2, FADED)
     y += 10
     heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
+    own = sum(r["who"] in ("procedure", "rule") for r in moves)
+    if moves:
+        say(f"This fort: {own} moves from the book, {len(moves) - own} thought through", 12, 1, FADED)
     if not book["procedure"] and not book["rules"]:
         say("Blank. Nothing has gone wrong yet.", 15, 2, FADED)
     steps = [(action, len(list(same))) for action, same in itertools.groupby(book["procedure"])]
@@ -187,7 +205,10 @@ def skin(number, day, s, rows, book, caption, found=()):
     image = Image.new("RGB", (1280, 720), WOOD)
     draw = ImageDraw.Draw(image)
     draw.text((16, 10), f"FORT {number}", font=font(26, True), fill=GOLD)
-    draw.text((150, 18), f"Day {day}", font=font(18), fill=CREAM)
+    draw.text((150, 9), f"Day {day}", font=font(18), fill=CREAM)
+    best = max((f["days"] for f in book.get("forts", [])), default=0)
+    if best:
+        draw.text((150, 32), "NEW RECORD" if day > best else f"record: {best}", font=font(12, True), fill=GOLD)
     x = 330
     for label, value in (("DWARVES", s["population"]), ("DRINK", s["drink"]),
                          ("FOOD", s["meals"] + s["raw_food"]), ("DEAD", len(fort.as_list(s["dead"])))):
@@ -210,6 +231,8 @@ def skin(number, day, s, rows, book, caption, found=()):
     for line, y, face, colour in ((caption, 672, font(18, True), CREAM), (news[-1] if news else "", 697, font(14), GOLD)):
         for text in wrap(line, face, 860, 1):
             draw.text((12, y), text, font=face, fill=colour)
+    draw.text((1272, 678), "An AI is learning this game from nothing.  !why  !rules", font=font(12, True),
+              fill=CREAM, anchor="rm")
     draw.text((1272, 700), "Music: Alexander Nakarada, CC BY 4.0  |  Parchment: Caleb Kimbrough, CC BY 2.0",
               font=font(10), fill=FADED, anchor="rm")
     return image
@@ -421,10 +444,31 @@ def save_memorial():
     if not index.exists():
         index.write_text("# The fallen forts\n\nOldest first. Each one is a fort the overseer lost.\n")
     book = rulebook.load()
+    if book.get("forts"):
+        progress(book["forts"], MEMORIALS / "progress.png")
+    rulebook.PATH.exists() and (MEMORIALS / "rulebook.json").write_text(rulebook.PATH.read_text())
     with index.open("a") as out:
         out.write(f"\n## Fort {number}: {days} days, {len(dead)} dead (rulebook version {book['version']})\n\n"
                   f"![Fort {number}]({picture.name})\n\n" + (f"> {thought}\n" if thought else ""))
     return True
+
+
+def progress(forts, path):
+    """A bar for each fallen fort: how many days it lasted."""
+    shown = forts[-40:]
+    image = Image.new("RGB", (900, 360), (28, 18, 11))
+    draw = ImageDraw.Draw(image)
+    draw.text((450, 24), "Days survived, fort by fort", font=font(20, True), fill=GOLD, anchor="mm")
+    best = max(max(f["days"] for f in shown), 1)
+    step = 840 / max(len(shown), 8)
+    for i, f in enumerate(shown):
+        x, top = 30 + i * step, 320 - 250 * f["days"] / best
+        draw.rectangle((x + 3, top, x + step - 3, 320), fill=GOLD_DARK, outline=GOLD)
+        if len(shown) <= 20:
+            draw.text((x + step / 2, top - 10), str(f["days"]), font=font(12), fill=CREAM, anchor="mm")
+        if len(shown) <= 20 or i % 5 == 0:
+            draw.text((x + step / 2, 336), str(f["fort"]), font=font(12), fill=CREAM, anchor="mm")
+    image.save(path)
 
 
 def read_frames(pipe):

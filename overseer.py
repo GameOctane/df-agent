@@ -284,6 +284,19 @@ def review(model, book, why, seen, snap, journal, lessons, day):
 
 # --- the game ------------------------------------------------------------------------------
 
+THINKING = HOME / "thinking.json"
+
+
+@contextlib.contextmanager
+def thinking(about):
+    """Tell the stream what is being pondered and since when, so a quiet spell does not look broken."""
+    THINKING.write_text(json.dumps({"about": about, "since": time.time()}))
+    try:
+        yield
+    finally:
+        THINKING.unlink(missing_ok=True)
+
+
 @contextlib.contextmanager
 def kept_running(on, wiped=None):
     """While the model thinks, close announcement boxes and keep the game unpaused (stream mode).
@@ -463,13 +476,15 @@ def main():
                     done = fort.game("overseer.lua", "do", *option["cmd"])
                     refused = "" if done["ok"] else f" (failed: {done['message']})"
                     moves.append(option["text"] + refused)
+                    first = False
                     if done["ok"]:
                         name = rulebook.key(option["cmd"])
                         history[name] = history.get(name, 0) + 1
                         if name not in pages.setdefault("tried", []):
+                            first = True
                             pages["tried"].append(name)
                             rulebook.save(pages)
-                    record(day=day, who=who, action=option["text"], why=why, ok=done["ok"])
+                    record(day=day, who=who, action=option["text"], why=why, ok=done["ok"], first=first)
                     print(f"day {day:>4} [{who}] {option['text']}{refused} | {why}", flush=True)
                     return done["ok"]
 
@@ -481,7 +496,7 @@ def main():
                 if step:
                     auto += do("procedure", step, "next step")
                 elif not moves:
-                    with kept_running(args.stream, wiped):
+                    with kept_running(args.stream, wiped), thinking("its next move"):
                         index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news)
                     do("thought" if model else "random", seen["options"][index], why)
                     asked_for += 1
@@ -520,7 +535,7 @@ def main():
                     fresh = [t for t in found if t not in rethought]
                     if fresh:
                         why = "; ".join(fresh)
-                        with kept_running(args.stream, wiped):
+                        with kept_running(args.stream, wiped), thinking("its rulebook"):
                             thought = review(model, pages, why, seen, snap, journal, lessons_for_prompt(book), day)
                         if thought is not None:
                             rethought.update(fresh)
@@ -553,8 +568,9 @@ def main():
                 pages["forts"].append({"fort": book["forts"], "days": days, "deaths": dead,
                                        "version": pages["version"], "automatic": auto, "thought": asked_for})
                 rulebook.save(pages)
-                thought = review(model, pages, f"this fort is over. {result}", seen, snap, journal,
-                                 lessons_for_prompt(book), day)
+                with thinking("what went wrong"):
+                    thought = review(model, pages, f"this fort is over. {result}", seen, snap, journal,
+                                     lessons_for_prompt(book), day)
                 print("Last thought:", thought)
                 if thought:
                     with (folder / "log.jsonl").open("a") as log:

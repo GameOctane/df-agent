@@ -17,9 +17,31 @@ import urllib.request
 import fort
 import overlay
 import overseer
+import voice
 
 MODEL = "gemma4:12b"
 LOG = overseer.HOME / "show.txt"
+STUCK_AFTER = 30 * 60  # seconds without a line from the overseer; one decision takes a few minutes
+HIGHLIGHTS = overseer.HOME / "highlights.txt"
+
+
+def quiet_for():
+    """Seconds since the overseer last wrote anything."""
+    files = [LOG, overseer.THINKING, *overseer.HOME.glob("2*/log.jsonl")]
+    return time.time() - max((f.stat().st_mtime for f in files if f.exists()), default=time.time())
+
+
+def note_highlights(seen, since):
+    """Deaths and rule changes, with the time into the stream, to find them in the Twitch recording."""
+    lines = voice.lines(overlay.log_rows())
+    if len(lines) < seen:  # a new fort
+        seen = 0
+    for line in lines[seen:]:
+        if " has died." in line or line.startswith(("I am changing", "The fort has fallen")):
+            into = int(time.monotonic() - since)
+            with HIGHLIGHTS.open("a") as out:
+                out.write(f"{time.strftime('%Y-%m-%d %H:%M')}  stream +{into // 3600}:{into // 60 % 60:02d}  {line}\n")
+    return len(lines)
 
 
 def ollama_up():
@@ -69,7 +91,10 @@ def main():
     # replies to !why and friends; it stops by itself if no bot token is set up
     chat = subprocess.Popen([str(fort.ROOT / "chat.py")], env=env, start_new_session=True) if live else None
     started, next_try, failures = 0.0, 0.0, 0
+    if LOG.exists() and LOG.stat().st_size > 5_000_000:
+        LOG.replace(LOG.with_suffix(".old.txt"))
     log = LOG.open("a")
+    streaming_since, heard = time.monotonic(), len(voice.lines(overlay.log_rows()))
     try:
         while True:
             if stream.poll() is not None:
@@ -77,7 +102,12 @@ def main():
                     break  # the rehearsal recording is finished
                 print("stream stopped; starting it again", flush=True)
                 time.sleep(15)
-                stream = start_stream()
+                stream, streaming_since = start_stream(), time.monotonic()
+            heard = note_highlights(heard, streaming_since)
+            if game and game.poll() is None and time.monotonic() - started > STUCK_AFTER and quiet_for() > STUCK_AFTER:
+                print("the overseer has gone quiet; restarting it", flush=True)
+                os.killpg(game.pid, signal.SIGKILL)
+                game.wait()
             if game and game.poll() is not None:
                 # a run that dies young is probably broken, so wait longer each time
                 failures = failures + 1 if game.returncode and time.monotonic() - started < 300 else 0
