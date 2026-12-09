@@ -330,7 +330,11 @@ def update(number):
     out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua")
     caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
     time.sleep(0.5)  # let the game redraw after the camera moves
-    return skin(number, today(s), s, log_rows(), rulebook.load(), caption, symbols())
+    seen[:] = [number, today(s), s, log_rows(), rulebook.load(), caption, symbols()]
+    return skin(*seen)
+
+
+seen = []  # what the last update() drew, so the thinking clock can tick without asking the game again
 
 
 def filters():
@@ -551,16 +555,19 @@ def watch_fort(speaker, stop):
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         threading.Thread(target=send_images, args=(picture.stdin,), daemon=True).start()
         threading.Thread(target=read_frames, args=(picture.stdout,), daemon=True).start()
-        refreshed, subtitle = time.monotonic(), ""
+        refreshed, subtitle, ticked = time.monotonic(), "", ""
         while picture.poll() is None and not stop.wait(0.3):
             if fallen(log_rows()):
                 break  # on to the memorial
             stale = time.monotonic() - refreshed >= 5
-            if not stale and speaker.caption == subtitle:
+            if not stale and speaker.caption == subtitle and thinking_for() == ticked:
                 continue
             try:
+                ticking, ticked = thinking_for() != ticked, thinking_for()
                 if stale:
                     surround, refreshed = update(fort_number()), time.monotonic()
+                elif ticking:
+                    surround = skin(*seen)
                 subtitle = speaker.caption
                 put_image(surround, subtitle)
             except Exception:
