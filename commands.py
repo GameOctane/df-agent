@@ -25,10 +25,16 @@ def why(rows, book):
 def rules(rows, book):
     if not book["procedure"] and not book["rules"]:
         return "The rulebook is empty. It has not learned anything yet."
-    steps = ", ".join(rulebook.describe(a) for a in book["procedure"])
-    standing = "; ".join(f"if {r['stat']} {r['is']} {r['number']}: {rulebook.describe(r['do'])}"
-                         for r in book["rules"])
-    return f"Rulebook v{book['version']}. New fort: {steps or 'nothing'}. Rules: {standing or 'none'}"
+    text = f"Rulebook v{book['version']}."
+    parts = [("Rules", f"if {r['stat']} {r['is']} {r['number']}: {rulebook.describe(r['do'])}") for r in book["rules"]]
+    parts += [("New fort", rulebook.describe(a)) for a in book["procedure"]]
+    section = None
+    for number, (name, part) in enumerate(parts):
+        more = f"{'.' if section else ''} {name}: {part}" if name != section else f"; {part}"
+        if len(text + more) > LIMIT - 20:
+            return text + f" (+{len(parts) - number} more)"
+        text, section = text + more, name
+    return text
 
 
 def deaths(rows, book):

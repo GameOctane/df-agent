@@ -108,7 +108,7 @@ def clock(seconds):
     return f"{seconds // 3600}h {seconds // 60 % 60:02d}m" if seconds >= 3600 else f"{seconds // 60}m {seconds % 60:02d}s"
 
 
-side_end = [PANEL[1]]  # where the side panel's text stopped, so the news can go under it
+PAGE_SECONDS = 15
 
 
 def side(draw, rows, book, dead):
@@ -137,40 +137,50 @@ def side(draw, rows, book, dead):
     steps = [r for r in rows if "action" in r or "musing" in r]
     if steps and "musing" in steps[-1]:  # partway down the menus
         say(f"Looking at: {steps[-1]['menu']}", 17, 2, bold=True)
-        say(f'"{steps[-1]["musing"]}"', 15, 6, FADED)
+        say(f'"{steps[-1]["musing"]}"', 15, 4, FADED)
     elif moves:
         last = moves[-1]
         if last.get("first"):
             say("FIRST TIME EVER", 13, 1, RED, True)
-        say(last["action"][:1].upper() + last["action"][1:], 17, 3, bold=True)
+        say(last["action"][:1].upper() + last["action"][1:], 17, 2, bold=True)
         why = {"procedure": "From its own procedure.", "rule": f"Its own rule: {last['why']}."}
-        say(why.get(last["who"], f'"{last["why"]}"'), 15, 6, FADED)
+        say(why.get(last["who"], f'"{last["why"]}"'), 15, 4, FADED)
     else:
         say("Thinking about its first move...", 16, 2, FADED)
     y += 10
     heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
     own = sum(r["who"] in ("procedure", "rule") for r in moves)
-    times, total, average = pause_stats()
-    if times:
-        say(f"Paused {times} time{'s' * (times != 1)}: {clock(total)} in all, {clock(average)} each", 12, 1, FADED)
     if moves:
         say(f"This fort: {own} moves from the book, {len(moves) - own} thought through", 12, 1, FADED)
     if not book["procedure"] and not book["rules"]:
         say("Blank. Nothing has gone wrong yet.", 15, 2, FADED)
+    # The book and the lists below it outgrow the panel, so they take turns.
+    turn = int(time.time() // PAGE_SECONDS)
     steps = [(action, len(list(same))) for action, same in itertools.groupby(book["procedure"])]
-    for number, (action, times) in enumerate(steps[:5], 1):
-        say(f"{number}. {rulebook.describe(action)}" + (f"  \u00d7{times}" if times > 1 else ""), 15)
-    if len(steps) > 5:
-        say(f"...and {len(steps) - 5} more steps", 13, 1, FADED)
-    for rule in book["rules"][:3]:
-        say(f"\u2022 if {rule['stat']} {rule['is']} {rule['number']}: {rulebook.describe(rule['do'])}", 15)
+    entries = [f"{n}. {rulebook.describe(a)}" + (f"  \u00d7{times}" if times > 1 else "")
+               for n, (a, times) in enumerate(steps, 1)]
+    entries += [f"\u2022 if {r['stat']} {r['is']} {r['number']}: {rulebook.describe(r['do'])}" for r in book["rules"]]
+    pages = [entries[i:i + 5] for i in range(0, len(entries), 5)]
+    if pages:
+        if len(pages) > 1:
+            draw.text((left + width, y - 50), f"{turn % len(pages) + 1}/{len(pages)}", font=font(13), fill=FADED, anchor="ra")
+        for entry in pages[turn % len(pages)]:
+            size = 15  # a long rule gets smaller type before it loses its end
+            while size > 12 and font(size).getlength(plain(entry)) > width:
+                size -= 1
+            say(entry, size)
     y += 10
-    heading(f"THE FALLEN  \u00b7  {len(dead)}")
-    for d in dead[-2:]:
-        say(f"\u2020 {d['name'].split(',')[0]}, {d['cause'].lower()}", 15)
-    if not dead:
-        say("Nobody. Yet.", 15, 1, FADED)
-    side_end[0] = y
+    news = headlines(rows)[-2:][::-1]
+    if news and turn % 2:
+        heading("NEWS")
+        for day, text, _ in news:
+            say(f"Day {day}: {text}", 14)
+    else:
+        heading(f"THE FALLEN  \u00b7  {len(dead)}")
+        for d in dead[-2:]:
+            say(f"\u2020 {d['name'].split(',')[0]}, {d['cause'].lower()}", 15)
+        if not dead:
+            say("Nobody. Yet.", 15, 1, FADED)
 
 
 # the game's sixteen colours
@@ -217,23 +227,6 @@ def symbols():
     return found
 
 
-def draw_news(draw, rows):
-    """The latest events, under whatever the side panel already holds, if there is room."""
-    left, width = PANEL[0] + 22, PANEL[2] - PANEL[0] - 44
-    y, items = side_end[0] + 10, headlines(rows)[-4:][::-1]
-    if not items or y + 58 > KEY_TOP:
-        return
-    draw.text((left, y), "NEWS", font=font(17, True), fill=RED)
-    draw.line((left, y + 24, left + width, y + 24), fill=GOLD_DARK, width=2)
-    y += 32
-    for day, text, _ in items:
-        for line in wrap(f"Day {day}: {text}", font(14), width, 2):
-            if y + 18 > KEY_TOP - 6:
-                return
-            draw.text((left, y), line, font=font(14), fill=INK)
-            y += 19
-
-
 def draw_key(image, draw, found):
     left, width = PANEL[0] + 22, PANEL[2] - PANEL[0] - 44
     draw.text((left, KEY_TOP), "ON SCREEN", font=font(15, True), fill=RED)
@@ -272,7 +265,6 @@ def skin(number, day, s, rows, book, caption, found=()):
     image.paste(parchment((PANEL[2] - PANEL[0], PANEL[3] - PANEL[1])), PANEL[:2])
     draw.rectangle(PANEL, outline=GOLD, width=2)
     side(draw, rows, book, fort.as_list(s["dead"]))
-    draw_news(draw, rows)
     draw_key(image, draw, found)
     changed = [r for r in rows if "changed" in r]
     news = changed[-1]["news"] if changed else []
