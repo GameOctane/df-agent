@@ -397,7 +397,6 @@ latest = [b""]               # the picture to send next
 
 # the game's announcements worth passing on: (pattern, what to say, rare enough to tell chat)
 HEADLINES = (
-    (r"migrants have arrived", "{arrived} arrived", True),
     (r"caravan from .* has arrived", "A caravan arrived", True),
     (r"vile force of darkness|siege", "The fort is under siege", True),
     (r"forgotten beast|titan has come|megabeast|werebeast|has come! ", "{said}", True),
@@ -420,12 +419,13 @@ def headlines(rows):
         if "changed" not in r:
             continue
         day, now = r["day"], r.get("population", people)
+        # count heads: the game's "migrants have arrived" can be crowded out of a busy fortnight's announcements
+        if people and now - people > 1:
+            out[(day, f"{now - people} migrants arrived")] = True
         for said in r.get("news", []):
             for pattern, text, big in HEADLINES:
                 if re.search(pattern, said):
-                    more = now - people
-                    arrived = f"{more} migrants" if people and more > 1 else "Migrants"
-                    out[(day, text.format(said=" ".join(said.split()), arrived=arrived))] = big
+                    out[(day, text.format(said=" ".join(said.split())))] = big
                     break
         for kind in re.findall(r"finished: (\w+)", r["changed"]):
             if kind in FIRSTS and kind not in built:
