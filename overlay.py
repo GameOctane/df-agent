@@ -229,9 +229,10 @@ def skin(number, day, s, rows, book, caption, found=()):
     """Everything around the fort picture, as one 720p image."""
     image = Image.new("RGB", (1280, 720), WOOD)
     draw = ImageDraw.Draw(image)
-    draw.text((16, 10), f"FORT {number}", font=font(26, True), fill=GOLD)
-    draw.text((150, 9), f"Day {day}", font=font(18), fill=CREAM)
+    draw.text((16, 27), f"FORT {number}", font=font(26, True), fill=GOLD, anchor="lm")
     best = max((f["days"] for f in book.get("forts", [])), default=0)
+    # level with the fort's name, unless the record has to fit underneath
+    draw.text((150, 18 if best else 27), f"Day {day}", font=font(18), fill=CREAM, anchor="lm")
     if best:
         draw.text((150, 32), "NEW RECORD" if day > best else f"record: {best}", font=font(12, True), fill=GOLD)
     x = 330
