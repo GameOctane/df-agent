@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Tell a fort's story from the overseer's log, for the memorial.
+
+Usage: ./chronicle/tell.py [--plain] FORT_NUMBER runs/overseer/FOLDER     prints the chronicle
+--plain skips the model. overseer.py calls tell() itself when a fort falls.
+"""
+import json
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+import write  # noqa: E402
+from overlay import CAUSES, MEMORIALS, deaths_in  # noqa: E402
+
+LIMIT = 24  # model calls are slow here, and the next fort is waiting
+
+
+def events(rows):
+    """[(day, tone, fact, quote)] worth telling. Facts come only from the log; quotes are the overseer's own."""
+    found, done = [(0, "serious", "The dwarves arrived and the fort was founded.", "")], set()
+    for r in rows:
+        action = r.get("action", "")
+        kind = action.split(",")[0].split(":")[0]
+        if action and r.get("ok", True) and kind != "do nothing and wait" and kind not in done:
+            done.add(kind)
+            found.append((r["day"], "serious", f"The overseer first gave this order: {kind}.", ""))
+        if "rethought" in r and r.get("thought"):
+            found.append((r["day"], "serious", "The overseer changed its rulebook.", r["thought"]))
+    for name, cause, day in deaths_in(rows):
+        found.append((day, "serious", f"{name.split(' \"')[0]} {CAUSES.get(cause, 'died')}.", ""))
+    found.sort(key=lambda e: e[0])
+    last = max((r["day"] for r in rows if "day" in r), default=0)
+    thought = next((r["final"] for r in reversed(rows) if r.get("final")), "")
+    end = (last, "epic", "The fort fell, and no dwarf was left.", thought)
+    if len(found) >= LIMIT:  # keep the start, and the latest of the rest
+        found = found[:1] + found[-(LIMIT - 2):]
+    return found + [end]
+
+
+def sentence(model, tone, fact):
+    """The fact retold by the model, or the plain fact if it added or lost anything."""
+    try:
+        text = write.ask(model, f"Rewrite this event from a dwarf fortress chronicle as one {tone} sentence "
+                                f"of at most 25 words. Keep every fact. Add nothing that happened, no names, "
+                                f"numbers, places or reasons.\nEvent: {fact}\nSentence:")
+    except (OSError, ValueError, KeyError):
+        return fact
+    words = lambda s: {w.lower() for w in write.re.findall(r"\d+|[^\W\d_]+", s)}
+    added = write.claims(text) - write.claims(fact) - words(fact)
+    dropped = write.claims(fact) - words(text)
+    return fact if added or dropped or not text or len(text.split()) > 35 else text
+
+
+def tell(number, rows, model=None):
+    lines = [f"# The Chronicle of Fort {number}", ""]
+    for day, tone, fact, quote in events(rows):
+        lines.append(f"**Day {day}.** {sentence(model, tone, fact) if model else fact}")
+        if quote:
+            lines.append(f"> {' '.join(quote.split())}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def publish(number, text):
+    """Put it beside the memorials; show.py commits that folder when a fort ends."""
+    MEMORIALS.mkdir(parents=True, exist_ok=True)
+    name = f"fort-{number:03d}-chronicle.md"
+    (MEMORIALS / name).write_text(text)
+    index = MEMORIALS / "README.md"
+    if not index.exists():
+        index.write_text("# The fallen forts\n\nOldest first. Each one is a fort the overseer lost.\n")
+    if name not in index.read_text():
+        with index.open("a") as out:
+            out.write(f"\n[Read the chronicle of Fort {number}]({name})\n")
+
+
+if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if a != "--plain"]
+    if len(args) != 2:
+        raise SystemExit(__doc__)
+    log = [json.loads(line) for line in (pathlib.Path(args[1]) / "log.jsonl").read_text().splitlines()]
+    print(tell(int(args[0]), log, None if "--plain" in sys.argv else "gemma4:12b"))

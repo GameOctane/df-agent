@@ -14,6 +14,8 @@ Writes runs/overseer/<time>/log.jsonl; the book is runs/overseer/rulebook.json, 
 import argparse
 import contextlib
 import json
+import sys
+import os
 import random
 import re
 import shutil
@@ -553,6 +555,23 @@ def main():
                 print("\n".join(rulebook.text(pages)))
     finally:
         subprocess.run([str(fort.ROOT / "df.sh"), "stop"], check=False)
+    if model and snap and outcome == "fort fell":
+        chronicle(book["forts"], folder, model, publish=args.stream and not os.environ.get("NO_MEMORIALS"))
+
+
+def chronicle(number, folder, model, publish):
+    """Write the fallen fort's story while its graveyard is on screen. Never stops the show."""
+    try:
+        sys.path.insert(0, str(fort.ROOT / "chronicle"))
+        import tell
+        rows = [json.loads(line) for line in (folder / "log.jsonl").read_text().splitlines()]
+        with thinking("its chronicle"):
+            text = tell.tell(number, rows, model)
+        (folder / "chronicle.md").write_text(text)
+        if publish:
+            tell.publish(number, text)
+    except Exception as error:
+        print(f"(no chronicle: {type(error).__name__}: {error})", flush=True)
 
 
 if __name__ == "__main__":

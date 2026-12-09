@@ -32,7 +32,7 @@ def ask(model, prompt):
     request = urllib.request.Request(
         "http://127.0.0.1:11434/api/generate",
         json.dumps({"model": model, "prompt": prompt, "stream": False, "think": False,
-                    "keep_alive": "5m", "options": {"temperature": 0.6, "num_thread": 4,
+                    "keep_alive": "5m", "options": {"temperature": 0.6, "num_thread": 8, "num_ctx": 8192,
                                                     "num_predict": 80}}).encode(),
         {"Content-Type": "application/json"})
     with urllib.request.urlopen(request, timeout=600) as response:
