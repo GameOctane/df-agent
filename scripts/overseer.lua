@@ -121,12 +121,14 @@ local function dug(room)
     return n
 end
 
--- A free floor tile (or 3x3 square) in a room, or outdoors near the start.
+-- A free floor tile (or 3x3 square) in a room, or outdoors near the start. As for a player,
+-- shrubs, saplings and loose stone do not stop building.
 local function spot(room, size)
     local function free(x, y, z)
         for _, t in ipairs(room_tiles(x, y, size)) do
             local a = tile(t[1], t[2], z)
-            if not a or a.shape ~= shape.FLOOR or not walkable(t[1], t[2], z) then return false end
+            if not a or not (a.shape == shape.FLOOR or a.shape == shape.SHRUB or a.shape == shape.SAPLING
+                             or a.shape == shape.PEBBLES or a.shape == shape.BOULDER) or not walkable(t[1], t[2], z) then return false end
         end
         return dfhack.buildings.checkFreeTiles(xyz2pos(x, y, z), {x = size, y = size})
     end
