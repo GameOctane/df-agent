@@ -255,6 +255,10 @@ def skin(number, day, s, rows, book, caption, found=()):
     changed = [r for r in rows if "changed" in r]
     news = changed[-1]["news"] if changed else []
     for line, y, face, colour in ((caption, 672, font(18, True), CREAM), (news[-1] if news else "", 697, font(14), GOLD)):
+        size = face.size  # a long announcement gets smaller type rather than losing its end
+        while size > 12 and face.getlength(plain(line)) > 860:
+            size -= 1
+            face = font(size, y == 672)
         for text in wrap(line, face, 860, 1):
             draw.text((12, y), text, font=face, fill=colour)
     draw.text((1272, 678), "An AI is learning this game from nothing.  !why  !rules", font=font(12, True),
