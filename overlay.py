@@ -108,6 +108,9 @@ def clock(seconds):
     return f"{seconds // 3600}h {seconds // 60 % 60:02d}m" if seconds >= 3600 else f"{seconds // 60}m {seconds % 60:02d}s"
 
 
+side_end = [PANEL[1]]  # where the side panel's text stopped, so the news can go under it
+
+
 def side(draw, rows, book, dead):
     """The side panel: what it did, its rulebook, the fallen."""
     left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
@@ -167,6 +170,7 @@ def side(draw, rows, book, dead):
         say(f"\u2020 {d['name'].split(',')[0]}, {d['cause'].lower()}", 15)
     if not dead:
         say("Nobody. Yet.", 15, 1, FADED)
+    side_end[0] = y
 
 
 # the game's sixteen colours
@@ -213,6 +217,23 @@ def symbols():
     return found
 
 
+def draw_news(draw, rows):
+    """The latest events, under whatever the side panel already holds, if there is room."""
+    left, width = PANEL[0] + 22, PANEL[2] - PANEL[0] - 44
+    y, items = side_end[0] + 10, headlines(rows)[-4:][::-1]
+    if not items or y + 58 > KEY_TOP:
+        return
+    draw.text((left, y), "NEWS", font=font(17, True), fill=RED)
+    draw.line((left, y + 24, left + width, y + 24), fill=GOLD_DARK, width=2)
+    y += 32
+    for day, text, _ in items:
+        for line in wrap(f"Day {day}: {text}", font(14), width, 2):
+            if y + 18 > KEY_TOP - 6:
+                return
+            draw.text((left, y), line, font=font(14), fill=INK)
+            y += 19
+
+
 def draw_key(image, draw, found):
     left, width = PANEL[0] + 22, PANEL[2] - PANEL[0] - 44
     draw.text((left, KEY_TOP), "ON SCREEN", font=font(15, True), fill=RED)
@@ -251,6 +272,7 @@ def skin(number, day, s, rows, book, caption, found=()):
     image.paste(parchment((PANEL[2] - PANEL[0], PANEL[3] - PANEL[1])), PANEL[:2])
     draw.rectangle(PANEL, outline=GOLD, width=2)
     side(draw, rows, book, fort.as_list(s["dead"]))
+    draw_news(draw, rows)
     draw_key(image, draw, found)
     changed = [r for r in rows if "changed" in r]
     news = changed[-1]["news"] if changed else []
@@ -261,7 +283,7 @@ def skin(number, day, s, rows, book, caption, found=()):
             face = font(size, y == 672)
         for text in wrap(line, face, 860, 1):
             draw.text((12, y), text, font=face, fill=colour)
-    draw.text((1272, 678), "An AI is learning this game from nothing.  !why  !rules", font=font(12, True),
+    draw.text((1272, 678), "An AI is learning this game from nothing.  !why  !rules  !news", font=font(12, True),
               fill=CREAM, anchor="rm")
     draw.text((1272, 700), "Music: Alexander Nakarada, CC BY 4.0  |  Parchment: Caleb Kimbrough, CC BY 2.0",
               font=font(10), fill=FADED, anchor="rm")
@@ -377,6 +399,46 @@ def twitch_url():
 
 FRAME = 1280 * 720 * 3 // 2  # one yuv420p picture
 latest = [b""]               # the picture to send next
+
+
+# the game's announcements worth passing on: (pattern, what to say, rare enough to tell chat)
+HEADLINES = (
+    (r"migrants have arrived", "{arrived} arrived", True),
+    (r"caravan from .* has arrived", "A caravan arrived", True),
+    (r"vile force of darkness|siege", "The fort is under siege", True),
+    (r"forgotten beast|titan has come|megabeast|werebeast|has come! ", "{said}", True),
+    (r"ambush|snatcher|kobold thief", "{said}", True),
+    (r"fey mood|taken by a|has been possessed|withdraws from society|stalk and brood", "{said}", True),
+    (r"has created (?!a master)", "{said}", True),
+    (r"given birth to (a girl|a boy|twins|triplets)", "{said}", False),
+    (r"has stolen", "{said}", False),
+    (r"has been missing", "{said}", False),
+    (r"out of food", "The fort is out of food", False),
+)
+FIRSTS = {"Well": "well", "Still": "still", "FarmPlot": "farm plot", "Bed": "bed", "Kitchen": "kitchen",
+          "TradeDepot": "trade depot", "Carpenters": "carpenter's workshop", "Masons": "mason's workshop"}
+
+
+def headlines(rows):
+    """[(day, text, big)] for this fort, oldest first. big ones are announced in chat. Deaths are told elsewhere."""
+    out, people, built = {}, 0, set()
+    for r in rows:
+        if "changed" not in r:
+            continue
+        day, now = r["day"], r.get("population", people)
+        for said in r.get("news", []):
+            for pattern, text, big in HEADLINES:
+                if re.search(pattern, said):
+                    more = now - people
+                    arrived = f"{more} migrants" if people and more > 1 else "Migrants"
+                    out[(day, text.format(said=" ".join(said.split()), arrived=arrived))] = big
+                    break
+        for kind in re.findall(r"finished: (\w+)", r["changed"]):
+            if kind in FIRSTS and kind not in built:
+                built.add(kind)
+                out[(day, f"First {FIRSTS[kind]} finished")] = False
+        people = now
+    return [(day, text, big) for (day, text), big in out.items()]
 
 
 def fort_number():

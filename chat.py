@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Answer !why, !rules and !deaths in Twitch chat, and announce deaths, rule changes, records and fallen forts.
+"""Answer !news, !why, !rules, !deaths and !git in Twitch chat, and announce big news, deaths, rule changes, records and fallen forts.
 
 Needs these lines in ~/.config/twitch-stream/env (the token is a secret; never commit or paste it):
     TWITCH_BOT_TOKEN=...          a user token with the chat:read and chat:edit scopes
     TWITCH_BOT_NAME=...           the account that token belongs to
     TWITCH_CHANNEL=gameoctane     the channel to sit in
 
-Only those three words are looked at. Nothing else in chat is stored, and none of it reaches the model.
+Only those commands are looked at. Nothing else in chat is stored, and none of it reaches the model.
 """
 import pathlib
 import re

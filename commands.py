@@ -6,9 +6,10 @@ Usage: ./commands.py !why | !rules | !deaths      (prints the reply; not connect
 import sys
 
 import rulebook
-from overlay import deaths_in, fallen, fort_number, log_rows
+from overlay import MEMORIALS, deaths_in, fallen, fort_number, headlines, log_rows
 
 LIMIT = 450  # a Twitch message holds 500 characters
+SITE = "https://github.com/GameOctane/df-agent"
 
 
 def why(rows, book):
@@ -39,7 +40,16 @@ def deaths(rows, book):
 
 
 def source(rows, book):
-    return "The code, and the memorials of fallen forts: https://github.com/GameOctane/df-agent"
+    return f"The code, and the memorials of fallen forts: {SITE}"
+
+
+def latest(rows, book):
+    """!news: the last few events of this fort, and the newest chronicle once a fort has fallen."""
+    items = headlines(rows)[-4:][::-1]
+    told = sorted(MEMORIALS.glob("fort-*-chronicle.md"))
+    link = f"  Last fallen fort: {SITE}/blob/main/docs/memorials/{told[-1].name}" if told else ""
+    text = " | ".join(f"Day {day}: {what}" for day, what, _ in items) or "Nothing to report yet."
+    return text[:LIMIT - len(link)] + link
 
 
 def news(seen, rows, book, number):
@@ -47,8 +57,12 @@ def news(seen, rows, book, number):
     so a restart does not repeat old news."""
     first = not seen
     if seen.get("fort") != number:
-        seen.update(fort=number, dead=set(), record=False, over=False)
+        seen.update(fort=number, dead=set(), record=False, over=False, told=set())
     out = []
+    big = [(day, text) for day, text, rare in headlines(rows) if rare and (day, text) not in seen["told"]]
+    seen["told"].update(big)
+    if big:
+        out.append(" | ".join(f"Day {day}: {text}" for day, text in big[-4:]))
     found = [d for d in deaths_in(rows) if d[0] not in seen["dead"]]
     seen["dead"].update(d[0] for d in found)
     if len(found) > 2:  # a bad day: one message, not a flood
@@ -78,7 +92,7 @@ def latest_news(seen):
     return news(seen, log_rows(), rulebook.load(), fort_number())
 
 
-COMMANDS = {"!why": why, "!rules": rules, "!deaths": deaths, "!git": source}
+COMMANDS = {"!news": latest, "!why": why, "!rules": rules, "!deaths": deaths, "!git": source}
 
 
 def answer(message):

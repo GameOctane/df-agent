@@ -12,7 +12,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 import write  # noqa: E402
-from overlay import CAUSES, MEMORIALS, deaths_in  # noqa: E402
+from overlay import CAUSES, MEMORIALS, deaths_in, headlines  # noqa: E402
 
 LIMIT = 24  # model calls are slow here, and the next fort is waiting
 
@@ -28,6 +28,7 @@ def events(rows):
             found.append((r["day"], "serious", f"The overseer first gave this order: {kind}.", ""))
         if "rethought" in r and r.get("thought"):
             found.append((r["day"], "serious", "The overseer changed its rulebook.", r["thought"]))
+    found += [(day, "serious", text.rstrip(".!") + ".", "") for day, text, _ in headlines(rows)]
     for name, cause, day in deaths_in(rows):
         found.append((day, "serious", f"{name.split(' \"')[0]} {CAUSES.get(cause, 'died')}.", ""))
     found.sort(key=lambda e: e[0])
