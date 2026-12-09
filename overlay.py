@@ -137,14 +137,14 @@ def side(draw, rows, book, dead):
     steps = [r for r in rows if "action" in r or "musing" in r]
     if steps and "musing" in steps[-1]:  # partway down the menus
         say(f"Looking at: {steps[-1]['menu']}", 17, 2, bold=True)
-        say(f'"{steps[-1]["musing"]}"', 15, 4, FADED)
+        say(f'"{steps[-1]["musing"]}"', 17, 4)
     elif moves:
         last = moves[-1]
         if last.get("first"):
             say("FIRST TIME EVER", 13, 1, RED, True)
-        say(last["action"][:1].upper() + last["action"][1:], 17, 2, bold=True)
+        say(last["action"][:1].upper() + last["action"][1:], 17, 3, bold=True)
         why = {"procedure": "From its own procedure.", "rule": f"Its own rule: {last['why']}."}
-        say(why.get(last["who"], f'"{last["why"]}"'), 15, 4, FADED)
+        say(why.get(last["who"], f'"{last["why"]}"'), 17, 4)
     else:
         say("Thinking about its first move...", 16, 2, FADED)
     y += 10
@@ -160,7 +160,7 @@ def side(draw, rows, book, dead):
     entries = [f"{n}. {rulebook.describe(a)}" + (f"  \u00d7{times}" if times > 1 else "")
                for n, (a, times) in enumerate(steps, 1)]
     entries += [f"\u2022 if {r['stat']} {r['is']} {r['number']}: {rulebook.describe(r['do'])}" for r in book["rules"]]
-    pages = [entries[i:i + 5] for i in range(0, len(entries), 5)]
+    pages = [entries[i:i + 4] for i in range(0, len(entries), 4)]
     if pages:
         if len(pages) > 1:
             draw.text((left + width, y - 50), f"{turn % len(pages) + 1}/{len(pages)}", font=font(13), fill=FADED, anchor="ra")
@@ -275,9 +275,11 @@ def skin(number, day, s, rows, book, caption, found=()):
             face = font(size, y == 672)
         for text in wrap(line, face, 860, 1):
             draw.text((12, y), text, font=face, fill=colour)
-    draw.text((1272, 678), "An AI is learning this game from nothing.  !why  !rules  !news", font=font(12, True),
+    draw.text((1272, 675), "Channel Points: rain, snow, cats, adopt, name a dwarf", font=font(13, True),
+              fill=GOLD, anchor="rm")
+    draw.text((1272, 692), "An AI learning from nothing.  !why  !rules  !news", font=font(12, True),
               fill=CREAM, anchor="rm")
-    draw.text((1272, 700), "Music: Alexander Nakarada, CC BY 4.0  |  Parchment: Caleb Kimbrough, CC BY 2.0",
+    draw.text((1272, 709), "Music: Alexander Nakarada, CC BY 4.0  |  Parchment: Caleb Kimbrough, CC BY 2.0",
               font=font(10), fill=FADED, anchor="rm")
     image.info["paused"] = bool(s.get("paused"))
     return image
