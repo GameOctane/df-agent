@@ -51,7 +51,7 @@ def source(rows, book):
 
 def latest(rows, book):
     """!news: the last few events of this fort, and the newest chronicle once a fort has fallen."""
-    items = headlines(rows)[-4:][::-1]
+    items = headlines(rows)[-6:][::-1]
     told = sorted(MEMORIALS.glob("fort-*-chronicle.md"))
     link = f"  Last fallen fort: {SITE}/blob/main/docs/memorials/{told[-1].name}" if told else ""
     text = " | ".join(f"Day {day}: {what}" for day, what, _ in items) or "Nothing to report yet."

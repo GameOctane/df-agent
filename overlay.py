@@ -170,7 +170,12 @@ def side(draw, rows, book, dead):
                 size -= 1
             say(entry, size)
     y += 10
-    news = headlines(rows)[-2:][::-1]
+    news = headlines(rows)[::-1]
+    # as many as there is room for under the fallen, or on their own when taking turns
+    below = y + 34 + 21 * max(len(dead[-2:]), 1) + 10 + 34
+    fits = max((KEY_TOP - 6 - below) // 20, 0)
+    both = bool(news) and fits >= min(len(news), 3)
+    news = news[:min(fits if both else (KEY_TOP - 6 - y - 34) // 20, 8)]
 
     def tell_news():
         heading("NEWS")
@@ -184,8 +189,6 @@ def side(draw, rows, book, dead):
         if not dead:
             say("Nobody. Yet.", 15, 1, FADED)
 
-    # both when there is room for both; a full panel makes them take turns
-    both = y + 34 + 21 * max(len(dead[-2:]), 1) + 10 + 34 + 20 * len(news) <= KEY_TOP - 6
     if news and not both and turn % 2:
         tell_news()
     else:
@@ -410,7 +413,7 @@ latest = [b""]               # the picture to send next
 # the game's announcements worth passing on: (pattern, what to say, rare enough to tell chat)
 HEADLINES = (
     (r"caravan from .* (has arrived|is a welcome sight)", "A caravan arrived", True),
-    (r"merchants need a trade depot", "The caravan has no trade depot to unload at", False),
+    (r"merchants need a trade depot", "Caravan: no depot to unload at", False),
     (r"[Yy]ou have struck ", "{said}", False),
     (r"vile force of darkness|siege", "The fort is under siege", True),
     (r"forgotten beast|titan has come|megabeast|werebeast|has come! ", "{said}", True),
@@ -430,6 +433,8 @@ def headlines(rows):
     """[(day, text, big)] for this fort, oldest first. big ones are announced in chat. Deaths are told elsewhere."""
     out, people, built = {}, 0, set()
     for r in rows:
+        if r.get("rethought"):
+            out[(r["day"], f"New rules: {r['rethought']}")] = False
         if "changed" not in r:
             continue
         day, now = r["day"], r.get("population", people)

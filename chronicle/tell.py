@@ -28,7 +28,7 @@ def events(rows):
             found.append((r["day"], "serious", f"The overseer first gave this order: {kind}.", ""))
         if "rethought" in r and r.get("thought"):
             found.append((r["day"], "serious", "The overseer changed its rulebook.", r["thought"]))
-    found += [(day, "serious", text.rstrip(".!") + ".", "") for day, text, _ in headlines(rows)]
+    found += [(day, "serious", text.rstrip(".!") + ".", "") for day, text, _ in headlines(rows) if not text.startswith("New rules")]
     for name, cause, day in deaths_in(rows):
         found.append((day, "serious", f"{name.split(' \"')[0]} {CAUSES.get(cause, 'died')}.", ""))
     found.sort(key=lambda e: e[0])

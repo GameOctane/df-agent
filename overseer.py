@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.error
 import urllib.request
 
 import fort
@@ -122,8 +123,16 @@ def ask(model, prompt, schema, tokens=120, chat=None):
                     "options": {"temperature": 0.7, "num_thread": 8, "num_predict": tokens,
                                 "num_ctx": 8192}}).encode(),
         {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=1800) as response:
-        reply = json.load(response)["message"]
+    for attempt in (1, 2):
+        try:
+            with urllib.request.urlopen(request, timeout=1800) as response:
+                reply = json.load(response)["message"]
+            break
+        except urllib.error.HTTPError as error:  # Ollama now and then fails a request; one more try saves the turn
+            print(f"(model error {error.code}: {error.read(200).decode(errors='replace')})", flush=True)
+            if attempt == 2:
+                raise
+            count_call()
     chat.append({"role": "assistant", "content": reply["content"]})
     return json.loads(reply["content"])
 
