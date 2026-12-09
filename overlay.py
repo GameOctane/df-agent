@@ -409,7 +409,9 @@ latest = [b""]               # the picture to send next
 
 # the game's announcements worth passing on: (pattern, what to say, rare enough to tell chat)
 HEADLINES = (
-    (r"caravan from .* has arrived", "A caravan arrived", True),
+    (r"caravan from .* (has arrived|is a welcome sight)", "A caravan arrived", True),
+    (r"merchants need a trade depot", "The caravan has no trade depot to unload at", False),
+    (r"[Yy]ou have struck ", "{said}", False),
     (r"vile force of darkness|siege", "The fort is under siege", True),
     (r"forgotten beast|titan has come|megabeast|werebeast|has come! ", "{said}", True),
     (r"ambush|snatcher|kobold thief", "{said}", True),
