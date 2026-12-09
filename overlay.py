@@ -286,6 +286,13 @@ def paused_sign(image):
     draw = ImageDraw.Draw(image)
     pondering = thinking_for()
     text = "PAUSED" + (" while it thinks" if pondering else "")
+    times, total, _ = pause_stats()  # finished pauses; the one showing now is the next
+    if pondering:
+        try:
+            total += max(0, int(time.time() - json.loads((HOME / "thinking.json").read_text())["since"]))
+        except (OSError, ValueError, KeyError):
+            pass
+        text += f"  \u00b7  #{times + 1}  \u00b7  {clock(total)} total"
     face, x, y = font(20, True), GAME[0] + 14, GAME[1] + 14
     draw.rounded_rectangle((x, y, x + 62 + face.getlength(text), y + 44), 10, fill=(16, 10, 6, 225),
                            outline=GOLD, width=2)
