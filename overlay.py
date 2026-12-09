@@ -171,16 +171,28 @@ def side(draw, rows, book, dead):
             say(entry, size)
     y += 10
     news = headlines(rows)[-2:][::-1]
-    if news and turn % 2:
+
+    def tell_news():
         heading("NEWS")
         for day, text, _ in news:
             say(f"Day {day}: {text}", 14)
-    else:
+
+    def fallen_list():
         heading(f"THE FALLEN  \u00b7  {len(dead)}")
         for d in dead[-2:]:
             say(f"\u2020 {d['name'].split(',')[0]}, {d['cause'].lower()}", 15)
         if not dead:
             say("Nobody. Yet.", 15, 1, FADED)
+
+    # both when there is room for both; a full panel makes them take turns
+    both = y + 34 + 21 * max(len(dead[-2:]), 1) + 10 + 34 + 20 * len(news) <= KEY_TOP - 6
+    if news and not both and turn % 2:
+        tell_news()
+    else:
+        fallen_list()
+        if news and both:
+            y += 10
+            tell_news()
 
 
 # the game's sixteen colours
