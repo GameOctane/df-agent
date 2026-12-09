@@ -430,7 +430,7 @@ function actions.look()
             end
         end
     end
-    local rooms, farm_room, floor_room = {}, nil, nil
+    local rooms, farm_room = {}, nil
     for i, room in ipairs(state.rooms) do
         local total, done = room.size * room.size, dug(room)
         local plot = plots_in(room)
@@ -439,22 +439,27 @@ function actions.look()
             done == 0 and 'unexplored ground' or room.soil and 'soil' or 'rock', where(room.x, room.y, room.z), done, total,
             farmed and ', has a farm plot' or '')
         if spot(room, 3) and room.soil and not farm_room then farm_room = i end
-        if not farmed and spot(room, 1) then floor_room = floor_room or i end
     end
     if farm_room then offer({'fields and woods'}, ('lay a 3x3 farm plot in room %d'):format(farm_room), 'farm', farm_room) end
     if spot(nil, 3) then offer({'fields and woods'}, 'lay a 3x3 farm plot outdoors', 'farm', 0) end
     if #plants(false, 1) > 0 then offer({'fields and woods'}, 'gather plants from 20 shrubs', 'gather') end
     if #plants(true, 1) > 0 then offer({'fields and woods'}, 'fell 5 trees for wood', 'chop') end
 
-    local outside = {}  -- whether open ground of each size exists
+    local outside, inside = {}, {}  -- by size: whether open ground exists, and the first room with space
+    local function room_for(size)
+        for i, room in ipairs(state.rooms) do
+            if spot(room, size) then return i end
+        end
+    end
     for _, key in ipairs(kind_list) do
         local k = kinds[key]
         local width, height = size_of(k)
         local size = math.max(width, height)
         if outside[size] == nil then outside[size] = spot(nil, size) ~= nil end
         if outside[size] then offer({'build', k.group}, ('build: %s, outdoors'):format(k.label), 'build', key, 0) end
-        if floor_room and spot(state.rooms[floor_room], size) then
-            offer({'build', k.group}, ('build: %s, in room %d'):format(k.label, floor_room), 'build', key, floor_room)
+        if inside[size] == nil then inside[size] = room_for(size) or false end
+        if inside[size] then
+            offer({'build', k.group}, ('build: %s, in room %d'):format(k.label, inside[size]), 'build', key, inside[size])
         end
     end
     local have = standing()
