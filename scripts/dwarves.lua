@@ -158,6 +158,96 @@ local function clear_orders(s)
     end
 end
 
+local categories = {'body', 'head', 'pants', 'gloves', 'shoes', 'shield', 'weapon'}
+
+local function uniforms()  -- the game's own uniform templates
+    local found = {}
+    for _, u in ipairs(fortress().uniforms) do
+        local label = dfhack.df2utf(u.name)
+        found[#found + 1] = {name = slug(label), label = label:lower(), template = u}
+    end
+    return found
+end
+
+local function routines()  -- the game's own schedules: off duty, training and so on
+    local found = {}
+    for i, r in ipairs(df.global.plotinfo.alerts.routines) do
+        local label = dfhack.df2utf(r.name)
+        found[#found + 1] = {name = slug(label), label = label:lower(), index = i}
+    end
+    return found
+end
+
+local function barracks()
+    for _, b in ipairs(df.global.world.buildings.all) do
+        if b:getType() == df.building_type.Civzone and b.type == df.civzone_type.Barracks then return b end
+    end
+end
+
+local function re_equip(s)  -- tell the game to hand out gear again
+    for k, _ in pairs(df.global.plotinfo.equipment.update) do df.global.plotinfo.equipment.update[k] = true end
+    for _, p in ipairs(s.positions) do
+        local hf = p.occupant >= 0 and df.historical_figure.find(p.occupant)
+        local u = hf and df.unit.find(hf.unit_id)
+        if u then u.uniform.pickup_flags.update = true end
+    end
+end
+
+function actions.uniform(name)
+    local s = squad()
+    if not s then return reply(false, 'there is no squad') end
+    for _, found in ipairs(uniforms()) do
+        if found.name == name then
+            local t = found.template
+            for _, position in ipairs(s.positions) do
+                for _, cat in ipairs(categories) do
+                    local list = position.equipment.uniform[cat]
+                    while #list > 0 do
+                        local old = list[0]
+                        list:erase(0)
+                        old:delete()
+                    end
+                    for i, item_type in ipairs(t.uniform_item_types[cat]) do
+                        local spec = df.squad_uniform_spec:new()
+                        local info = t.uniform_item_info[cat][i]
+                        spec.item = -1
+                        spec.item_type = item_type
+                        spec.item_subtype = t.uniform_item_subtypes[cat][i]
+                        spec.material_class = info.material_class
+                        spec.mattype = info.mattype
+                        spec.matindex = info.matindex
+                        spec.color = info.item_color
+                        for k, v in pairs(info.indiv_choice) do spec.indiv_choice[k] = v end
+                        list:insert('#', spec)
+                    end
+                end
+            end
+            re_equip(s)
+            return reply(true, 'the squad is to wear: ' .. found.label)
+        end
+    end
+    reply(false, 'no such uniform')
+end
+
+function actions.routine(name)
+    local s = squad()
+    if not s then return reply(false, 'there is no squad') end
+    for _, found in ipairs(routines()) do
+        if found.name == name then
+            s.cur_routine_idx = found.index
+            return reply(true, 'squad schedule: ' .. found.label)
+        end
+    end
+    reply(false, 'no such schedule')
+end
+
+function actions.barracks()
+    local s, zone = squad(), barracks()
+    if not s or not zone then return reply(false, 'needs a squad and a barracks zone') end
+    local ok = dfhack.military.updateRoomAssignments(s.id, zone.id, {train = true})
+    reply(ok ~= false, ok ~= false and 'the squad is to train at the barracks' or 'could not assign it')
+end
+
 function actions.squad(what)
     if what == 'form' then
         local found = assignments().MILITIA_COMMANDER
@@ -234,5 +324,14 @@ return function()
     if members(s) > 0 then offer({'military'}, 'dismiss a soldier', 'squad', 'dismiss') end
     if #dangers() > 0 then offer({'military'}, 'order the squad to attack the enemies in sight', 'squad', 'attack') end
     offer({'military'}, 'order the squad to the starting place', 'squad', 'gather')
+    for _, u in ipairs(uniforms()) do
+        offer({'military', 'uniform'}, 'squad wears: ' .. u.label, 'uniform', u.name)
+    end
+    for _, r in ipairs(routines()) do
+        if r.index ~= s.cur_routine_idx then
+            offer({'military', 'schedule'}, 'squad schedule: ' .. r.label, 'routine', r.name)
+        end
+    end
+    if barracks() and #s.rooms == 0 then offer({'military'}, 'train the squad at the barracks', 'barracks') end
     if #s.orders > 0 then offer({'military'}, "cancel the squad's orders", 'squad', 'stand_down') end
 end
