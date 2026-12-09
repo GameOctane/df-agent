@@ -90,6 +90,24 @@ def thinking_for():
     return f"{seconds // 60}m {seconds % 60:02d}s" if seconds >= 60 else f"{seconds}s"
 
 
+def pause_stats():
+    """(times paused, seconds paused, average seconds) for the current fort, while the model thought."""
+    folders = sorted(HOME.glob("2*/log.jsonl"))
+    path = folders[-1].parent / "pauses.jsonl" if folders else None
+    seconds = []
+    if path and path.exists():
+        for line in path.read_text().splitlines():
+            try:
+                seconds.append(json.loads(line)["seconds"])
+            except (ValueError, KeyError):
+                pass
+    return len(seconds), sum(seconds), sum(seconds) // len(seconds) if seconds else 0
+
+
+def clock(seconds):
+    return f"{seconds // 3600}h {seconds // 60 % 60:02d}m" if seconds >= 3600 else f"{seconds // 60}m {seconds % 60:02d}s"
+
+
 def side(draw, rows, book, dead):
     """The side panel: what it did, its rulebook, the fallen."""
     left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
@@ -129,6 +147,9 @@ def side(draw, rows, book, dead):
     y += 10
     heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
     own = sum(r["who"] in ("procedure", "rule") for r in moves)
+    times, total, average = pause_stats()
+    if times:
+        say(f"Paused {times} time{'s' * (times != 1)}: {clock(total)} in all, {clock(average)} each", 12, 1, FADED)
     if moves:
         say(f"This fort: {own} moves from the book, {len(moves) - own} thought through", 12, 1, FADED)
     if not book["procedure"] and not book["rules"]:

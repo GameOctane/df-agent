@@ -307,11 +307,16 @@ THINKING = HOME / "thinking.json"
 @contextlib.contextmanager
 def thinking(about):
     """Tell the stream what is being pondered and since when, so a quiet spell does not look broken."""
-    THINKING.write_text(json.dumps({"about": about, "since": time.time()}))
+    began = time.time()
+    THINKING.write_text(json.dumps({"about": about, "since": began}))
     try:
         yield
     finally:
         THINKING.unlink(missing_ok=True)
+        folders = sorted(HOME.glob("2*/log.jsonl"))  # the game was paused all this while: keep count for the stream
+        if folders:
+            with (folders[-1].parent / "pauses.jsonl").open("a") as out:
+                out.write(json.dumps({"about": about, "seconds": int(time.time() - began)}) + "\n")
 
 
 def play_days(days, events, since=-1):
