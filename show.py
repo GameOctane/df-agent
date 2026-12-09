@@ -97,6 +97,10 @@ def main():
         panel = subprocess.Popen([str(fort.ROOT / "relay" / "push.py")],
                                  env={**env, "RELAY_URL": "https://df-agent-production.up.railway.app"},
                                  start_new_session=True)
+    # viewers' Channel Points rewards; points are refunded whenever there is no game to act on
+    balls = None
+    if live and (pathlib.Path.home() / ".df-twitch.json").exists():
+        balls = subprocess.Popen([str(fort.ROOT / "curveballs.py"), "listen"], env=env, start_new_session=True)
     started, next_try, failures = 0.0, 0.0, 0
     if LOG.exists() and LOG.stat().st_size > 5_000_000:
         LOG.replace(LOG.with_suffix(".old.txt"))
@@ -110,6 +114,8 @@ def main():
                 print("stream stopped; starting it again", flush=True)
                 time.sleep(15)
                 stream, streaming_since = start_stream(), time.monotonic()
+            if balls and balls.poll() is not None:  # the listener only waits and asks Twitch; start it again
+                balls = subprocess.Popen([str(fort.ROOT / "curveballs.py"), "listen"], env=env, start_new_session=True)
             heard = note_highlights(heard, streaming_since)
             if game and game.poll() is None and time.monotonic() - started > STUCK_AFTER and quiet_for() > STUCK_AFTER:
                 print("the overseer has gone quiet; restarting it", flush=True)
@@ -134,7 +140,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        for process in (panel, chat, stream, game):
+        for process in (balls, panel, chat, stream, game):
             if process and process.poll() is None:
                 process.send_signal(signal.SIGINT)  # lets each one shut its containers down
                 try:

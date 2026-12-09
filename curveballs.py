@@ -4,6 +4,8 @@
 ./curveballs.py login CLIENT_ID   approve the app (public client; no secret needed)
 ./curveballs.py setup             create the rewards, switched OFF
 ./curveballs.py listen            carry out redemptions; refund the ones that can't happen
+./curveballs.py enable [NAME...]  switch rewards on for viewers (no names: all)
+./curveballs.py disable [NAME...] switch them off (no names: all)
 
 Polls Twitch, so nothing connects in to this machine. Only rewards this app created are touched.
 Tokens are kept in ~/.df-twitch.json, readable by you only.
@@ -125,6 +127,18 @@ def setup(config):
             print("created (off):", title, cost)
 
 
+def switch(config, on, names):
+    """Turn rewards on or off for viewers, by curve ball name."""
+    have = ours(config)
+    unknown = [n for n in names if n not in have]
+    if unknown:
+        raise SystemExit(f"no such reward: {', '.join(unknown)}. Names: {', '.join(REWARDS)}")
+    for name in names or have:
+        helix(config, "PATCH", "custom_rewards", {"broadcaster_id": config["channel"], "id": have[name]},
+              {"is_enabled": on})
+        print(("on: " if on else "off: ") + REWARDS[name][0])
+
+
 def announcement(name, viewer, status, why):
     if status == "CANCELED":
         # `why` can be a technical error; only the game's own short reasons are shown
@@ -180,9 +194,13 @@ if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "login" and len(sys.argv) == 3:
         login(sys.argv[2])
-    elif command in ("setup", "listen"):
+    elif command in ("setup", "listen", "enable", "disable"):
         if not STORE.exists():
             raise SystemExit("run login first")
-        {"setup": setup, "listen": listen}[command](json.loads(STORE.read_text()))
+        config = json.loads(STORE.read_text())
+        if command in ("enable", "disable"):
+            switch(config, command == "enable", sys.argv[2:])
+        else:
+            {"setup": setup, "listen": listen}[command](config)
     else:
         raise SystemExit(__doc__)
