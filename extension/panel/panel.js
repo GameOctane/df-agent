@@ -19,29 +19,43 @@ function fill(id, items, empty) {
   $(id).replaceChildren(...(items.length ? items : [item(empty)]));
 }
 
-function bar(count, most, lost) {
+function bar(count, most) {
   const div = document.createElement("div");
-  div.className = lost ? "bar lost" : "bar";
+  div.className = "bar";
   div.style.width = `${(100 * count) / most}%`;
   return div;
 }
 
 function show(data) {
   const now = data.now;
-  if (now) {
-    $("when").textContent = `Fort ${now.fort} · ${now.when}${now.playing ? "" : " (ended)"}`;
-    for (const key of ["alive", "dead", "drink", "food"]) $(key).textContent = now[key];
-    fill("news", now.news.map((line) => item(line)), "All is quiet.");
-    fill("fallen-list", now.fallen.map((d) => item(d.name, `died of ${d.cause}`)), "Nobody has died. Yet.");
-  }
-  fill("lesson-list", data.lessons.map((l) => item(l.text, `learned from fort ${l.fort}, ${l.deaths} dead`)),
-       "The notebook is still blank.");
-  const most = Math.max(1, ...data.forts.map((f) => Math.max(f.alive, f.dead)));
-  fill("fort-list", data.forts.map((f) => {
-    const li = item(`Fort ${f.number}${f.playing ? " (playing)" : ""}: ${f.alive} alive, ${f.dead} dead`);
-    li.append(bar(f.alive, most), bar(f.dead, most, true));
+  if (!now) return;
+  const book = data.lessons;
+  $("when").textContent = `Fort ${now.fort} · day ${now.day}${now.playing ? "" : " · between forts"}`;
+  for (const key of ["alive", "drink", "food"]) $(key).textContent = now[key] ?? "–";
+  $("dead").textContent = now.fallen.length;
+  $("thought").hidden = !now.thought;
+  $("thought").textContent = `“${now.thought}”`;
+  fill("news", now.news.map((line) => item(line)), "Still thinking about its first move.");
+  fill("dwarf-list", now.dwarves.map((d) => {
+    const li = item(d.title ? `${d.name}, ${d.title}` : d.name, [d.job === d.title ? "" : d.job, d.doing].filter(Boolean).join(" · "));
+    if (d.needs) {
+      const mark = document.createElement("em");
+      mark.textContent = d.needs;
+      li.append(mark);
+    }
     return li;
-  }), "No forts yet.");
+  }), "No dwarves to show right now.");
+  $("version").textContent = `Version ${now.version}. It wrote every line of this itself.`;
+  fill("step-list", book.steps.map((line, i) => item(`${i + 1}. ${line}`)), "Blank.");
+  fill("rule-list", book.rules.map((line) => item(line)), "Blank.");
+  fill("fallen-list", [...now.fallen].reverse().map((d) => item(d.name, `${d.cause}, day ${d.day}`)),
+       "Nobody has died. Yet.");
+  const most = Math.max(1, ...data.forts.map((f) => f.days));
+  fill("fort-list", [...data.forts].reverse().map((f) => {
+    const li = item(`Fort ${f.number}: ${f.days} days, ${f.dead} dead`);
+    li.append(bar(f.days, most));
+    return li;
+  }), "None. This is the first.");
 }
 
 for (const button of document.querySelectorAll("nav button")) {

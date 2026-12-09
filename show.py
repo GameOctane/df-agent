@@ -8,6 +8,7 @@ Whatever dies is started again: a fallen fort is followed by a new one, a crash 
 """
 import json
 import os
+import pathlib
 import signal
 import subprocess
 import sys
@@ -90,6 +91,12 @@ def main():
     game, stream = None, start_stream()
     # replies to !why and friends; it stops by itself if no bot token is set up
     chat = subprocess.Popen([str(fort.ROOT / "chat.py")], env=env, start_new_session=True) if live else None
+    # feeds the viewers' Twitch panel, if a relay token is set up
+    panel = None
+    if live and (pathlib.Path.home() / ".df-relay-token").exists():
+        panel = subprocess.Popen([str(fort.ROOT / "relay" / "push.py")],
+                                 env={**env, "RELAY_URL": "https://df-agent-production.up.railway.app"},
+                                 start_new_session=True)
     started, next_try, failures = 0.0, 0.0, 0
     if LOG.exists() and LOG.stat().st_size > 5_000_000:
         LOG.replace(LOG.with_suffix(".old.txt"))
@@ -127,7 +134,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        for process in (chat, stream, game):
+        for process in (panel, chat, stream, game):
             if process and process.poll() is None:
                 process.send_signal(signal.SIGINT)  # lets each one shut its containers down
                 try:

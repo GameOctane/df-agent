@@ -14,5 +14,8 @@ li { padding: 6px 0; border-bottom: 1px solid #c4a96a; }
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; margin-bottom: 8px; font-size: 12px; }
 .stats b { display: block; font-size: 24px; color: #7a1f12; }
 .bar { height: 8px; margin-top: 3px; background: #2f6b2f; }
-.bar.lost { background: #8a1f14; }
 small { display: block; opacity: .75; }
+h2 { margin: 12px 0 2px; font-size: 13px; color: #7a1f12; }
+#thought { margin: 0; font-style: italic; }
+#version { margin: 0; font-size: 12px; }
+em { display: block; color: #7a1f12; font-weight: bold; font-style: normal; font-size: 12px; }

@@ -19,7 +19,7 @@ if __name__ == "__main__":
     while True:
         try:
             subprocess.run([str(ROOT / "extension" / "export.py")], check=True)
-            body = (ROOT / "extension" / "panel" / "data.json").read_bytes()
+            body = (ROOT / "runs" / "panel.json").read_bytes()
             urllib.request.urlopen(urllib.request.Request(
                 url + "/push", body, {"Authorization": f"Bearer {token}"}), timeout=20)
         except Exception as error:  # keep trying; the game must not care

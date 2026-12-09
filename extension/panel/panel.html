@@ -11,18 +11,22 @@
   <header><h1>The Overseer's Notebook</h1><p id="when">Waiting for the fort…</p></header>
   <nav>
     <button data-tab="now" class="on">Now</button>
-    <button data-tab="lessons">Lessons</button>
+    <button data-tab="dwarves">Dwarves</button>
+    <button data-tab="rules">Rulebook</button>
     <button data-tab="fallen">Fallen</button>
-    <button data-tab="forts">Forts</button>
   </nav>
   <main>
     <section id="now"><div class="stats">
       <div><b id="alive">–</b>alive</div><div><b id="dead">–</b>dead</div>
       <div><b id="drink">–</b>drink</div><div><b id="food">–</b>food</div></div>
-      <ul id="news"></ul></section>
-    <section id="lessons" hidden><ul id="lesson-list"></ul></section>
-    <section id="fallen" hidden><ul id="fallen-list"></ul></section>
-    <section id="forts" hidden><ul id="fort-list"></ul></section>
+      <p id="thought" hidden></p>
+      <h2>What it did lately</h2><ul id="news"></ul></section>
+    <section id="dwarves" hidden><ul id="dwarf-list"></ul></section>
+    <section id="rules" hidden><p id="version"></p>
+      <h2>Steps for a new fort</h2><ul id="step-list"></ul>
+      <h2>Standing rules</h2><ul id="rule-list"></ul></section>
+    <section id="fallen" hidden><ul id="fallen-list"></ul>
+      <h2>Forts before this one</h2><ul id="fort-list"></ul></section>
   </main>
   <script src="panel.js"></script>
 </body>
