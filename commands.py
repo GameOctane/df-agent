@@ -19,7 +19,8 @@ def why(rows, book):
     last = moves[-1]
     reason = {"procedure": "it is the next step in its own procedure",
               "rule": f"its own rule says so ({last['why']})"}.get(last["who"], f'"{last["why"]}"')
-    return f"Day {last['day']}: {last['action']}, because {reason}"
+    refused = "" if last.get("ok", True) else " (refused)"
+    return f"Day {last['day']}: {last['action']}{refused}, because {reason}"
 
 
 def rules(rows, book):

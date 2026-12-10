@@ -42,6 +42,7 @@ def ordinary():
 
 
 ORDINARY = ordinary()
+NUMBER_WORDS = set(write.NUMBERS) - {"north", "south", "east", "west", "half"}
 
 
 def from_game():
@@ -76,7 +77,11 @@ def plainly(text):
 def deeds(said):
     """[(day, deed)] from announcements: fights cut to who fought and how it was decided, troubles said once."""
     said = [(d, " ".join(re.sub(r"\[[^\]]*\]", " ", t).split())) for d, t in said]
-    names = {m[2].lower(): m[1] for _, t in said if (m := WHO.match(t))}
+    roles = {}
+    for _, t in said:
+        if m := WHO.match(t):
+            roles.setdefault(m[2].lower(), set()).add(m[1])
+    names = {role: who.pop() for role, who in roles.items() if len(who) == 1}  # two miners: leave "the miner"
 
     def named(text):
         for role, name in names.items():
@@ -84,7 +89,7 @@ def deeds(said):
         return text
 
     out, seen = [], set()
-    for day, text in sorted(set(said)):
+    for day, text in sorted(dict.fromkeys(said), key=lambda e: e[0]):  # keeps the game's order
         if "You have arrived" in text:
             key = line = "Seven dwarves arrived to found an outpost in the wilderness."
         elif "caravan from" in text:
@@ -106,7 +111,7 @@ def deeds(said):
             line = named(f"The {who[0]} fought a kea.")
         else:
             continue
-        key = (season(day) if key in ONCE else 0, key)
+        key = (season(day) if key in ONCE else day // 336, key)  # said again in a later year, it is told again
         if key not in seen:
             seen.add(key)
             out.append((day, line.replace("`", "'")))
@@ -126,13 +131,13 @@ def told(model, name, facts, before):
         "invent no events, no deaths, no names and no numbers. A kea is a thieving mountain parrot.\n\n"
         + (f"Last season ended: {before}\n\n" if before else "")
         + f"The deeds of {name}:\n" + "\n".join(f"- {f}" for f in facts) + "\n\nThe tale:")
-    allowed = {w.lower() for w in re.findall(r"\d+|[^\W\d_]+", prompt + " " + " ".join(SEASONS))}
+    allowed = {w.lower() for w in re.findall(r"\d+|[^\W\d_]+", prompt + " " + " ".join(SEASONS))} | {"i"}
     dead = any(re.search(r"struck down|has been found|died", f) for f in facts)
     for _ in range(2):
         request = urllib.request.Request(
             "http://127.0.0.1:11434/api/generate",
             json.dumps({"model": model, "prompt": prompt, "stream": False, "think": False, "keep_alive": "5m",
-                        "options": {"temperature": 0.8, "num_thread": 8, "num_ctx": 8192,
+                        "options": {"temperature": 0.6, "num_thread": 8, "num_ctx": 8192,
                                     "num_predict": 500}}).encode(),
             {"Content-Type": "application/json"})
         try:
@@ -143,8 +148,9 @@ def told(model, name, facts, before):
         # a capital inside a sentence is a name; numbers must be the record's own
         # an ordinary word given a capital (Hunger, the Thief) is not a name
         names = {w.lower() for w in re.findall(r"(?<=[\w,;] )([^\W\d_]+)", text) if w[0].isupper()}
-        wrong = (names - ORDINARY | set(re.findall(r"\d+", text))) - allowed
-        if not dead and re.search(r"\b(died|dies|slain|perished|killed|corpse)\b", text, re.I):
+        counted = set(re.findall(r"[a-z]+", text.lower())) & NUMBER_WORDS
+        wrong = (names - ORDINARY | counted | set(re.findall(r"\d+", text))) - allowed
+        if not dead and re.search(r"\b(died|dies|death of|slain|perish\w*|killed|succumbed|corpse)\b", text, re.I):
             wrong.add("a death")
         if text and not wrong and not clean.bad(text):
             return text if text[-1] in ".!?\"'" else text[:text.rfind(".") + 1]
@@ -152,10 +158,12 @@ def told(model, name, facts, before):
     return None
 
 
-def tell(number, said, quotes, model, year=None, tick=lambda: None):
-    """quotes: [(day, the overseer's own words)]."""
-    all_deeds = [(d, f) for d, f in deeds(said) if not year or (year - 1) * 336 <= d < year * 336]
-    lines = [f"# The Saga of Egenber: Fort {number}" + (f", Year {year}" if year else ""), ""]
+def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=()):
+    """quotes: [(day, the overseer's own words)]. extra: [(day, deed)] the game does not announce."""
+    all_deeds = sorted(deeds(said) + list(extra), key=lambda e: e[0])
+    all_deeds = [(d, f) for d, f in all_deeds if not year or (year - 1) * 336 <= d < year * 336]
+    lines = [f"# The Saga of Egenber: Fort {number}" + (f", Year {year}" if year else ""), "",
+             "*Told by the model. The record under each telling is what happened.*", ""]
     before = ""
     for s in sorted({season(d) for d, _ in all_deeds}):
         tick()

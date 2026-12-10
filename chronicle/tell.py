@@ -23,10 +23,14 @@ LIMIT = 24  # model calls are slow here, and the next fort is waiting
 YEAR = 336  # days
 GIFTS = {"rain": "A viewer called down rain.", "snow": "A viewer called down snow.",
          "adopt": "A viewer adopted an animal.", "namedwarf": "A viewer gave a dwarf their name.",
-         "cats": "A viewer sent a flood of cats."}
+         "cats": "A viewer sent a flood of cats.", "revive": "A viewer raised their own from the dead.",
+         "babies": "A viewer brought on a baby boom.", "speed": "A viewer made the dwarves superfast for a while.",
+         "legends": "A viewer made every dwarf legendary.", "caravan": "A viewer called a caravan.",
+         "migrants": "A viewer sent migrants.", "mood": "A viewer set a strange mood on a dwarf.",
+         "rot": "A viewer sent a rot upon the food."}
 
 
-def events(rows, year=None):
+def events(rows, year=None, limit=LIMIT):
     """[(day, tone, fact, quote)] worth telling. Facts come only from the log; quotes are the overseer's own.
 
     year: only that game year (1 is the first), of a fort that is still going."""
@@ -54,8 +58,8 @@ def events(rows, year=None):
                     seen.add(what)
                     once.append(e)
         found = once
-        if len(found) > LIMIT:
-            found = found[-LIMIT:]
+        if len(found) > limit:
+            found = found[-limit:]
         return found
     last = max((r["day"] for r in rows if "day" in r), default=0)
     thought = next((r["final"] for r in reversed(rows) if r.get("final")), "")
@@ -84,7 +88,13 @@ def tell(number, rows, model=None, year=None, tick=lambda: None):
     if said:  # the story, from the game's own announcements; the plain list below is for when there are none
         quotes = [(r["day"], r["thought"]) for r in rows if "rethought" in r and r.get("thought")
                   and (not year or (year - 1) * YEAR <= r["day"] < year * YEAR)]
-        return saga.tell(number, said, quotes, model, year, tick)
+        extra = [(r["day"], GIFTS.get(r["gift"], "A gift came from a viewer.")) for r in rows if r.get("gift")]
+        if not year:  # a fallen fort
+            last = max((r["day"] for r in rows if "day" in r), default=0)
+            extra.append((last, "The fort fell, and no dwarf was left."))
+            final = next((r["final"] for r in reversed(rows) if r.get("final")), "")
+            quotes += [(last, final)] if final else []
+        return saga.tell(number, said, quotes, model, year, tick, extra)
     lines = [f"# The Chronicle of Fort {number}" + (f", Year {year}" if year else ""), ""]
     for day, tone, fact, quote in events(rows, year) or [((year or 1) * YEAR - 1, "serious", "A quiet year passed.", "")]:
         tick()
@@ -102,7 +112,7 @@ def publish(number, text, year=None):
     (MEMORIALS / name).write_text(text)
     index = MEMORIALS / "README.md"
     if not index.exists():
-        index.write_text("# The forts\n\nOldest first. Each fallen one is a fort the overseer lost.\n")
+        index.write_text("# The forts\n\nChronicles and graveyards of the overseer's forts, oldest first.\n")
     if name not in index.read_text():
         with index.open("a") as out:
             what = f"year {year} of Fort {number}" if year else f"the chronicle of Fort {number}"

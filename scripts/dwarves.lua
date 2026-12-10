@@ -41,7 +41,10 @@ local function apply(w)  -- give or take the labours, as the game does when the 
         for labor, allowed in ipairs(w.allowed_labors) do
             if allowed then u.status.labors[labor] = can end
         end
+        u.uniform.pickup_flags.update = true  -- as the labour screen does, so a new miner fetches a pick
     end
+    local update = df.global.plotinfo.equipment.update
+    update.weapon = true
 end
 
 local modes = {everybody = 'EverybodyDoesThis', only_chosen = 'OnlySelectedDoesThis', nobody = 'NobodyDoesThis'}
@@ -53,6 +56,10 @@ function actions.job(name, what)
             if modes[what] then
                 if df.work_detail_mode[w.flags.mode] == modes[what] then return reply(false, 'that is already so') end
                 w.flags.mode = df.work_detail_mode[modes[what]]
+            elseif (what == 'add' or what == 'remove') and df.work_detail_mode[w.flags.mode] == modes.nobody then
+                return reply(false, 'the job is set to nobody')
+            elseif what == 'remove' and df.work_detail_mode[w.flags.mode] == modes.everybody then
+                return reply(false, 'the job is set to everybody')
             elseif what == 'add' then
                 if df.work_detail_mode[w.flags.mode] == modes.everybody then
                     return reply(false, 'everybody already does that')
@@ -346,8 +353,10 @@ return function()
         local mode = df.work_detail_mode[d.detail.flags.mode]
         local function offer(m, text, verb, job, what)  -- as on the labour screen, what is set shows as set
             local so = modes[what] == mode or what == 'add' and mode == modes.everybody
-            env.offer(m, so and text .. ' (already so)' or text, verb, job, what)
-            if so then env.options[#env.options].needs = 'nothing: already so' end
+            local why = so and 'already so' or (what == 'add' or what == 'remove') and mode == modes.nobody and 'nobody does this'
+                or what == 'remove' and mode == modes.everybody and 'everybody does this'
+            env.offer(m, why and text .. ' (' .. why .. ')' or text, verb, job, what)
+            if why then env.options[#env.options].needs = why end
         end
         offer(menu, ('%s: one more dwarf'):format(d.label), 'job', d.name, 'add')
         if #d.detail.assigned_units > 0 then offer(menu, ('%s: one dwarf fewer'):format(d.label), 'job', d.name, 'remove') end
@@ -370,6 +379,7 @@ return function()
     if #civilians() > 0 and members(s) < #s.positions then offer({'military'}, 'recruit a dwarf into the squad', 'squad', 'recruit') end
     if members(s) > 0 then offer({'military'}, 'dismiss a soldier', 'squad', 'dismiss') end
     if #dangers() > 0 then offer({'military'}, 'order the squad to attack the enemies in sight', 'squad', 'attack') end
+    if members(s) == 0 then return end  -- orders go to soldiers
     offer({'military'}, 'order the squad to the starting place', 'squad', 'gather')
     local races = {}
     for race in pairs(wild()) do races[#races + 1] = race end

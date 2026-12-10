@@ -77,6 +77,19 @@ def cancelled(events, limit=6):
     return "; ".join(f"{text} (x{n})" if n > 1 else text for text, n in counts.most_common(limit))
 
 
+BLOWS = re.compile(r"\b(attacks|misses|bites|punches|kicks|scratches|snatches|grabs|shakes|locks|bends|throws|leaps|"
+                   r"collides|releases|strikes)\b|has been (torn|opened)|The force ")
+
+
+def important(news, limit=8):
+    """The latest announcements; blow-by-blow fighting gives way to everything else."""
+    if len(news) <= limit:
+        return news
+    rest = [e for e in news if not BLOWS.search(e)]
+    keep = set(rest[-limit:] if len(rest) >= limit else rest + [e for e in news if e not in rest][-(limit - len(rest)):])
+    return [e for e in news if e in keep]
+
+
 def trouble(events):
     """Why the game says a job could not be done, without the dwarf's name."""
     found = []
@@ -184,10 +197,9 @@ def food_and_drink(seen, before):
             f"Thirsty dwarves: {seen.get('thirsty', 0)}. Hungry dwarves: {seen.get('hungry', 0)}."]
 
 
-def done_times(journal, text):
-    """The journal is trimmed, so say how often each action has been ordered, and how often it was refused."""
-    done = sum(f": {text} ->" in line or f", {text} ->" in line for line in journal)
-    refused = sum(f": {text} (failed" in line or f", {text} (failed" in line for line in journal)
+def done_times(counts, text):
+    """How often each action has been ordered, and how often it was refused."""
+    done, refused = counts.get(text, (0, 0))
     said = [f"you have ordered this {done} times"] if done else []
     said += [f"you have tried this {refused} times and it was refused"] if refused else []
     return f" ({'; '.join(said)})" if said else ""
@@ -211,7 +223,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
         'Ground level around the start (@). . floor, " shrub, T tree, # wall, ^ slope, ~ water, B building:',
         seen["map"], "",
-        "What you did lately and what changed:", *(journal[-6:] or ["nothing yet"]), "",
+        "What you ordered lately, and what changed:", *(journal[-6:] or ["nothing yet"]), "",
         menu_text(listed, where),
     ])
 
@@ -253,7 +265,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 path.append(entries[0][0])
                 inside = entries[0][1]
                 continue
-            listed = [name + (f" ({len(found)} choices)" if len(found) > 1 else done_times(journal, name))
+            listed = [name + (f" ({len(found)} choices)" if len(found) > 1 else done_times(seen.get("counts", {}), name))
                       for name, found in entries]
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
                 "why": {"type": "string", "maxLength": 160},
@@ -460,6 +472,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     book, pages = load_book(), rulebook.load()
     if model and not state:
+        (folder / "log.jsonl").touch()  # first, so the stream never shows the last fort as this one
         book["forts"] += 1
         save_book(book)
     pages["current"] = book["forts"]
@@ -475,12 +488,15 @@ def main():
         seen = fort.game("overseer.lua", "look")
         journal, outcome, turn, before, news = [], "stopped", 0, None, []
         history, fired, rethought, day, waiting, waited = {}, {}, set(), 0, None, 0
+        counts = {}  # action text: [ordered, refused], for the whole fort
         auto = asked_for = 0
         if state:
             start, journal, before, news = state["start"], state["journal"], state["before"], state["news"]
             history, fired, rethought = state["history"], state["fired"], set(state["rethought"])
             waiting, waited, auto, asked_for = state["waiting"], state["waited"], state["auto"], state["asked_for"]
             turn, day = state["turn"], state["day"]
+            counts = state.get("counts", {})
+            seen["cancelled"] = state.get("cancelled", "")
             print(f"carrying on the fort from day {(when(snap) - start) // DAY}", flush=True)
         last_turn = turn + args.turns
         with (folder / "log.jsonl").open("a") as log:
@@ -491,6 +507,7 @@ def main():
             saved_at = 0.0
             gifts_from = state.get("gifts_from") or time.time() if state else time.time()
             told = state.get("told", day // YEAR_DAYS) if state else 0  # game years already looked back on
+            seen["counts"] = counts
             while ((not args.years or when(snap) - start < args.years * YEAR)
                    and (not args.turns or turn < last_turn)):
                 turn += 1
@@ -501,6 +518,8 @@ def main():
                     done = fort.game("overseer.lua", "do", *option["cmd"])
                     refused = "" if done["ok"] else f" (failed: {done['message']})"
                     moves.append(option["text"] + refused)
+                    tally = counts.setdefault(option["text"], [0, 0])
+                    tally[0 if done["ok"] else 1] += 1
                     if model and not done["ok"]:  # a player remembers being told no
                         what = option["text"].split(" (needs")[0]
                         note(book, f"'{what}' was refused: {done['message']}.")
@@ -517,14 +536,16 @@ def main():
                     print(f"day {day:>4} [{who}] {option['text']}{refused} | {why}", flush=True)
                     return done["ok"]
 
+                worked = 0  # a refused order is no move: the model still gets its turn
                 for rule, option in rulebook.triggered(pages, stats_of(seen, snap, day), seen["options"], fired, turn):
-                    auto += do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}")
+                    worked += do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}")
                 wanted, step = rulebook.next_step(pages, history, seen["options"])
-                waited = waited + 1 if wanted and not step and wanted == waiting else 0
+                stepped = bool(step) and do("procedure", step, "next step")
+                waited = waited + 1 if wanted and not stepped and wanted == waiting else 0
                 waiting = wanted
-                if step:
-                    auto += do("procedure", step, "next step")
-                elif not moves:
+                worked += stepped
+                auto += worked
+                if not worked:
                     with thinking("its next move"):
                         index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news,
                                             lambda menu, reason: record(day=day, musing=reason, menu=menu))
@@ -542,13 +563,14 @@ def main():
                     break
                 after = fort.game("overseer.lua", "look")
                 after["cancelled"] = cancelled(events)
+                after["counts"] = counts
                 what = changes(seen, after, events)
                 deaths = [d for d in fort.as_list(snap["dead"]) if d["id"] not in dead_before]
                 for d in deaths:
                     what += f"; {d['name']} DIED ({d['cause']})"
                 before, seen = seen, after
-                news = [e for e in dict.fromkeys(events) if "cancels " not in e][-5:]
-                journal.append(f"day {day}: {', '.join(moves) or 'nothing'} -> {what}")
+                news = important([e for e in dict.fromkeys(events) if "cancels " not in e])
+                journal.append(f"day {day}: ordered {', '.join(moves) or 'nothing'} -> {what}")
                 said = [e for e in dict.fromkeys(events) if "cancels " not in e
                         or any(w in e for w in ("vermin", "No food", "Anguished", "Interrupted by"))]
                 record(day=day, changed=what, news=news, said=said, population=snap["population"])
@@ -591,7 +613,7 @@ def main():
                 checkpoint({"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
                             "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
                             "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
-                            "turn": turn, "day": day, "told": told, "gifts_from": gifts_from})
+                            "turn": turn, "day": day, "told": told, "counts": counts, "cancelled": seen.get("cancelled", ""), "gifts_from": gifts_from})
         if snap:
             days, dead = (when(snap) - start) // DAY, len(fort.as_list(snap["dead"]))
             result = (f"{days} days, {snap['population']} dwarves alive, {dead} died. "
@@ -625,7 +647,8 @@ def look_back(model, pages, year, folder, seen, snap, journal, lessons, day, rec
     sys.path.insert(0, str(fort.ROOT / "chronicle"))
     import tell
     rows = [json.loads(line) for line in (folder / "log.jsonl").read_text().splitlines()]
-    happened = [f"  day {when_}: {fact}" for when_, _, fact, _ in tell.events(rows, year)]
+    happened = [f"  day {when_}: {fact}" for when_, _, fact, _ in tell.events(rows, year, limit=200)
+                if fact != "The overseer changed its rulebook."]
     why = f"year {year} is over"
     asked = f"{why}. In that year:\n" + "\n".join(happened or ["  nothing of note"])
     with thinking("the year gone by"):

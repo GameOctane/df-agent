@@ -26,7 +26,8 @@ def build():
     now = {"fort": number, "playing": False, "day": max((r["day"] for r in rows if "day" in r), default=0),
            "version": book["version"], "thought": (thoughts or [""])[-1], "dwarves": [],
            "alive": None, "drink": None, "food": None,
-           "news": [f"Day {m['day']}: {m['action']}" for m in moves[-6:]][::-1],
+           "news": [f"Day {m['day']}: {m['action']}" + ("" if m.get("ok", True) else " (refused)")
+                     for m in moves[-6:]][::-1],
            "fallen": [{"name": name.split(' "')[0], "cause": cause, "day": day}
                       for name, cause, day in deaths_in(rows)]}
     try:

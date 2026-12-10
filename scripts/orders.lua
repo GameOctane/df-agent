@@ -60,22 +60,10 @@ local function bench()  -- a finished workshop where slabs are engraved
     end
 end
 
-local function blank_slab()
-    for _, i in ipairs(df.global.world.items.other.SLAB) do
-        if env.usable(i) and not i.flags.in_job and i.topic < 0 then return true end
-    end
-end
-
-local function missing()
-    if not bench() then return "a mason's or craftsdwarf's workshop" end
-    if not blank_slab() then return 'a slab' end
-end
-
 function actions.memorial()
-    local dead, lack = unremembered()[1], missing()
+    local dead, b = unremembered()[1], bench()
     if not dead then return reply(false, 'nobody to remember') end
-    if lack then return reply(false, 'needs ' .. lack) end
-    local b = bench()
+    if not b then return reply(false, "no mason's or craftsdwarf's workshop") end
     local job = df.job:new()
     job.job_type = df.job_type.EngraveSlab
     job.pos = xyz2pos(b.centerx, b.centery, b.z)
@@ -87,7 +75,13 @@ function actions.memorial()
     b.jobs:insert('#', job)
     dfhack.job.linkIntoWorld(job, true)
     dfhack.job.checkBuildingsNow()
-    reply(true, 'a memorial slab for ' .. dfhack.df2utf(dfhack.units.getReadableName(dead)))
+    reply(true, 'ordered a memorial slab for ' .. dfhack.df2utf(dfhack.units.getReadableName(dead)))
+end
+
+local function plant(block, x, y)  -- a mark on a tree or shrub is for felling or gathering
+    local a = df.tiletype.attrs[block.tiletype[x][y]]
+    return a.material == df.tiletype_material.TREE or a.material == df.tiletype_material.MUSHROOM
+        or a.shape == df.tiletype_shape.SHRUB or a.shape == df.tiletype_shape.SAPLING
 end
 
 local function marked()  -- tiles marked for digging and not yet dug
@@ -97,7 +91,7 @@ local function marked()  -- tiles marked for digging and not yet dug
             for x = 0, 15 do
                 for y = 0, 15 do
                     local d = block.designation[x][y]
-                    if d.dig ~= df.tile_dig_designation.No then found[#found + 1] = d end
+                    if d.dig ~= df.tile_dig_designation.No and not plant(block, x, y) then found[#found + 1] = d end
                 end
             end
         end
@@ -110,7 +104,7 @@ function actions.cancel_digging()
     for _, block in ipairs(df.global.world.map.map_blocks) do
         for x = 0, 15 do
             for y = 0, 15 do
-                if block.designation[x][y].dig ~= df.tile_dig_designation.No then
+                if block.designation[x][y].dig ~= df.tile_dig_designation.No and not plant(block, x, y) then
                     block.designation[x][y].dig = df.tile_dig_designation.No
                     n = n + 1
                 end
@@ -124,6 +118,14 @@ function actions.cancel_digging()
     end
     for _, j in ipairs(jobs) do dfhack.job.removeJob(j) end
     reply(n + #jobs > 0, n + #jobs > 0 and 'digging orders cancelled' or 'nothing is marked')
+end
+
+local function suspended()
+    local found = {}
+    for _, j in utils.listpairs(df.global.world.jobs.list) do
+        if j.flags.suspend then found[#found + 1] = j end
+    end
+    return found
 end
 
 local function unbuilt()
@@ -142,18 +144,22 @@ function actions.cancel_building()
     reply(#list > 0, ('took back %d buildings not yet built'):format(#list))
 end
 
+function actions.resume()
+    local list = suspended()
+    for _, j in ipairs(list) do j.flags.suspend = false end
+    reply(#list > 0, ('resumed %d suspended jobs'):format(#list))
+end
+
 return function()
     local names = {}
     for name in pairs(livestock()) do names[#names + 1] = name end
     table.sort(names)
     for _, name in ipairs(names) do offer({'dwarves', 'animals'}, 'slaughter a ' .. name, 'slaughter', slug(name)) end
     local dead = unremembered()[1]
-    if dead then
-        local lack = missing()
-        offer({'make'}, ('engrave a memorial slab for %s%s'):format(
-              dfhack.df2utf(dfhack.units.getReadableName(dead)), lack and (' (needs %s)'):format(lack) or ''), 'memorial')
-        options[#options].needs = lack
+    if dead and bench() then  -- a task of a workshop, listed only where there is one
+        offer({'make'}, 'engrave a memorial slab for ' .. dfhack.df2utf(dfhack.units.getReadableName(dead)), 'memorial')
     end
+    if #suspended() > 0 then offer({'build'}, 'resume the suspended work', 'resume') end
     if #marked() > 0 then offer({'dig'}, 'cancel all digging orders', 'cancel_digging') end
     if #unbuilt() > 0 then offer({'build'}, 'take back the buildings not yet built', 'cancel_building') end
 end
