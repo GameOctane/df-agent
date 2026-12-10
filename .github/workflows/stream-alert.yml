@@ -1,0 +1,38 @@
+# Emails the owner when the Twitch stream goes off air, and again when it is back: GitHub sends mail for
+# the issue this opens and closes. It needs no keys; an off-air channel's preview picture redirects.
+name: Stream alert
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      pretend_offline:
+        description: Test the alert as if the stream were down
+        type: boolean
+        default: false
+permissions:
+  issues: write
+concurrency: stream-alert
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRETEND: ${{ inputs.pretend_offline }}
+        run: |
+          live() {
+            [ "$PRETEND" = true ] && return 1
+            [ "$(curl -s -o /dev/null -w '%{http_code}' https://static-cdn.jtvnw.net/previews-ttv/live_user_gameoctane-1280x720.jpg)" = 200 ]
+          }
+          title="The stream is off air"
+          open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
+          if live; then
+            [ -z "$open" ] || gh issue close "$open" --comment "@${{ github.repository_owner }} the stream is back on air."
+            exit 0
+          fi
+          [ -n "$open" ] && exit 0   # already told
+          sleep 180                  # a short restart is not worth an email
+          live && exit 0
+          gh issue create --title "$title" --body "@${{ github.repository_owner }} twitch.tv/gameoctane has been off air for a few minutes."
