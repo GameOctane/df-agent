@@ -321,9 +321,39 @@ function actions.dig(size, depth)
     reply(true, ('marked room %d for digging'):format(#state.rooms))
 end
 
+-- What the game's build menu would say is missing, such as "blocks, mechanisms". Nil if it can be placed.
+function needs(k)
+    local ok, filters = pcall(dfhack.buildings.getFiltersByType, {}, k.type, k.subtype, -1)
+    local said = {BLOCKS = 'blocks', BUCKET = 'a bucket', CHAIN = 'a chain', TRAPPARTS = 'mechanisms'}
+    local missing = {}
+    for _, f in ipairs(ok and filters or {}) do
+        local fire = f.flags2 and f.flags2.fire_safe
+        local kind = f.item_type and df.item_type[f.item_type]
+        local have = 0
+        for _, list in ipairs(kind and {df.job_item_vector_id[f.vector_id] or kind}
+                              or (fire and {'BOULDER', 'BLOCKS'} or {'WOOD', 'BOULDER', 'BLOCKS'})) do
+            for _, i in ipairs(df.global.world.items.other[list]) do
+                local ore = list == 'BOULDER' and i:getMaterial() == 0
+                            and df.global.plotinfo.economic_stone[i:getMaterialIndex()] == true
+                if usable(i) and not i.flags.in_job and not ore
+                   and (list ~= 'BUCKET' or #dfhack.items.getContainedItems(i) == 0) then
+                    have = have + i:getStackSize()
+                end
+            end
+        end
+        if have < (f.quantity and f.quantity > 0 and f.quantity or 1) then
+            missing[#missing + 1] = kind and (said[kind] or kind:lower():gsub('_', ' '))
+                or (fire and 'fire-safe building material' or 'building material')
+        end
+    end
+    if #missing > 0 then return table.concat(missing, ', ') end
+end
+
 function actions.build(key, number)
     local k = kinds[key]
     if not k then return reply(false, 'no such building') end
+    local lack = needs(k)  -- as for a player: it cannot be placed without them
+    if lack then return reply(false, 'needs ' .. lack) end
     local width, height = size_of(k)
     local x, y, z = spot(state.rooms[tonumber(number)], math.max(width, height))
     if not x then return reply(false, 'no free space for it there') end
@@ -457,10 +487,17 @@ function actions.look()
         local width, height = size_of(k)
         local size = math.max(width, height)
         if outside[size] == nil then outside[size] = spot(nil, size) ~= nil end
-        if outside[size] then offer({'build', k.group}, ('build: %s, outdoors'):format(k.label), 'build', key, 0) end
+        local lack = needs(k)
+        local note = lack and (' (needs %s)'):format(lack) or ''
+        if outside[size] then
+            offer({'build', k.group}, ('build: %s, outdoors%s'):format(k.label, note), 'build', key, 0)
+            options[#options].needs = lack
+        end
         if inside[size] == nil then inside[size] = room_for(size) or false end
         if inside[size] then
-            offer({'build', k.group}, ('build: %s, in room %d'):format(k.label, inside[size]), 'build', key, inside[size])
+            offer({'build', k.group}, ('build: %s, in room %d%s'):format(k.label, inside[size], note),
+                  'build', key, inside[size])
+            options[#options].needs = lack
         end
     end
     local have = standing()

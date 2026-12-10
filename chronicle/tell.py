@@ -1,24 +1,31 @@
 #!/usr/bin/env python3
 """Tell a fort's story from the overseer's log, for the memorial.
 
-Usage: ./chronicle/tell.py [--plain] FORT_NUMBER runs/overseer/FOLDER     prints the chronicle
+Usage: ./chronicle/tell.py [--plain] FORT_NUMBER runs/overseer/FOLDER [--year=N]     prints the chronicle
 --plain skips the model. overseer.py calls tell() itself when a fort falls.
 """
 import json
 import pathlib
+import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
+import clean  # noqa: E402
 import write  # noqa: E402
 from overlay import CAUSES, MEMORIALS, deaths_in, headlines  # noqa: E402
 
 LIMIT = 24  # model calls are slow here, and the next fort is waiting
 
 
-def events(rows):
-    """[(day, tone, fact, quote)] worth telling. Facts come only from the log; quotes are the overseer's own."""
+YEAR = 336  # days
+
+
+def events(rows, year=None):
+    """[(day, tone, fact, quote)] worth telling. Facts come only from the log; quotes are the overseer's own.
+
+    year: only that game year (1 is the first), of a fort that is still going."""
     found, done = [(0, "serious", "The dwarves arrived and the fort was founded.", "")], set()
     for r in rows:
         action = r.get("action", "")
@@ -32,6 +39,18 @@ def events(rows):
     for name, cause, day in deaths_in(rows):
         found.append((day, "serious", f"{name.split(' \"')[0]} {CAUSES.get(cause, 'died')}.", ""))
     found.sort(key=lambda e: e[0])
+    if year:
+        seen, once = set(), []
+        for e in found:  # say a repeated thing once a year; thefts once however many there were
+            if (year - 1) * YEAR <= e[0] < year * YEAR:
+                what = "stolen" if " has stolen " in e[2] else (e[2], e[3])
+                if what not in seen:
+                    seen.add(what)
+                    once.append(e)
+        found = once
+        if len(found) > LIMIT:
+            found = found[-LIMIT:]
+        return found
     last = max((r["day"] for r in rows if "day" in r), default=0)
     thought = next((r["final"] for r in reversed(rows) if r.get("final")), "")
     end = (last, "epic", "The fort fell, and no dwarf was left.", thought)
@@ -51,12 +70,13 @@ def sentence(model, tone, fact):
     words = lambda s: {w.lower() for w in write.re.findall(r"\d+|[^\W\d_]+", s)}
     added = write.claims(text) - write.claims(fact) - words(fact)
     dropped = write.claims(fact) - words(text)
-    return fact if added or dropped or not text or len(text.split()) > 35 else text
+    return fact if added or dropped or not text or len(text.split()) > 35 or clean.bad(text) else text
 
 
-def tell(number, rows, model=None):
-    lines = [f"# The Chronicle of Fort {number}", ""]
-    for day, tone, fact, quote in events(rows):
+def tell(number, rows, model=None, year=None, tick=lambda: None):
+    lines = [f"# The Chronicle of Fort {number}" + (f", Year {year}" if year else ""), ""]
+    for day, tone, fact, quote in events(rows, year) or [((year or 1) * YEAR - 1, "serious", "A quiet year passed.", "")]:
+        tick()
         lines.append(f"**Day {day}.** {sentence(model, tone, fact) if model else fact}")
         if quote:
             lines.append(f"> {' '.join(quote.split())}")
@@ -64,22 +84,34 @@ def tell(number, rows, model=None):
     return "\n".join(lines)
 
 
-def publish(number, text):
+def publish(number, text, year=None):
     """Put it beside the memorials; show.py commits that folder when a fort ends."""
     MEMORIALS.mkdir(parents=True, exist_ok=True)
-    name = f"fort-{number:03d}-chronicle.md"
+    name = f"fort-{number:03d}-year-{year}.md" if year else f"fort-{number:03d}-chronicle.md"
     (MEMORIALS / name).write_text(text)
     index = MEMORIALS / "README.md"
     if not index.exists():
-        index.write_text("# The fallen forts\n\nOldest first. Each one is a fort the overseer lost.\n")
+        index.write_text("# The forts\n\nOldest first. Each fallen one is a fort the overseer lost.\n")
     if name not in index.read_text():
         with index.open("a") as out:
-            out.write(f"\n[Read the chronicle of Fort {number}]({name})\n")
+            what = f"year {year} of Fort {number}" if year else f"the chronicle of Fort {number}"
+            out.write(f"\n[Read {what}]({name})\n")
+
+
+def push(number, year):
+    """Send a year's chapter to GitHub. Only the memorials folder is committed; never stops the show."""
+    folder = str(MEMORIALS)
+    try:
+        for command in (["add", folder], ["commit", "-m", f"Year {year} of fort {number}", "--", folder], ["push"]):
+            subprocess.run(["git", "-C", str(HERE.parent), *command], check=True, capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f"(chronicle not pushed: {type(error).__name__})", flush=True)
 
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a != "--plain"]
-    if len(args) != 2:
+    if len(args) not in (2, 3):
         raise SystemExit(__doc__)
     log = [json.loads(line) for line in (pathlib.Path(args[1]) / "log.jsonl").read_text().splitlines()]
-    print(tell(int(args[0]), log, None if "--plain" in sys.argv else "gemma4:12b"))
+    year = next((int(a[7:]) for a in args[2:] if a.startswith("--year=")), None)
+    print(tell(int(args[0]), log, None if "--plain" in sys.argv else "gemma4:12b", year))

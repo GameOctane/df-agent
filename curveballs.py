@@ -19,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import clean
 import fort
 
 STORE = pathlib.Path.home() / ".df-twitch.json"
@@ -158,9 +159,16 @@ def say(config, text):
         print("chat failed:", error, flush=True)
 
 
+NAMING = ("adopt", "namedwarf")  # these put the viewer's name in the game
+REFUSED = "that name cannot be shown on stream"
+
+
 def handle(name, redemptions, act):
     """Try each redemption in the game. Returns (id, FULFILLED or CANCELED which refunds, why)."""
     for redemption, viewer in redemptions:
+        if name in NAMING and clean.bad(viewer, name=True):
+            yield redemption, "CANCELED", REFUSED
+            continue
         try:
             result = act("curve", name, viewer)
         except Exception as error:  # no game running, for instance
@@ -184,7 +192,8 @@ def listen(config):
                     helix(config, "PATCH", "custom_rewards/redemptions", dict(query, id=redemption),
                           {"status": status})
                     print(name, status, why, flush=True)
-                    say(config, announcement(name, viewers[redemption], status, why))
+                    if why != REFUSED:  # saying who would put the name in chat
+                        say(config, announcement(name, viewers[redemption], status, why))
             except Exception as error:
                 print("twitch error:", error, flush=True)
         time.sleep(15)
