@@ -159,6 +159,7 @@ def say(config, text):
         print("chat failed:", error, flush=True)
 
 
+GIFTS = pathlib.Path(__file__).resolve().parent / "runs" / "overseer" / "gifts.jsonl"
 NAMING = ("adopt", "namedwarf")  # these put the viewer's name in the game
 REFUSED = "that name cannot be shown on stream"
 
@@ -174,6 +175,13 @@ def handle(name, redemptions, act):
         except Exception as error:  # no game running, for instance
             result = {"ok": False, "message": str(error)}
         yield redemption, "FULFILLED" if result["ok"] else "CANCELED", result["message"]
+
+
+def remember(name):
+    """So the fort's story can say what viewers sent: a long run may have had help, or hindrance."""
+    GIFTS.parent.mkdir(parents=True, exist_ok=True)
+    with GIFTS.open("a") as out:
+        out.write(json.dumps({"at": time.time(), "gift": name}) + "\n")
 
 
 def listen(config):
@@ -192,6 +200,8 @@ def listen(config):
                     helix(config, "PATCH", "custom_rewards/redemptions", dict(query, id=redemption),
                           {"status": status})
                     print(name, status, why, flush=True)
+                    if status == "FULFILLED":
+                        remember(name)
                     if why != REFUSED:  # saying who would put the name in chat
                         say(config, announcement(name, viewers[redemption], status, why))
             except Exception as error:

@@ -20,6 +20,9 @@ LIMIT = 24  # model calls are slow here, and the next fort is waiting
 
 
 YEAR = 336  # days
+GIFTS = {"rain": "A viewer called down rain.", "snow": "A viewer called down snow.",
+         "adopt": "A viewer adopted an animal.", "namedwarf": "A viewer gave a dwarf their name.",
+         "cats": "A viewer sent a flood of cats."}
 
 
 def events(rows, year=None):
@@ -33,6 +36,8 @@ def events(rows, year=None):
         if action and r.get("ok", True) and kind != "do nothing and wait" and kind not in done:
             done.add(kind)
             found.append((r["day"], "serious", f"The overseer first gave this order: {kind}.", ""))
+        if r.get("gift"):
+            found.append((r["day"], "serious", GIFTS.get(r["gift"], "A gift came from a viewer."), ""))
         if "rethought" in r and r.get("thought"):
             found.append((r["day"], "serious", "The overseer changed its rulebook.", r["thought"]))
     found += [(day, "serious", text.rstrip(".!") + ".", "") for day, text, _ in headlines(rows) if not text.startswith("New rules")]

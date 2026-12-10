@@ -19,6 +19,8 @@ COOLDOWN = 2  # turns before the same rule may fire again
 def key(cmd):
     """The name of an offered action, as written in the book. Room numbers differ between forts."""
     verb = cmd[0]
+    if verb == "memorial":  # for whoever has none yet
+        return verb
     if verb in ("farm", "smooth", "engrave"):
         return f"{verb} {'outdoors' if str(cmd[1]) == '0' else 'room'}"
     if verb in ("build", "zone", "stockpile"):

@@ -1,0 +1,193 @@
+-- What a player would take in by looking around: short lines for the overseer's prompt. Only what has
+-- been discovered. Loaded by overseer.lua.
+local env = ...
+local u_ = dfhack.units
+local o = env.origin
+
+local function name(u) return dfhack.df2utf(u_.getReadableName(u)) end
+local function short(u)
+  local first = u.name.first_name
+  return dfhack.df2utf(first ~= "" and first:gsub("^%l", string.upper) or name(u))
+end
+local function counts(t)
+  local keys = {} for k in pairs(t) do keys[#keys+1] = k end
+  table.sort(keys, function(a,b) return t[a] > t[b] or t[a] == t[b] and a < b end)
+  local r = {} for _,k in ipairs(keys) do r[#r+1] = t[k]..' '..k end
+  return #r > 0 and table.concat(r, ', ') or 'none'
+end
+local function bump(t,k,n) t[k] = (t[k] or 0) + (n or 1) end
+
+return function()
+local W = df.global.world
+local out = {}
+local function line(s) out[#out+1] = s end
+local month = df.global.cur_year_tick // 33600
+local season = ({'spring','summer','autumn','winter'})[df.global.cur_season+1]
+line(('Date: %s %s, year %d.'):format(({'early','mid','late'})[month%3+1], season, df.global.cur_year))
+
+local small = #u_.getCitizens() <= 10
+local doing = {}
+for _,u in ipairs(u_.getCitizens()) do
+  local c = u.counters2
+  local state = {}
+  if c.thirst_timer >= 25000 then state[#state+1]='thirsty' end
+  if c.hunger_timer >= 50000 then state[#state+1]='hungry' end
+  if c.sleepiness_timer >= 57600 then state[#state+1]='drowsy' end
+  if #u.body.wounds > 0 then state[#state+1]='hurt' end
+  if u.mood >= 0 then state[#state+1]='strange mood: '..df.mood_type[u.mood] end
+  local job = u.job.current_job and dfhack.job.getName(u.job.current_job) or 'no job'
+  if small then
+    line(('Dwarf %s (%s): %s%s'):format(short(u), u_.getProfessionName(u), job,
+      #state > 0 and '; '..table.concat(state, ', ') or ''))
+  else
+    bump(doing, job:lower())
+    for _,s in ipairs(state) do bump(doing, s) end
+  end
+end
+if not small then line('Dwarves are: '..counts(doing)..'.') end
+
+-- who does the skilled jobs (Labor screen)
+local jobs = {}
+for _,w in ipairs(df.global.plotinfo.labor_info.work_details) do
+  local mode = df.work_detail_mode[w.flags.mode]
+  if mode ~= 'EverybodyDoesThis' then
+    local n = 0
+    for _,id in ipairs(w.assigned_units) do
+      local u = df.unit.find(id) if u and u_.isAlive(u) and u_.isCitizen(u) then n = n + 1 end
+    end
+    jobs[#jobs+1] = ('%s %d'):format(dfhack.df2utf(w.name):lower(), mode == 'NobodyDoesThis' and 0 or n)
+  end
+end
+do  -- mining needs a pick and tree felling an axe; count them wherever they are, in hand or not
+  local picks, axes = 0, 0
+  for _,i in ipairs(W.items.other.WEAPON) do
+    local f = i.flags
+    if not (f.trader or f.removed or f.garbage_collect or f.hostile or f.forbid) then
+      if i.subtype.skill_melee == df.job_skill.MINING then picks = picks + 1
+      elseif i.subtype.skill_melee == df.job_skill.AXE then axes = axes + 1 end
+    end
+  end
+  line(('Tools: %d picks (for digging), %d axes (for felling trees).'):format(picks, axes))
+end
+line('Jobs only some may do (living dwarves assigned): '..table.concat(jobs, ', ')..'. All other jobs: everybody.')
+
+local ghosts = {}
+for _,u in ipairs(W.units.active) do
+  if u.flags3.ghostly and not u.flags1.inactive then ghosts[#ghosts+1] = short(u) end
+end
+if #ghosts > 0 then line('Ghosts haunting: '..#ghosts..' ('..table.concat(ghosts, ', ')..').') end
+
+local tame, wild = {}, {}
+for _,u in ipairs(W.units.active) do
+  if u_.isAlive(u) and not u_.isHidden(u) and not u_.isCitizen(u) and not u.flags3.ghostly then
+    local race = u_.getRaceReadableName(u):lower()
+    if u_.isTame(u) and u_.isFortControlled(u) then bump(tame, race) else bump(wild, race) end
+  end
+end
+line('Your animals: '..counts(tame)..'.')
+line('Other creatures in sight: '..counts(wild)..'.')
+
+local bodies = {}
+for _,i in ipairs(W.items.other.ANY_CORPSE) do
+  local x,y,z = dfhack.items.getPosition(i)
+  local d = x and dfhack.maps.getTileFlags(x,y,z)
+  if d and not d.hidden and i:getType() == df.item_type.CORPSE and not i.flags.in_building and not i.flags.removed then
+    local u = i.unit_id and df.unit.find(i.unit_id)
+    bump(bodies, u and u_.isOwnGroup(u) and 'dwarf bodies' or 'animal bodies')
+  end
+end
+if next(bodies) then line('Lying unburied: '..counts(bodies)..'.') end
+
+local stock, forbid, rot = {}, 0, 0
+for _,i in ipairs(W.items.other.IN_PLAY) do
+  local f = i.flags
+  local x,y,z = dfhack.items.getPosition(i)
+  local d = x and dfhack.maps.getTileFlags(x,y,z)
+  if d and not d.hidden and not (f.trader or f.removed or f.garbage_collect or f.in_building or f.construction) then
+    if f.rotten then rot = rot + i:getStackSize()
+    elseif f.forbid then forbid = forbid + i:getStackSize()
+    elseif not (f.in_inventory and dfhack.items.getHolderUnit(i)) then
+      local t = df.item_type[i:getType()]
+      if t == 'WEAPON' or t == 'TOOL' then t = i.subtype.name else t = t:lower():gsub('_',' ') end
+      if t ~= 'corpse' and t ~= 'corpsepiece' and t ~= 'remains' then bump(stock, t, i:getStackSize()) end
+    end
+  end
+end
+line('All loose goods: '..counts(stock)..('. Forbidden: %d. Rotten: %d.'):format(forbid, rot))
+
+local water = {}
+for _,bl in ipairs(W.map.map_blocks) do
+  if bl.map_pos.z >= o.z - 12 and bl.map_pos.z <= o.z + 2 then  -- the levels reported; all 180 is too slow
+  for x=0,15 do for y=0,15 do
+    local d = bl.designation[x][y]
+    if d.flow_size > 0 and not d.hidden and not d.liquid_type then
+      local dz = bl.map_pos.z - o.z
+      local px,py = bl.map_pos.x+x, bl.map_pos.y+y
+      local e = water[dz] or {n=0,best=1e9} water[dz] = e
+      e.n = e.n + 1
+      local dist = math.abs(px-o.x)+math.abs(py-o.y)
+      if dist < e.best then e.best, e.dx, e.dy = dist, px-o.x, py-o.y end
+    end
+  end end
+  end
+end
+local w = {}
+for dz = 2,-12,-1 do
+  local e = water[dz]
+  if e then
+    w[#w+1] = ('%s: %d tiles, nearest %d %s %d %s'):format(
+      dz == 0 and 'ground level' or math.abs(dz)..(dz<0 and ' down' or ' up'), e.n,
+      math.abs(e.dy), e.dy<0 and 'north' or 'south', math.abs(e.dx), e.dx<0 and 'west' or 'east')
+  end
+end
+line('Water seen: '..(#w>0 and table.concat(w,'; ') or 'none')..'.')
+
+local waiting, idle_jobs, susp = {}, {}, {}
+local l = W.jobs.list.next
+while l do
+  local j = l.item
+  if j.flags.suspend then bump(susp, dfhack.job.getName(j):lower())
+  elseif not dfhack.job.getWorker(j) then bump(waiting, df.job_type.attrs[j.job_type].caption or df.job_type[j.job_type]) end
+  l = l.next
+end
+line('Ordered, nobody working on it yet: '..counts(waiting)..'.')
+if next(susp) then line('Suspended: '..counts(susp)..'.') end
+
+local areas = {}
+for _,b in ipairs(W.buildings.all) do
+  if b:getType() == df.building_type.Civzone then bump(areas, df.civzone_type[b.type]..' zone')
+  elseif b:getType() == df.building_type.Stockpile then bump(areas, 'stockpile') end
+end
+line('Zones and stockpiles: '..counts(areas)..'.')
+
+local pos = {}
+for _,u in ipairs(u_.getCitizens()) do
+  for _,p in ipairs(u_.getNoblePositions(u) or {}) do pos[#pos+1] = p.position.code:lower():gsub('_',' ')..' '..short(u) end
+end
+line('Positions: '..(#pos>0 and table.concat(pos,', ') or 'none filled')..'.')
+
+if small then
+for _,u in ipairs(u_.getCitizens()) do
+  local em, got, seen = u.status.current_soul.personality.emotions, {}, {}
+  local now = df.global.cur_year*403200+df.global.cur_year_tick
+  for i=#em-1,0,-1 do
+    local e = em[i]
+    local th = df.unit_thought_type[e.thought]
+    if th and th ~= 'None' and now - (e.year*403200+e.year_tick) < 100800 and not seen[th] then
+      seen[th]=true
+      got[#got+1] = df.emotion_type[e.type]:lower()..' ('..th..')'
+      if #got == 4 then break end
+    end
+  end
+  local needs = {}
+  for _,nd in ipairs(u.status.current_soul.personality.needs) do
+    if nd.focus_level <= -10000 then needs[#needs+1] = {df.need_type[nd.id], nd.focus_level} end
+  end
+  table.sort(needs, function(a,b) return a[2] < b[2] end)
+  local nn = {} for i=1,math.min(3,#needs) do nn[#nn+1] = needs[i][1] end
+  line(('Feelings of %s: %s. Unmet needs: %s.'):format(short(u), #got>0 and table.concat(got,', ') or 'nothing recent', #nn>0 and table.concat(nn,', ') or 'none'))
+end
+
+end
+return out
+end

@@ -12,6 +12,7 @@ An unfinished fort is saved after every turn and carried on next time; --new aba
 Writes runs/overseer/<time>/log.jsonl; the book is runs/overseer/rulebook.json, lessons notebook.json.
 """
 import argparse
+import collections
 import contextlib
 import json
 import sys
@@ -34,7 +35,7 @@ DAY = 1200  # ticks
 YEAR_DAYS = 336
 DAILY_CALLS = 500  # hard limit on model calls per calendar day
 
-RULES = """You are the overseer of seven dwarves who have just arrived. Your only goal: keep them alive
+RULES = """You are the overseer of a dwarf fortress that began with seven dwarves. Your only goal: keep them alive
 as long as possible. You do not know this game well. Learn from what happens.
 You choose one action at a time;
 dwarves carry it out when they can, which takes days. Building and making things needs materials.
@@ -61,6 +62,19 @@ def changes(before, after, events):
 
 
 MOODS = {"Anguished", "Horrified", "Grieving", "Shaken"}  # feelings, not lessons
+
+
+def new_gifts(since):
+    """What viewers have sent since then (curveballs.py writes it down)."""
+    path = HOME / "gifts.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    return [r for r in rows if r["at"] > since]
+
+
+def cancelled(events, limit=6):
+    """The game's cancellation messages, without names, with how often each came."""
+    counts = collections.Counter(re.sub(r"^.*?cancels ", "", e).rstrip(".") for e in events if "cancels " in e)
+    return "; ".join(f"{text} (x{n})" if n > 1 else text for text, n in counts.most_common(limit))
 
 
 def trouble(events):
@@ -187,8 +201,8 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         f"Complaints: {complaints}. Unhappy dwarves: {snap.get('unhappy', 0)}.",
         "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
         "Announcements: " + (" / ".join(news) or "none"),
-        "Other stocks: " + ", ".join(f"{k} {v}" for k, v in seen["stocks"].items()
-                                     if k not in ("drink", "meals", "raw food")),
+        *(seen.get("situation") or []),
+        "Cancelled since last turn: " + (seen.get("cancelled") or "nothing"),
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
         "Rooms: " + ("; ".join(seen["rooms"] or []) or "none"),
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
@@ -297,7 +311,9 @@ def review(model, book, why, seen, snap, journal, lessons, day):
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
         f"Why you are rethinking: {why}", f"Day {day}. " + ", ".join(f"{k} {v}" for k, v in stats.items()),
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
-        "Farms: " + ("; ".join(seen.get("farms") or []) or "none"), "",
+        "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
+        *(seen.get("situation") or []),
+        "Cancelled since last turn: " + (seen.get("cancelled") or "nothing"), "",
         "What happened lately:", *(journal[-10:] or ["nothing yet"]), "",
         "Actions you can write down:", ", ".join(actions), "",
         "Give your thought, then only your changes: the numbers of steps and rules to remove, and what to add. "
@@ -462,6 +478,7 @@ def main():
                 log.flush()
 
             saved_at = 0.0
+            gifts_from = state.get("gifts_from") or time.time() if state else time.time()
             told = state.get("told", day // YEAR_DAYS) if state else 0  # game years already looked back on
             while ((not args.years or when(snap) - start < args.years * YEAR)
                    and (not args.turns or turn < last_turn)):
@@ -499,6 +516,9 @@ def main():
                     do("thought" if model else "random", seen["options"][index], why)
                     asked_for += 1
 
+                for gift in new_gifts(gifts_from):
+                    record(day=day, gift=gift["gift"])
+                    gifts_from = gift["at"]
                 events = []
                 dead_before = {d["id"] for d in fort.as_list(snap["dead"])}
                 snap = play_days(args.days, events, snap["last_report"])
@@ -506,6 +526,7 @@ def main():
                     outcome = "stuck"
                     break
                 after = fort.game("overseer.lua", "look")
+                after["cancelled"] = cancelled(events)
                 what = changes(seen, after, events)
                 deaths = [d for d in fort.as_list(snap["dead"]) if d["id"] not in dead_before]
                 for d in deaths:
@@ -553,7 +574,7 @@ def main():
                 checkpoint({"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
                             "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
                             "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
-                            "turn": turn, "day": day, "told": told})
+                            "turn": turn, "day": day, "told": told, "gifts_from": gifts_from})
         if snap:
             days, dead = (when(snap) - start) // DAY, len(fort.as_list(snap["dead"]))
             result = (f"{days} days, {snap['population']} dwarves alive, {dead} died. "

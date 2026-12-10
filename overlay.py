@@ -250,8 +250,14 @@ def draw_key(image, draw, found):
         x, y = left + (index % 2) * (width // 2), KEY_TOP + 27 + (index // 2) * 26
         draw.rectangle((x, y, x + 21, y + 23), fill=(0, 0, 0))
         image.paste(icon.resize((16, 23), Image.NEAREST), (x + 3, y))
-        for text in wrap(name, font(14), width // 2 - 34, 1):
-            draw.text((x + 29, y + 3), text, font=font(14), fill=INK)
+        size = 14  # a long name gets smaller type before it loses its count
+        while size > 11 and font(size).getlength(plain(name)) > width // 2 - 34:
+            size -= 1
+        count = re.search(r" x\d+$", name)
+        tail = count[0] if count else ""
+        room = width // 2 - 34 - int(font(size).getlength(tail))
+        for text in wrap(name[:len(name) - len(tail)], font(size), room, 1):
+            draw.text((x + 29, y + 3), text + tail, font=font(size), fill=INK)
 
 
 def skin(number, day, s, rows, book, caption, found=()):
@@ -421,6 +427,7 @@ HEADLINES = (
     (r"fey mood|taken by a|has been possessed|withdraws from society|stalk and brood", "{said}", True),
     (r"has created (?!a master)", "{said}", True),
     (r"given birth to (a girl|a boy|twins|triplets)", "{said}", False),
+    (r"has risen and is haunting|can be heard howling|put to rest|has been laid to rest", "{said}", False),
     (r"has stolen", "{said}", False),
     (r"has been missing", "{said}", False),
     (r"out of food", "The fort is out of food", False),

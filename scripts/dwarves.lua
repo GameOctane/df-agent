@@ -51,8 +51,12 @@ function actions.job(name, what)
         if d.name == name then
             local w = d.detail
             if modes[what] then
+                if df.work_detail_mode[w.flags.mode] == modes[what] then return reply(false, 'that is already so') end
                 w.flags.mode = df.work_detail_mode[modes[what]]
             elseif what == 'add' then
+                if df.work_detail_mode[w.flags.mode] == modes.everybody then
+                    return reply(false, 'everybody already does that')
+                end
                 local chosen
                 for _, u in ipairs(adults()) do
                     if not has(w.assigned_units, u.id) then chosen = u break end
@@ -62,8 +66,13 @@ function actions.job(name, what)
                 apply(w)
                 return reply(true, dfhack.df2utf(dfhack.units.getReadableName(chosen)) .. ' joins the ' .. d.label)
             elseif what == 'remove' then
-                if #w.assigned_units == 0 then return reply(false, 'nobody to take off') end
-                w.assigned_units:erase(#w.assigned_units - 1)
+                local last
+                for i = #w.assigned_units - 1, 0, -1 do
+                    local u = df.unit.find(w.assigned_units[i])
+                    if u and dfhack.units.isAlive(u) then last = i break end
+                end
+                if not last then return reply(false, 'nobody to take off') end
+                w.assigned_units:erase(last)
             else
                 return reply(false, 'unknown order')
             end
@@ -98,8 +107,14 @@ end
 local function appoint(code)
     local found = assignments()[code:upper()]
     if not found or found.assignment.histfig >= 0 then return nil end
-    for _, u in ipairs(adults()) do
-        if #(dfhack.units.getNoblePositions(u) or {}) == 0 then
+    local ready = adults()  -- those with no position first; one dwarf may hold several
+    table.sort(ready, function(a, b)
+        local x, y = #(dfhack.units.getNoblePositions(a) or {}), #(dfhack.units.getNoblePositions(b) or {})
+        if x ~= y then return x < y end
+        return a.id < b.id
+    end)
+    for _, u in ipairs(ready) do
+        do
             local hf = df.historical_figure.find(u.hist_figure_id)
             if hf then
                 found.assignment.histfig = hf.id
@@ -302,6 +317,12 @@ end
 return function()
     for _, d in ipairs(details()) do
         local menu = {'dwarves', 'jobs', d.label}
+        local mode = df.work_detail_mode[d.detail.flags.mode]
+        local function offer(m, text, verb, job, what)  -- as on the labour screen, what is set shows as set
+            local so = modes[what] == mode or what == 'add' and mode == modes.everybody
+            env.offer(m, so and text .. ' (already so)' or text, verb, job, what)
+            if so then env.options[#env.options].needs = 'nothing: already so' end
+        end
         offer(menu, ('%s: one more dwarf'):format(d.label), 'job', d.name, 'add')
         if #d.detail.assigned_units > 0 then offer(menu, ('%s: one dwarf fewer'):format(d.label), 'job', d.name, 'remove') end
         offer(menu, ('%s: everybody does this'):format(d.label), 'job', d.name, 'everybody')
