@@ -185,9 +185,12 @@ def food_and_drink(seen, before):
 
 
 def done_times(journal, text):
-    """The journal is trimmed, so say how often each action has been picked."""
-    times = sum(f": {text} ->" in line or f", {text} ->" in line or f": {text} (failed" in line for line in journal)
-    return f" (you have done this {times} times)" if times else ""
+    """The journal is trimmed, so say how often each action has been picked, and how often it was refused."""
+    done = sum(f": {text} ->" in line or f", {text} ->" in line for line in journal)
+    refused = sum(f": {text} (failed" in line or f", {text} (failed" in line for line in journal)
+    said = [f"you have done this {done} times"] if done else []
+    said += [f"you have tried this {refused} times and it was refused"] if refused else []
+    return f" ({'; '.join(said)})" if said else ""
 
 
 def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=()):
@@ -498,6 +501,10 @@ def main():
                     done = fort.game("overseer.lua", "do", *option["cmd"])
                     refused = "" if done["ok"] else f" (failed: {done['message']})"
                     moves.append(option["text"] + refused)
+                    if model and not done["ok"]:  # a player remembers being told no
+                        what = option["text"].split(" (needs")[0]
+                        note(book, f"'{what}' was refused: {done['message']}.")
+                        save_book(book)
                     first = False
                     if done["ok"]:
                         name = rulebook.key(option["cmd"])
