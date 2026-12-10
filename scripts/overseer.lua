@@ -546,6 +546,27 @@ for _, name in ipairs({'areas', 'dwarves', 'trade', 'orders', 'civic'}) do
 end
 local look_around = assert(loadfile(dfhack.getDFPath() .. '/agent/situation.lua'))({origin = origin})
 
+-- Where the game itself keeps each thing: its toolbar and information screens, by their own names.
+local screens = {
+    dig = {'dig'}, tunnel = {'dig', 'tunnels'}, stairs = {'dig', 'stairs'}, channel = {'dig'}, cancel_digging = {'dig'},
+    chop = {'chop trees'}, gather = {'gather plants'}, smooth = {'smooth'}, engrave = {'smooth'},
+    farm = {'build', 'workshops', 'farming'}, crop = {'farm plots'}, cancel_building = {'build'},
+    zone = {'zones'}, pasture_animals = {'zones'}, location = {'zones', 'locations'}, guildhall = {'zones', 'locations'},
+    stockpile = {'stockpiles'}, burrow = {'burrows'}, release = {'burrows'}, things = {'items'},
+    kitchen = {'labor', 'kitchen'}, appoint = {'nobles and administrators'},
+    slaughter = {'creatures', 'pets and livestock'}, memorial = {'workshop tasks'},
+    pull = {'levers'}, link = {'levers'}, haul = {'trade depot', 'move goods'}, buy = {'trade depot', 'trade'},
+    wait = {},
+}
+local function as_in_game(o)
+    local verb, m = o.cmd[1], o.menu
+    if screens[verb] then return screens[verb] end
+    if verb == 'job' then return {'labor', 'work details', m[#m]} end
+    if verb == 'make' then return {'workshop tasks', m[#m]} end
+    if m[1] == 'military' then return {'squads', table.unpack(m, 2)} end
+    return m
+end
+
 function actions.look()
 
     for _, size in ipairs({3, 5, 7, 9}) do
@@ -642,6 +663,7 @@ function actions.look()
         if u.counters2.hunger_timer >= 50000 then hungry = hungry + 1 end
     end
 
+    for _, o in ipairs(options) do o.menu = as_in_game(o) end
     print(json.encode({
         thirsty = thirsty, hungry = hungry, farms = tend_farms(), situation = look_around(),
         options = options, rooms = rooms, buildings = built, map = map(),
