@@ -185,10 +185,10 @@ def food_and_drink(seen, before):
 
 
 def done_times(journal, text):
-    """The journal is trimmed, so say how often each action has been picked, and how often it was refused."""
+    """The journal is trimmed, so say how often each action has been ordered, and how often it was refused."""
     done = sum(f": {text} ->" in line or f", {text} ->" in line for line in journal)
     refused = sum(f": {text} (failed" in line or f", {text} (failed" in line for line in journal)
-    said = [f"you have done this {done} times"] if done else []
+    said = [f"you have ordered this {done} times"] if done else []
     said += [f"you have tried this {refused} times and it was refused"] if refused else []
     return f" ({'; '.join(said)})" if said else ""
 

@@ -85,6 +85,13 @@ for _,u in ipairs(W.units.active) do
   end
 end
 line('Your animals: '..counts(tame)..'.')
+do  -- the flag a player sees on an animal: ordered slaughtered, and still walking around
+  local marked = {}
+  for _,u in ipairs(W.units.active) do
+    if u.flags2.slaughter and u_.isAlive(u) and u_.isFortControlled(u) then bump(marked, u_.getRaceReadableName(u):lower()) end
+  end
+  if next(marked) then line('Marked for slaughter, still waiting (not butchered): '..counts(marked)..'.') end
+end
 line('Other creatures in sight: '..counts(wild)..'.')
 
 local bodies = {}
