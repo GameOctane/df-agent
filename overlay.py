@@ -11,6 +11,7 @@ import itertools
 import json
 import pathlib
 import random
+import collections
 import re
 import subprocess
 import sys
@@ -135,6 +136,13 @@ def plain_action(text):
     return text[:1].upper() + text[1:]
 
 
+def grouped(choices):
+    """The entries without their places, each said once: "dig a 3x3 room (4 places), ..."."""
+    seen = collections.Counter(re.split(r",| in |:? \(| from ", c)[0] for c in choices)
+    said = [f"{name} ({n} places)" if n > 1 else name for name, n in seen.items()]
+    return ", ".join(said[:10]) + (", ..." if len(said) > 10 else "")
+
+
 def side(draw, rows, book, dead):
     """The side panel: what it did, its rulebook, the fallen."""
     left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
@@ -181,7 +189,7 @@ def side(draw, rows, book, dead):
         last_move()
         bottom, y, draw = y, top, real
         say("Now choosing between:", 17, 1, bold=True)
-        say(", ".join(c.split(" (")[0] for c in choices[:12]) + (", ..." if len(choices) > 12 else ""), 17, 4)
+        say(grouped(choices), 17, 4)
         y = max(y, bottom)
     else:
         last_move()
