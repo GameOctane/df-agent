@@ -143,6 +143,20 @@ def grouped(choices):
     return ", ".join(said[:10]) + (", ..." if len(said) > 10 else "")
 
 
+# x, y, width, height of the strip under THE OVERSEER where the jobs scroll by
+TICKER = (PANEL[0] + 22, PANEL[1] + 46, PANEL[2] - PANEL[0] - 44, 24)
+TICKER_FILE = "/tmp/ticker.txt"  # in the game's container, where the picture is made
+TICKER_SPEED = 45  # pixels a second
+
+
+def tick_jobs(snap):
+    """Hand the video the words to scroll. Written whole then renamed: it is read for every picture."""
+    words = "   \u00b7   ".join(fort.jobs(snap)) or " "
+    subprocess.run(["docker", "exec", "-i", fort.NAME, "sh", "-c",
+                    f"cat > {TICKER_FILE}.new && mv {TICKER_FILE}.new {TICKER_FILE}"],
+                   input=words, text=True, check=True, timeout=30)
+
+
 def side(draw, rows, book, dead, doing=None):
     """The side panel: what it did, its rulebook, the fallen."""
     left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
@@ -166,6 +180,8 @@ def side(draw, rows, book, dead, doing=None):
     moves = [r for r in rows if "action" in r]
     pondering = thinking_for()
     heading("THE OVERSEER" + (f"  \u00b7  thinking {pondering}" if pondering else ""))
+    if doing:
+        y += TICKER[3]  # the dwarves' jobs scroll through here: see filters()
     def last_move():
         steps = [r for r in rows if "action" in r or "musing" in r]
         if steps and "musing" in steps[-1]:  # partway down the menus
@@ -193,12 +209,6 @@ def side(draw, rows, book, dead, doing=None):
         y = max(y, bottom)
     else:
         last_move()
-    if doing:
-        busy = {k: n for k, n in doing.items() if k != "No job"}
-        top = sorted(busy.items(), key=lambda j: -j[1])[:2]
-        more = sum(busy.values()) - sum(n for _, n in top)
-        say("Dwarves: " + ", ".join([f"{doing.get('No job', 0)} idle"] + [f"{n} {'haul' if k.startswith('Store item') else k.lower()}" for k, n in top]
-                      + ([f"{more} other"] if more else [])), 14, 1, bold=True)
     y += 10
     heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
     own = sum(r["who"] in ("procedure", "rule") for r in moves)
@@ -441,6 +451,7 @@ def update(number):
     rows = log_rows()
     day = max([today(s), *(r["day"] for r in rows if "day" in r)])
     note_deaths(day)
+    tick_jobs(s)
     seen[:] = [number, today(s), s, rows, rulebook.load(), caption, symbols()]
     return skin(*seen)
 
@@ -452,7 +463,12 @@ def filters():
     left, top, width, height = GAME
     return (f"[0:v]crop={width // 2}:{height // 2}:{800 - width // 4}:{600 - height // 4},"
             f"scale={width}:{height}:flags=neighbor,pad=1280:720:{left}:{top}[fort];"
-            "[fort][1:v]overlay=0:0,format=yuv420p")
+            "[fort][1:v]overlay=0:0,split[all][under];"
+            f"[under]crop={TICKER[2]}:{TICKER[3]}:{TICKER[0]}:{TICKER[1]},"
+            f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf:textfile={TICKER_FILE}:"
+            f"reload=1:expansion=none:fontsize=14:fontcolor=0x%02x%02x%02x:" % INK[:3] +
+            f"x='w-mod(t*{TICKER_SPEED},w+tw)':y=4[strip];"
+            f"[all][strip]overlay={TICKER[0]}:{TICKER[1]},format=yuv420p")
 
 
 def soundtrack():
