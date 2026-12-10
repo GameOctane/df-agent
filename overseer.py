@@ -536,6 +536,7 @@ def main():
     pages["current"] = book["forts"]
     # df.sh looks under saves/, hence the ../ to reach the checkpoint
     fort.sh(str(fort.ROOT / "df.sh"), "start", "../runs/overseer/checkpoint" if state else args.fort)
+    unsaved = None  # the last finished turn, while the saved fort is older than it
     try:
         wait_for_fort()
         if not args.stream:
@@ -677,14 +678,17 @@ def main():
                               publish=args.stream and not os.environ.get("NO_MEMORIALS"), year=year)
                     look_back(model, pages, year, folder, seen, snap, journal, book, day, record)
                     told, saved_at = year, 0.0  # save now, so a restart does not tell it twice
+                unsaved = {"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
+                           "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
+                           "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
+                           "turn": turn, "day": day, "told": told, "counts": counts,
+                           "cancelled": seen.get("cancelled", ""), "gifts_from": gifts_from}
                 # saving freezes the picture for some seconds, so a stream does it only now and then
                 if args.stream and not (args.turns and turn >= last_turn) and time.monotonic() - saved_at < STREAM_SAVE_EVERY:
                     continue
                 saved_at = time.monotonic()
-                checkpoint({"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
-                            "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
-                            "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
-                            "turn": turn, "day": day, "told": told, "counts": counts, "cancelled": seen.get("cancelled", ""), "gifts_from": gifts_from})
+                checkpoint(unsaved)
+                unsaved = None
         if snap:
             days, dead = (when(snap) - start) // DAY, len(fort.as_list(snap["dead"]))
             result = (f"{days} days, {snap['population']} dwarves alive, {dead} died. "
@@ -709,6 +713,15 @@ def main():
                     with (folder / "log.jsonl").open("a") as log:
                         log.write(json.dumps({"day": day, "final": thought}, ensure_ascii=False) + "\n")
                 print("\n".join(rulebook.text(pages)))
+    except KeyboardInterrupt:  # being restarted: save first, or the fort would go back to an earlier day
+        if unsaved:
+            try:
+                fort.act("pause")
+                checkpoint(unsaved)
+                print("saved before stopping", flush=True)
+            except Exception as error:  # the last save still stands
+                print(f"(could not save before stopping: {type(error).__name__})", flush=True)
+        raise
     finally:
         subprocess.run([str(fort.ROOT / "df.sh"), "stop"], check=False)
     if model and snap and outcome == "fort fell":
