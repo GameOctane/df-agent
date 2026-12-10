@@ -418,9 +418,18 @@ def put_image(surround, subtitle=""):
     frame[0] = data.getvalue()
 
 
+def focus(rows):
+    """What the camera should have in mind: [the menu it has open while thinking, its last order]."""
+    steps = [r for r in rows if "action" in r or "musing" in r]
+    menu = steps[-1]["menu"] if thinking_for() and steps and "musing" in steps[-1] else ""
+    order = next((f"{r['day']} {r['action']}" for r in reversed(rows) if "action" in r and r.get("ok", True)), "")
+    return [menu, order]
+
+
 def update(number):
     s = fort.snapshot()
-    out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua")
+    out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/camera.lua",
+                  *focus(log_rows()))
     caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
     time.sleep(0.5)  # let the game redraw after the camera moves
     seen[:] = [number, today(s), s, log_rows(), rulebook.load(), caption, symbols()]

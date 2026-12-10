@@ -1,6 +1,8 @@
 -- Choose what to look at. Moves only the camera, never the game. Prints a short caption.
+-- Arguments: the menu the overseer has open while it thinks, and the order it last gave (both optional).
 -- First an incident with a known place, otherwise take turns between the levels dwarves are on.
 -- Call every few seconds.
+local focus_menu, last_order = ...
 local HOLD, TOUR = 3, 4  -- calls to stay on an incident, and on a level
 local citizens = dfhack.units.getCitizens()
 if #citizens == 0 then return end
@@ -106,6 +108,86 @@ for _, u in ipairs(df.global.world.units.active) do
     end
 end
 
+-- ---- where the overseer has its mind -----------------------------------------------------------
+
+local state = dfhack.persistent.getSiteData('df-agent/overseer') or {}
+local rooms = state.rooms or {}
+
+local function shown(pos)  -- an undiscovered place is a black screen
+    local d = dfhack.maps.getTileFlags(pos)
+    return d and not d.hidden
+end
+
+local function room_place(i, label)
+    local r = rooms[i]
+    if not r then return end
+    local half = r.size // 2
+    for _, at in ipairs({{half, half}, {0, 0}, {-1, half}, {half, -1}}) do
+        local pos = xyz2pos(r.x + at[1], r.y + at[2], r.z)
+        if shown(pos) then return {pos = pos, text = label or 'room ' .. i} end
+    end
+end
+
+local function places(wanted)  -- buildings the overseer may be thinking about
+    local found = {}
+    for _, b in ipairs(df.global.world.buildings.all) do
+        local kind = df.building_type[b:getType()]
+        if wanted[kind] then
+            local pos = xyz2pos(b.centerx, b.centery, b.z)
+            if shown(pos) then found[#found + 1] = {pos = pos, text = name_of(b) or kind:lower()} end
+        end
+    end
+    return found
+end
+
+local function all_rooms()
+    local found = {}
+    for i = #rooms, 1, -1 do found[#found + 1] = room_place(i) end
+    return found
+end
+
+local function sights()  -- the whole fort, one thing at a time
+    local found = all_rooms()
+    for _, p in ipairs(places({Workshop = true, FarmPlot = true, TradeDepot = true})) do found[#found + 1] = p end
+    for _, u in ipairs(df.global.world.units.active) do
+        if dfhack.units.isAlive(u) and not dfhack.units.isHidden(u)
+                and (dfhack.units.isCitizen(u) or u.name.nickname ~= '') then
+            found[#found + 1] = {pos = xyz2pos(dfhack.units.getPosition(u)),
+                                 text = dfhack.df2utf(dfhack.units.getReadableName(u))}
+        end
+    end
+    return found
+end
+
+local wanted_for = {
+    workshops = {Workshop = true}, farming = {FarmPlot = true, Workshop = true}, furnaces = {Furnace = true, Workshop = true},
+    ['workshop tasks'] = {Workshop = true}, ['farm plots'] = {FarmPlot = true}, stockpiles = {Stockpile = true},
+    zones = {Civzone = true},
+}
+
+local function targets(menu)
+    local found = wanted_for[menu] and places(wanted_for[menu]) or {}
+    if #found == 0 and menu ~= '' then found = all_rooms() end
+    if #found == 0 then return sights(), false end  -- nothing to do with that menu: just look about
+    return found, menu ~= ''
+
+end
+
+local function ordered_place(order)  -- the spot an order names, if it names one
+    local number = tonumber(order:match('room (%d+)'))
+    if number then return room_place(number) end
+    if order:find('%d+ dig a ') then return room_place(#rooms) end
+end
+
+local function show(place, caption)
+    look(place.pos, caption .. place.text)
+end
+
+local paused = df.global.pause_state
+local fresh_order = last_order and last_order ~= '' and cam.order ~= last_order
+local order_place = fresh_order and ordered_place(last_order)
+if fresh_order then cam.order = last_order end
+
 if danger then
     cam.hold, cam.calls = HOLD, TOUR
     look(danger.pos, danger.text, true)
@@ -122,6 +204,19 @@ elseif incident then
     -- a body being found is worth a glance, not a vigil
     cam.hold, cam.calls = incident.text:find('has been found') and 0 or HOLD, TOUR
     look(xyz2pos(incident.r.pos.x, incident.r.pos.y, incident.r.pos.z), incident.text)
+elseif order_place then
+    cam.hold, cam.calls = HOLD, TOUR
+    show(order_place, 'The overseer ordered work in ')
+elseif paused and cam.hold == 0 then  -- nothing moves while it thinks: look where its mind is, or sightsee
+    local menu = focus_menu or ''
+    cam.calls = cam.calls + 1
+    if cam.calls >= TOUR or cam.menu ~= menu then
+        cam.calls, cam.turn, cam.menu = 0, cam.turn + 1, menu
+        local list, on_topic = targets(menu)
+        if #list > 0 then
+            show(list[(cam.turn - 1) % #list + 1], on_topic and ('In the %s menu: '):format(menu) or 'Looking around: ')
+        end
+    end
 elseif cam.hold > 0 then
     cam.hold = cam.hold - 1
 else
