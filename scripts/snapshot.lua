@@ -9,6 +9,14 @@ for _, u in ipairs(citizens) do
     if not u.job.current_job then idle = idle + 1 end
 end
 
+-- What each is doing, in the game's own words, as its list of creatures shows a player.
+local doing = {}
+for _, u in ipairs(citizens) do
+    local job = u.job.current_job
+    local what = job and dfhack.df2utf(dfhack.job.getName(job)) or 'No job'
+    doing[what] = (doing[what] or 0) + 1
+end
+
 -- Count usable items of one kind (a stack of 5 drinks counts as 5).
 local function count(kind)
     local n = 0
@@ -89,7 +97,7 @@ print(json.encode({
         end
         return who
     end)(),
-    population = #citizens, idle = idle, empty_barrels = empty_barrels,
+    population = #citizens, jobs = doing, idle = idle, empty_barrels = empty_barrels,
     drink = count('DRINK'), meals = count('FOOD'),
     raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
                + count('PLANT_GROWTH'),

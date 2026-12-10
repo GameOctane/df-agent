@@ -242,6 +242,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         f"Day {day}. Dwarves alive: {snap['population']}, idle: {snap['idle']}. "
         f"Dead: {len(fort.as_list(snap['dead']))}.",
         *food_and_drink(seen, before),
+        "What your dwarves are doing now: " + (", ".join(fort.jobs(snap)) or "unknown"),
         f"Complaints: {complaints}. Unhappy dwarves: {snap.get('unhappy', 0)}.",
         "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
         "Announcements: " + (" / ".join(news) or "none"),

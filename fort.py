@@ -28,6 +28,12 @@ def game(script, *args):
     return json.loads(out[out.index("{"):out.rindex("}") + 1])
 
 
+def jobs(snap):
+    """What the dwarves are doing, the commonest first: ["Dig 3", ...]."""
+    doing = snap.get("jobs") or {}
+    return [f"{what} x{n}" for what, n in sorted(doing.items(), key=lambda j: (j[0] == "No job", -j[1], j[0]))]
+
+
 def snapshot(since=-1):
     return game("snapshot.lua", since)
 
