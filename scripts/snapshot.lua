@@ -32,6 +32,16 @@ local function count(kind)
     return n
 end
 
+-- The drinks by name, as the stocks list shows them to a player.
+local drinks = {}
+for _, item in ipairs(df.global.world.items.other.DRINK) do
+    local f = item.flags
+    if not (f.rotten or f.trader or f.forbid or f.dump or f.garbage_collect or f.removed or f.hostile) then
+        local what = dfhack.df2utf(dfhack.matinfo.decode(item).material.state_name.Liquid)
+        drinks[what] = (drinks[what] or 0) + item:getStackSize()
+    end
+end
+
 local empty_barrels = 0
 for _, b in ipairs(df.global.world.items.other.BARREL) do
     if #dfhack.items.getContainedItems(b) == 0 and not b.flags.trader and not b.flags.in_job then
@@ -98,7 +108,7 @@ print(json.encode({
         return who
     end)(),
     population = #citizens, jobs = doing, idle = idle, empty_barrels = empty_barrels,
-    drink = count('DRINK'), meals = count('FOOD'),
+    drink = count('DRINK'), drinks = drinks, meals = count('FOOD'),
     raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
                + count('PLANT_GROWTH'),
     threats = threats, dead = dead,

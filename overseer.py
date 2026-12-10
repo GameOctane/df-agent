@@ -196,7 +196,7 @@ def english(text):
     return text
 
 
-def food_and_drink(seen, before):
+def food_and_drink(seen, before, drinks=None):
     """The two supplies that kill, with which way they are going."""
     def line(label, key_names):
         now = sum(seen["stocks"][k] for k in key_names)
@@ -207,7 +207,8 @@ def food_and_drink(seen, before):
             text += f"  (was {sum(before['stocks'][k] for k in key_names)} last turn)"
         return text
 
-    return ["Food and drink:", line("Drink", ["drink"]), line("Food", ["meals", "raw food"]),
+    named = ", ".join(f"{name} {n}" for name, n in sorted((drinks or {}).items(), key=lambda d: -d[1]))
+    return ["Food and drink:", line("Drink", ["drink"]) + (f"  [{named}]" if named else ""), line("Food", ["meals", "raw food"]),
             f"Thirsty dwarves: {seen.get('thirsty', 0)}. Hungry dwarves: {seen.get('hungry', 0)}."]
 
 
@@ -241,7 +242,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
         f"Day {day}. Dwarves alive: {snap['population']}, idle: {snap['idle']}. "
         f"Dead: {len(fort.as_list(snap['dead']))}.",
-        *food_and_drink(seen, before),
+        *food_and_drink(seen, before, snap.get("drinks")),
         "What your dwarves are doing now: " + (", ".join(fort.jobs(snap)) or "unknown"),
         f"Complaints: {complaints}. Unhappy dwarves: {snap.get('unhappy', 0)}.",
         "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
