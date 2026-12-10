@@ -160,6 +160,13 @@ for _,b in ipairs(W.buildings.all) do
 end
 line('Zones and stockpiles: '..counts(areas)..'.')
 
+local places = {}
+for _,b in ipairs(dfhack.world.getCurrentSite().buildings) do
+  local kind = tostring(b._type):match('abstract_building_([%a_]-)st>')
+  if kind then places[#places+1] = (kind:gsub('inn_tavern', 'tavern')) end
+end
+if #places > 0 then line('Locations: '..table.concat(places, ', ')..'.') end
+
 local pos = {}
 for _,u in ipairs(u_.getCitizens()) do
   for _,p in ipairs(u_.getNoblePositions(u) or {}) do pos[#pos+1] = p.position.code:lower():gsub('_',' ')..' '..short(u) end

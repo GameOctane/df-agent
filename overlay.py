@@ -111,6 +111,29 @@ def clock(seconds):
 PAGE_SECONDS = 15
 
 
+PLAIN = (  # the game's menu words, as a sentence for someone who does not play
+    (r"(.+): everybody does this", r"Telling every dwarf to work as \1"),
+    (r"(.+): one more dwarf", r"Putting one more dwarf on the \1"),
+    (r"(.+): one dwarf fewer", r"Taking one dwarf off the \1"),
+    (r"(.+): only chosen dwarves", r"Only chosen dwarves may work as \1"),
+    (r"(.+): nobody does this", r"Stopping all work by the \1"),
+    (r"build: (.+), (outdoors|in room \d+)", r"Building: \1, \2"),
+    (r"zone: (.+), (outdoors|in room \d+)", r"Marking out an area: \1, \2"),
+    (r"stockpile: (.+), (outdoors|in room \d+)", r"Setting aside space for \1, \2"),
+    (r"do nothing and wait", r"Waiting"),
+    (r"dig (.+)", r"Digging \1"), (r"fell (.+)", r"Felling \1"), (r"gather (.+)", r"Gathering \1"),
+    (r"lay (.+)", r"Laying \1"), (r"appoint (.+)", r"Appointing \1"), (r"slaughter (.+)", r"Slaughtering \1"),
+)
+
+
+def plain_action(text):
+    for pattern, said in PLAIN:
+        match = re.fullmatch(pattern, text)
+        if match:
+            return match.expand(said)
+    return text[:1].upper() + text[1:]
+
+
 def side(draw, rows, book, dead):
     """The side panel: what it did, its rulebook, the fallen."""
     left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
@@ -142,8 +165,9 @@ def side(draw, rows, book, dead):
         last = moves[-1]
         if last.get("first"):
             say("FIRST TIME EVER", 13, 1, RED, True)
-        say(last["action"][:1].upper() + last["action"][1:], 17, 3, bold=True)
-        why = {"procedure": "From its own procedure.", "rule": f"Its own rule: {last['why']}."}
+        say(plain_action(last["action"]), 17, 3, bold=True)
+        why = {"procedure": "A step from its own rulebook.",
+               "rule": f"Its own rule: do this when {last['why'].replace(' below ', ' is below ').replace(' above ', ' is above ')}."}
         say(why.get(last["who"], f'"{last["why"]}"'), 17, 4)
     else:
         say("Thinking about its first move...", 16, 2, FADED)
@@ -341,6 +365,26 @@ def paused_sign(image):
     for bar in (x + 16, x + 28):
         draw.rectangle((bar, y + 12, bar + 7, y + 32), fill=GOLD)
     draw.text((x + 48, y + 22), text, font=face, fill=CREAM, anchor="lm")
+    choices = weighing()
+    if choices:  # something to read while the game is still
+        small, shown = font(15), choices[:8]
+        if len(choices) > len(shown):
+            shown = shown + [f"and {len(choices) - len(shown)} more"]
+        lines = ["It is choosing between:"] + ["  " + wrap(c, small, 300, 1)[0] for c in shown]
+        top = y + 52
+        draw.rounded_rectangle((x, top, x + 336, top + 14 + 20 * len(lines)), 10, fill=(16, 10, 6, 205))
+        for i, line in enumerate(lines):
+            draw.text((x + 14, top + 8 + 20 * i), line, font=small, fill=GOLD if not i else CREAM)
+
+
+def weighing():
+    """The menu entries the model is looking at right now."""
+    if not thinking_for():
+        return []
+    try:
+        return json.loads((HOME / "thinking.json").read_text()).get("choices", [])
+    except (OSError, ValueError):
+        return []
 
 
 def put_image(surround, subtitle=""):

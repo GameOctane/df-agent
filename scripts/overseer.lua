@@ -269,8 +269,15 @@ local function tend_farms()
                 end
                 b.plant_id[season - 1] = choice
             end
-            local now = b.plant_id[df.global.cur_season]
             local place = d.subterranean and 'underground' or 'outdoors'
+            for i, plant in ipairs(df.global.world.raws.plants.all) do  -- the overseer's own choice, if it can grow
+                if plant.id == (state.crops or {})[place] and seeds[i] then
+                    for season, flag in ipairs({'SPRING', 'SUMMER', 'AUTUMN', 'WINTER'}) do
+                        if plant.flags[flag] then b.plant_id[season - 1] = i end
+                    end
+                end
+            end
+            local now = b.plant_id[df.global.cur_season]
             report[#report + 1] = ('farm plot %s: %s'):format(place, now >= 0
                 and ('planting ' .. dfhack.df2utf(df.global.world.raws.plants.all[now].name_plural))
                 or 'nothing can be planted here (no seeds that grow here this season)')
@@ -499,11 +506,13 @@ local function offer(menu, text, ...) options[#options + 1] = {menu = menu, text
 
 -- further groups of actions, each in its own file; each returns a function that offers what is possible
 local more = {}
-for _, name in ipairs({'areas', 'dwarves', 'trade', 'orders'}) do
+for _, name in ipairs({'areas', 'dwarves', 'trade', 'orders', 'civic'}) do
     local chunk = assert(loadfile(dfhack.getDFPath() .. '/agent/' .. name .. '.lua'))
     more[#more + 1] = chunk({tile = tile, offer = offer, actions = actions, reply = reply, spot = spot,
         where = where, origin = origin, state = state, diggable = diggable, walkable = walkable,
-        usable = usable, options = options, lacking = lacking})
+        usable = usable, options = options, lacking = lacking,
+        underground = underground, recipes = recipes, kinds = kinds, kind_list = kind_list,
+        save = function() dfhack.persistent.saveSiteData(KEY, state) end})
 end
 local look_around = assert(loadfile(dfhack.getDFPath() .. '/agent/situation.lua'))({origin = origin})
 

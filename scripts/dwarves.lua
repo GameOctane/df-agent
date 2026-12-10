@@ -263,6 +263,32 @@ function actions.barracks()
     reply(ok ~= false, ok ~= false and 'the squad is to train at the barracks' or 'could not assign it')
 end
 
+local function wild()  -- creatures in sight that are not the fort's: [race] = units
+    local found = {}
+    for _, u in ipairs(df.global.world.units.active) do
+        if dfhack.units.isAlive(u) and not dfhack.units.isHidden(u) and not dfhack.units.isCitizen(u)
+                and not dfhack.units.isFortControlled(u) and not u.flags1.merchant and not u.flags1.diplomat
+                and dfhack.units.isAnimal(u) then
+            local race = slug(dfhack.units.getRaceReadableNameById(u.race))
+            found[race] = found[race] or {}
+            table.insert(found[race], u)
+        end
+    end
+    return found
+end
+
+function actions.prey(race)
+    local s, targets_ = squad(), wild()[race]
+    if not s then return reply(false, 'there is no squad') end
+    if not targets_ then return reply(false, 'none in sight') end
+    clear_orders(s)
+    local order = df.squad_order_kill_listst:new()
+    for _, u in ipairs(targets_) do order.units:insert('#', u.id) end
+    order.year, order.year_tick = df.global.cur_year, df.global.cur_year_tick
+    s.orders:insert('#', order)
+    reply(true, 'the squad is to hunt the ' .. race:gsub('_', ' '))
+end
+
 function actions.squad(what)
     if what == 'form' then
         local found = assignments().MILITIA_COMMANDER
@@ -345,6 +371,12 @@ return function()
     if members(s) > 0 then offer({'military'}, 'dismiss a soldier', 'squad', 'dismiss') end
     if #dangers() > 0 then offer({'military'}, 'order the squad to attack the enemies in sight', 'squad', 'attack') end
     offer({'military'}, 'order the squad to the starting place', 'squad', 'gather')
+    local races = {}
+    for race in pairs(wild()) do races[#races + 1] = race end
+    table.sort(races)
+    for _, race in ipairs(races) do
+        offer({'military', 'attack a creature'}, 'the squad hunts the ' .. race:gsub('_', ' '), 'prey', race)
+    end
     for _, u in ipairs(uniforms()) do
         offer({'military', 'uniform'}, 'squad wears: ' .. u.label, 'uniform', u.name)
     end

@@ -255,6 +255,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
                 "why": {"type": "string", "maxLength": 160},
                 "choice": {"type": "integer", "enum": list(range(1, len(entries) + 1))}}}
+            show_choices(listed)
             prompt = (menu_text(listed, path) if chat
                       else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path))
             answer = ask(model, prompt, schema, chat=chat)
@@ -335,6 +336,13 @@ def review(model, book, why, seen, snap, journal, lessons, day):
 # --- the game ------------------------------------------------------------------------------
 
 THINKING = HOME / "thinking.json"
+
+
+def show_choices(listed):
+    """Let the stream list what is being weighed."""
+    if THINKING.exists():
+        state = json.loads(THINKING.read_text())
+        THINKING.write_text(json.dumps({**state, "choices": listed}))
 
 
 @contextlib.contextmanager
