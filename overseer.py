@@ -121,10 +121,24 @@ def note(book, text):
     book["lessons"].append({"fort": book["forts"], "text": text, "seen": 1})
 
 
+OWN_KEPT, OWN_SHOWN = 20, 5
+
+
+def keep(book, text, about):
+    """Keep what the model itself concluded. A newer conclusion about the same thing replaces the old one."""
+    if not text:
+        return
+    book["lessons"] = [x for x in book["lessons"] if not (x.get("own") and x.get("about") == about)]
+    book["lessons"].append({"fort": book["forts"], "text": text, "seen": 1, "own": True, "about": about})
+    for old in [x for x in book["lessons"] if x.get("own")][:-OWN_KEPT]:
+        book["lessons"].remove(old)
+
+
 def lessons_for_prompt(book, limit=8):
-    # the model's own conclusions first, then the most repeated facts
-    ranked = sorted(book["lessons"], key=lambda x: (not x.get("own"), -x["seen"]))
-    return [x["text"] for x in ranked[:limit]]
+    # its own latest conclusions first, then the most repeated facts
+    own = [x for x in book["lessons"] if x.get("own")][::-1][:OWN_SHOWN]
+    facts = sorted((x for x in book["lessons"] if not x.get("own")), key=lambda x: -x["seen"])
+    return [x["text"] for x in own + facts[:limit - len(own)]]
 
 
 # --- the model -----------------------------------------------------------------------------
@@ -314,6 +328,19 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 aloud(name, why)
     except (ValueError, KeyError, OSError) as error:  # a bad answer costs the turn, not the fort
         return len(seen["options"]) - 1, f"(no usable answer: {type(error).__name__})"
+
+
+def reflect(model, action, why, refusal):
+    """After being told no: one sentence, in the model's own words, to carry forward. Nothing of ours."""
+    prompt = "\n".join([RULES, "", f"You chose: {action}", f"Your reason: {why}", f"It was refused: {refusal}.", "",
+                        "In one short sentence in your own words, what do you want to remember for next time?"])
+    schema = {"type": "object", "required": ["remember"],
+              "properties": {"remember": {"type": "string", "maxLength": 160}}}
+    try:
+        return english(str(ask(model, prompt, schema)["remember"]))
+    except (ValueError, KeyError, OSError) as error:
+        print(f"        (nothing written down: {type(error).__name__})", flush=True)
+        return ""
 
 
 def writable(book, seen):
@@ -564,6 +591,14 @@ def main():
                             rulebook.save(pages)
                     record(day=day, who=who, action=option["text"], why=why, ok=done["ok"], first=first)
                     print(f"day {day:>4} [{who}] {option['text']}{refused} | {why}", flush=True)
+                    if who == "thought" and not done["ok"] and not why.startswith("(no usable"):
+                        with thinking("what went wrong"):
+                            learned = reflect(model, option["text"], why, done["message"])
+                        if learned:
+                            keep(book, learned, option["text"])
+                            save_book(book)
+                            record(day=day, learned=learned)
+                            print(f"        remembers: {learned}", flush=True)
                     return done["ok"]
 
                 worked = 0  # a refused order is no move: the model still gets its turn
@@ -629,6 +664,8 @@ def main():
                             thought = review(model, pages, why, seen, snap, journal, lessons_for_prompt(book), day)
                         if thought is not None:
                             rethought.update(fresh)
+                            keep(book, thought, why)
+                            save_book(book)
                             record(day=day, rethought=why, thought=thought, version=pages["version"])
                             print(f"        RULEBOOK v{pages['version']} ({why}): {thought}", flush=True)
                             print("\n".join("        " + line for line in rulebook.text(pages)), flush=True)
@@ -637,7 +674,7 @@ def main():
                     log.flush()
                     chronicle(book["forts"], folder, model,
                               publish=args.stream and not os.environ.get("NO_MEMORIALS"), year=year)
-                    look_back(model, pages, year, folder, seen, snap, journal, lessons_for_prompt(book), day, record)
+                    look_back(model, pages, year, folder, seen, snap, journal, book, day, record)
                     told, saved_at = year, 0.0  # save now, so a restart does not tell it twice
                 # saving freezes the picture for some seconds, so a stream does it only now and then
                 if args.stream and not (args.turns and turn >= last_turn) and time.monotonic() - saved_at < STREAM_SAVE_EVERY:
@@ -666,6 +703,8 @@ def main():
                                      lessons_for_prompt(book), day)
                 print("Last thought:", thought)
                 if thought:
+                    keep(book, thought, f"fort {book['forts']} is over")
+                    save_book(book)
                     with (folder / "log.jsonl").open("a") as log:
                         log.write(json.dumps({"day": day, "final": thought}, ensure_ascii=False) + "\n")
                 print("\n".join(rulebook.text(pages)))
@@ -675,7 +714,7 @@ def main():
         chronicle(book["forts"], folder, model, publish=args.stream and not os.environ.get("NO_MEMORIALS"))
 
 
-def look_back(model, pages, year, folder, seen, snap, journal, lessons, day, record):
+def look_back(model, pages, year, folder, seen, snap, journal, book, day, record):
     """A year has passed: the model may change its rulebook, given only what happened in that year."""
     sys.path.insert(0, str(fort.ROOT / "chronicle"))
     import tell
@@ -685,8 +724,10 @@ def look_back(model, pages, year, folder, seen, snap, journal, lessons, day, rec
     why = f"year {year} is over"
     asked = f"{why}. In that year:\n" + "\n".join(happened or ["  nothing of note"])
     with thinking("the year gone by"):
-        thought = review(model, pages, asked, seen, snap, journal, lessons, day)
+        thought = review(model, pages, asked, seen, snap, journal, lessons_for_prompt(book), day)
     if thought is not None:
+        keep(book, thought, why)
+        save_book(book)
         pages["thoughts"][-1]["why"] = why  # the list of events is for the model, not the screen
         rulebook.save(pages)
         record(day=day, rethought=why, thought=thought, version=pages["version"])
