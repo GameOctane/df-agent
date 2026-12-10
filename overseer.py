@@ -298,7 +298,9 @@ def review(model, book, why, seen, snap, journal, lessons, day):
         "Actions you can write down:", ", ".join(actions), "",
         "Give your thought, then only your changes: the numbers of steps and rules to remove, and what to add. "
         "For a new step, 'at' is the step number it should take (0 = at the end). Everything else stays. "
-        "Write only what you have a reason for."])
+        "Write only what you have a reason for.",
+        "Remove any step that repeats another unless doing it twice really helps. "
+        "A long rulebook makes you slow to think."])
     try:
         answer = ask(model, prompt, rulebook.schema(actions), tokens=900)
     except (ValueError, KeyError, OSError) as error:
