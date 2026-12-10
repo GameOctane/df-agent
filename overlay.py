@@ -216,7 +216,7 @@ def side(draw, rows, book, dead):
                 size -= 1
             say(entry, size)
     y += 10
-    news = headlines(rows)[::-1]
+    news = sorted(headlines(rows) + [(day, text, False) for day, text in deaths_seen()], key=lambda n: n[0])[::-1]
     # as many as there is room for under the fallen, or on their own when taking turns
     below = y + 34 + 21 * max(len(dead[-2:]), 1) + 10 + 34
     fits = max((KEY_TOP - 6 - below) // 20, 0)
@@ -432,7 +432,10 @@ def update(number):
                   *focus(log_rows()))
     caption = plain(re.sub(r"\x1b\[[0-9;]*m", "", out))
     time.sleep(0.5)  # let the game redraw after the camera moves
-    seen[:] = [number, today(s), s, log_rows(), rulebook.load(), caption, symbols()]
+    rows = log_rows()
+    day = max([today(s), *(r["day"] for r in rows if "day" in r)])
+    note_deaths(day)
+    seen[:] = [number, today(s), s, rows, rulebook.load(), caption, symbols()]
     return skin(*seen)
 
 
@@ -526,6 +529,24 @@ def headlines(rows):
                 out[(day, f"First {FIRSTS[kind]} finished")] = False
         people = now
     return [(day, text, big) for (day, text), big in out.items()]
+
+
+def deaths_seen():
+    """[(day, text)] creatures found dead. For viewers and the chronicle only: the overseer is not told."""
+    path = HOME / "deaths.jsonl"
+    rows = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    return [(r["day"], r["text"][:1].upper() + r["text"][1:]) for r in rows]
+
+
+def note_deaths(day):
+    """Write down any new body in sight."""
+    out = fort.sh("docker", "exec", fort.NAME, "/opt/df/dfhack-run", "lua", "-f", "/opt/df/agent/deaths.lua")
+    path = HOME / "deaths.jsonl"
+    known = {json.loads(line)["id"] for line in path.read_text().splitlines()} if path.exists() else set()
+    for number, text in re.findall(r"(\d+)\|([^\n\x1b]+)", out):
+        if int(number) not in known:
+            with path.open("a") as to:
+                to.write(json.dumps({"id": int(number), "day": day, "text": text}) + "\n")
 
 
 def fort_number():

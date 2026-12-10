@@ -89,6 +89,10 @@ def tell(number, rows, model=None, year=None, tick=lambda: None):
         quotes = [(r["day"], r["thought"]) for r in rows if "rethought" in r and r.get("thought")
                   and (not year or (year - 1) * YEAR <= r["day"] < year * YEAR)]
         extra = [(r["day"], GIFTS.get(r["gift"], "A gift came from a viewer.")) for r in rows if r.get("gift")]
+        path = saga.ROOT / "runs" / "overseer" / "deaths.jsonl"  # bodies the game said nothing about
+        if path.exists():
+            found = map(json.loads, path.read_text().splitlines())
+            extra += [(d["day"], d["text"][:1].upper() + d["text"][1:] + ".") for d in found]
         if not year:  # a fallen fort
             last = max((r["day"] for r in rows if "day" in r), default=0)
             extra.append((last, "The fort fell, and no dwarf was left."))

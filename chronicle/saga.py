@@ -122,6 +122,14 @@ def season(day):
     return (day + 14) // 84  # the fort is founded two weeks into spring
 
 
+def about_dwarves(text, facts):
+    """The telling without its sentences about a creature found dead: a kea may die without a dwarf doing so."""
+    creatures = {w for f in facts if f.endswith(" was found dead.")
+                 for w in re.findall(r"\w+", f[:-len(" was found dead.")].lower()) if len(w) > 2 and w != "stray"}
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text)
+                    if not creatures & set(re.findall(r"\w+", s.lower())))
+
+
 def told(model, name, facts, before):
     """The season's tale, or None if the model would not keep to the facts."""
     prompt = (
@@ -150,7 +158,8 @@ def told(model, name, facts, before):
         names = {w.lower() for w in re.findall(r"(?<=[\w,;] )([^\W\d_]+)", text) if w[0].isupper()}
         counted = set(re.findall(r"[a-z]+", text.lower())) & NUMBER_WORDS
         wrong = (names - ORDINARY | counted | set(re.findall(r"\d+", text))) - allowed
-        if not dead and re.search(r"\b(died|dies|death of|slain|perish\w*|killed|succumbed|corpse)\b", text, re.I):
+        if not dead and re.search(r"\b(died|dies|death of|slain|perish\w*|killed|succumbed|corpse)\b",
+                                  about_dwarves(text, facts), re.I):
             wrong.add("a death")
         if text and not wrong and not clean.bad(text):
             return text if text[-1] in ".!?\"'" else text[:text.rfind(".") + 1]
