@@ -13,6 +13,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 import clean  # noqa: E402
+import saga  # noqa: E402
 import write  # noqa: E402
 from overlay import CAUSES, MEMORIALS, deaths_in, headlines  # noqa: E402
 
@@ -79,6 +80,11 @@ def sentence(model, tone, fact):
 
 
 def tell(number, rows, model=None, year=None, tick=lambda: None):
+    said = saga.from_game() + [(r["day"], text) for r in rows for text in r.get("said", [])]
+    if said:  # the story, from the game's own announcements; the plain list below is for when there are none
+        quotes = [(r["day"], r["thought"]) for r in rows if "rethought" in r and r.get("thought")
+                  and (not year or (year - 1) * YEAR <= r["day"] < year * YEAR)]
+        return saga.tell(number, said, quotes, model, year, tick)
     lines = [f"# The Chronicle of Fort {number}" + (f", Year {year}" if year else ""), ""]
     for day, tone, fact, quote in events(rows, year) or [((year or 1) * YEAR - 1, "serious", "A quiet year passed.", "")]:
         tick()

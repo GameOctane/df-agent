@@ -549,7 +549,9 @@ def main():
                 before, seen = seen, after
                 news = [e for e in dict.fromkeys(events) if "cancels " not in e][-5:]
                 journal.append(f"day {day}: {', '.join(moves) or 'nothing'} -> {what}")
-                record(day=day, changed=what, news=news, population=snap["population"])
+                said = [e for e in dict.fromkeys(events) if "cancels " not in e
+                        or any(w in e for w in ("vermin", "No food", "Anguished", "Interrupted by"))]
+                record(day=day, changed=what, news=news, said=said, population=snap["population"])
                 print(f"        {what}", flush=True)
                 if model:
                     for text in trouble(events):
