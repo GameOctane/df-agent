@@ -143,7 +143,7 @@ def grouped(choices):
     return ", ".join(said[:10]) + (", ..." if len(said) > 10 else "")
 
 
-def side(draw, rows, book, dead, doing=()):
+def side(draw, rows, book, dead, doing=None):
     """The side panel: what it did, its rulebook, the fallen."""
     left, y, width = PANEL[0] + 22, PANEL[1] + 14, PANEL[2] - PANEL[0] - 44
 
@@ -219,9 +219,12 @@ def side(draw, rows, book, dead, doing=()):
     news = sorted(headlines(rows) + [(day, text, False) for day, text in deaths_seen()], key=lambda n: n[0])[::-1]
     # as many as there is room for under the fallen, or on their own when taking turns
     if doing:
-        heading("THE DWARVES")
-        say(",  ".join(doing), 14, 3)
-        y += 10
+        busy = {k: n for k, n in doing.items() if k != "No job"}
+        top = sorted(busy.items(), key=lambda j: -j[1])[:2]
+        more = sum(busy.values()) - sum(n for _, n in top)
+        say(", ".join([f"{doing.get('No job', 0)} idle"] + [f"{n} {'haul' if k.startswith('Store item') else k.lower()}" for k, n in top]
+                      + ([f"{more} other"] if more else [])), 14, 1, bold=True)
+        y += 6
     below = y + 34 + 21 * max(len(dead[-2:]), 1) + 10 + 34
     fits = max((KEY_TOP - 6 - below) // 20, 0)
     both = bool(news) and fits >= min(len(news), 3)
@@ -335,7 +338,7 @@ def skin(number, day, s, rows, book, caption, found=()):
     draw.rectangle((left - 2, top - 2, left + width + 1, top + height + 1), outline=GOLD, width=2)
     image.paste(parchment((PANEL[2] - PANEL[0], PANEL[3] - PANEL[1])), PANEL[:2])
     draw.rectangle(PANEL, outline=GOLD, width=2)
-    side(draw, rows, book, fort.as_list(s["dead"]), fort.jobs(s))
+    side(draw, rows, book, fort.as_list(s["dead"]), s.get("jobs"))
     draw_key(image, draw, found)
     changed = [r for r in rows if "changed" in r]
     news = changed[-1]["news"] if changed else []
