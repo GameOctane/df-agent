@@ -29,10 +29,10 @@ jobs:
           title="The stream is off air"
           open=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq '.[0].number')
           if live; then
-            [ -z "$open" ] || gh issue close "$open" --comment "@${{ github.repository_owner }} the stream is back on air."
+            [ -z "$open" ] || gh issue close "$open" --comment "@Klutzleo the stream is back on air."
             exit 0
           fi
           [ -n "$open" ] && exit 0   # already told
           sleep 180                  # a short restart is not worth an email
           live && exit 0
-          gh issue create --title "$title" --body "@${{ github.repository_owner }} twitch.tv/gameoctane has been off air for a few minutes."
+          gh issue create --assignee Klutzleo --title "$title" --body "@Klutzleo twitch.tv/gameoctane has been off air for a few minutes."
