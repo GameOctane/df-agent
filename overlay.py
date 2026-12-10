@@ -193,6 +193,12 @@ def side(draw, rows, book, dead, doing=None):
         y = max(y, bottom)
     else:
         last_move()
+    if doing:
+        busy = {k: n for k, n in doing.items() if k != "No job"}
+        top = sorted(busy.items(), key=lambda j: -j[1])[:2]
+        more = sum(busy.values()) - sum(n for _, n in top)
+        say("Dwarves: " + ", ".join([f"{doing.get('No job', 0)} idle"] + [f"{n} {'haul' if k.startswith('Store item') else k.lower()}" for k, n in top]
+                      + ([f"{more} other"] if more else [])), 14, 1, bold=True)
     y += 10
     heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
     own = sum(r["who"] in ("procedure", "rule") for r in moves)
@@ -218,13 +224,6 @@ def side(draw, rows, book, dead, doing=None):
     y += 10
     news = sorted(headlines(rows) + [(day, text, False) for day, text in deaths_seen()], key=lambda n: n[0])[::-1]
     # as many as there is room for under the fallen, or on their own when taking turns
-    if doing:
-        busy = {k: n for k, n in doing.items() if k != "No job"}
-        top = sorted(busy.items(), key=lambda j: -j[1])[:2]
-        more = sum(busy.values()) - sum(n for _, n in top)
-        say(", ".join([f"{doing.get('No job', 0)} idle"] + [f"{n} {'haul' if k.startswith('Store item') else k.lower()}" for k, n in top]
-                      + ([f"{more} other"] if more else [])), 14, 1, bold=True)
-        y += 6
     below = y + 34 + 21 * max(len(dead[-2:]), 1) + 10 + 34
     fits = max((KEY_TOP - 6 - below) // 20, 0)
     both = bool(news) and fits >= min(len(news), 3)
