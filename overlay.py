@@ -476,6 +476,8 @@ latest = [b""]               # the picture to send next
 HEADLINES = (
     (r"caravan from .* (has arrived|is a welcome sight)", "A caravan arrived", True),
     (r"merchants need a trade depot", "Caravan: no depot to unload at", False),
+    (r"outpost liaison .* has arrived", "The outpost liaison arrived", True),
+    (r"diplomat .* has arrived", "A diplomat arrived", True),
     (r"[Yy]ou have struck ", "{said}", False),
     (r"vile force of darkness|siege", "The fort is under siege", True),
     (r"forgotten beast|titan has come|megabeast|werebeast|has come! ", "{said}", True),

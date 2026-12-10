@@ -202,6 +202,34 @@ for i = types._first_item, types._last_item do
     if name and i >= 0 and not elsewhere[name] then kind(words(name), i, -1, 'furniture and fittings') end
 end
 
+-- The headings and names of the game's own build menu, read off its screen.
+local layout = {
+    {{'workshops', 'farming'}, 'still butchers tanners fishery kitchen farmers quern kennels hive nest_box'},
+    {{'workshops', 'clothing and leather'}, 'leatherworks loom clothiers dyers'},
+    {{'workshops', 'furnaces'}, 'glass_furnace kiln magma_glass_furnace magma_kiln magma_smelter smelter wood_furnace'},
+    {{'furniture'}, 'bed chair table box cabinet coffin slab statue traction_bench bookcase display_furniture offering_place instrument'},
+    {{'doors and hatches'}, 'door hatch'},
+    {{'constructions'}, 'grate_floor grate_wall bars_vertical bars_floor window_glass window_gem bridge support road_paved road_dirt track_stop'},
+    {{'machines and fluids'}, 'lever rollers well floodgate screw_pump water_wheel windmill gear_assembly axle_horizontal axle_vertical millstone'},
+    {{'cages and restraints'}, 'chain cage animal_trap'},
+    {{'military'}, 'archery_target weaponrack armor_stand armorstand ballista catapult bolt_thrower'},
+    {{'traps'}, 'weapon'},
+    {{}, 'trade_depot'},
+}
+local shown_as = {box = 'chest', coffin = 'burial', chain = 'rope or chain', masons = 'stoneworker',
+    craftsdwarfs = 'crafts', carpenters = 'carpenter', mechanics = 'mechanic', jewelers = 'jeweler',
+    bowyers = 'bowyer', weapon = 'upright weapon', farmers = 'farmer', butchers = 'butcher', tanners = 'tanner'}
+local listed = {}
+for _, entry in ipairs(layout) do
+    for key in entry[2]:gmatch('%S+') do listed[key] = entry[1] end
+end
+for key, k in pairs(kinds) do
+    k.menu = listed[key] or (k.group == 'workshop' and {'workshops'}) or (k.group == 'furnace' and {'workshops', 'furnaces'})
+        or (k.group == 'construction' and {'constructions'}) or (k.group == 'trap or lever' and {'traps'})
+        or (k.group == 'siege engine' and {'military'}) or {'furniture'}
+    k.label = shown_as[key] or k.label
+end
+
 local function size_of(k)
     local _, width, height = dfhack.buildings.getCorrectSize(3, 3, k.type, k.subtype, -1, 0)
     return width or 1, height or 1
@@ -560,12 +588,12 @@ function actions.look()
         local lack = needs(k)
         local note = lack and (' (needs %s)'):format(lack) or ''
         if outside[size] then
-            offer({'build', k.group}, ('build: %s, outdoors%s'):format(k.label, note), 'build', key, 0)
+            offer({'build', table.unpack(k.menu)}, ('build: %s, outdoors%s'):format(k.label, note), 'build', key, 0)
             options[#options].needs = lack
         end
         if inside[size] == nil then inside[size] = room_for(size) or false end
         if inside[size] then
-            offer({'build', k.group}, ('build: %s, in room %d%s'):format(k.label, inside[size], note),
+            offer({'build', table.unpack(k.menu)}, ('build: %s, in room %d%s'):format(k.label, inside[size], note),
                   'build', key, inside[size])
             options[#options].needs = lack
         end
