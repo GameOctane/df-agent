@@ -62,4 +62,11 @@ fort and short throwaway tests, so read them as leads rather than proof.
 - Visitor petitions and talks with the outpost liaison.
 
 The first year-end review and chronicle chapter ran on the live fort and published on their own:
-[Fort 1, year 1](memorials/fort-001-year-1.md).
+[the practice fort, year 1](memorials/practice/fort-001-year-1.md).
+
+## The second restart
+
+An audit with three agents found that much of what misled the model was ours, not the model's: a dwarf made a
+miner never took a pick, smoothing a room twice carved its walls open, and orders that could never happen
+reported success. We fixed them, set the rulebook and notebook aside, and started again. Test that an order
+changes the world, not only that it returns "ok".
