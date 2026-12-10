@@ -268,12 +268,35 @@ local function standing()
     return found
 end
 
+-- The reactions this civilisation may use in a fortress. The raws also hold adventurers' crafting and
+-- other peoples' instruments, which no fortress menu shows.
+local permitted
+local function in_fortress(job)
+    local code = job.job_fields and job.job_fields.reaction_name
+    if not code or code == '' then return true end
+    if not permitted then
+        permitted = {}
+        local civ = df.historical_entity.find(df.global.plotinfo.civ_id)
+        for _, id in ipairs(civ.entity_raw.workshops.permitted_reaction_id) do
+            permitted[df.global.world.raws.reactions.reactions[id].code] = true
+        end
+    end
+    return permitted[code] or false
+end
+
 local function recipes(k)
     local ok, jobs = pcall(workshops.getJobs, k.type, k.subtype, -1)
     local list, seen = {}, {}
+    local carpenter = k.type == df.building_type.Workshop and k.subtype == df.workshop_type.Carpenters
     for _, j in ipairs(ok and jobs or {}) do
-        local name = slug(j.name)
-        if not seen[name] then seen[name] = true; list[#list + 1] = {name = name, job = j} end
+        if in_fortress(j) then
+            -- the carpenter's menu in the game says "make wooden bed"
+            local said = j.name
+            if carpenter then said = said:gsub('^construct ', 'make '):gsub('^make ', 'make wooden '):gsub('wooden wooden', 'wooden')
+                :gsub('throne$', 'chair'):gsub('coffin$', 'casket') end
+            local name = slug(said)
+            if not seen[name] then seen[name] = true; list[#list + 1] = {name = name, job = j} end
+        end
     end
     return list
 end
