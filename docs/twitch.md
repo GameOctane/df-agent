@@ -2,7 +2,7 @@
 
 ## Page text (drafts)
 
-**Title:** An AI learns Dwarf Fortress by getting everyone killed | !why !rules !deaths !git
+**Title:** An AI learns Dwarf Fortress by getting everyone killed | !why !rules !news !git
 
 **Category:** Dwarf Fortress
 
@@ -13,6 +13,7 @@ Every fort starts with what it wrote down after the last one.
 
 **Panel: Chat commands**
 !why: why it did the last thing
+!news: the latest events, and the newest chronicle
 !rules: its current rulebook
 !deaths: who has died in this fort
 !git: the code and the memorials

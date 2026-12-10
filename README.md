@@ -9,7 +9,8 @@ Built for a Twitch stream ([GameOctane](https://www.twitch.tv/gameoctane)), for 
 ## Follow along
 
 - [Memorials](docs/memorials/README.md): a graveyard for every fort it loses
-- [Results so far](docs/overseer-results.md): what the early tests showed, mistakes included
+- [Lessons learned](docs/lessons.md): what went wrong while building this, and what fixed it
+- [Early test results](docs/overseer-results.md): what the early tests showed, mistakes included
 - [Notes and plans](docs/plan.md): what we are trying, and ideas for later
 
 Progress so far, once forts have fallen: [days survived](docs/memorials/progress.png) and [its rulebook](docs/memorials/rulebook.json).
@@ -23,17 +24,22 @@ look at the fort -> run its own rules and next procedure step -> if the book has
 ```
 
 It rethinks its rulebook when something goes wrong (a death, nothing left to drink) and when a fort
-ends. The rulebook has two parts: a **procedure** for a new fort and **standing rules** such as "when
+ends. Every game year it also looks back on the year, and a chronicle chapter is written. The rulebook has two parts: a **procedure** for a new fort and **standing rules** such as "when
 drink is below 10, gather". Once written, these run without asking the model.
 
 The model is not trained or fine-tuned. What it learns lives in the rulebook and a notebook of troubles.
 
 ### What it is given, and what it is not
 
-- It sees facts a player could see: counts, complaints, announcements. No advice on how to play.
-- It chooses from a list of actions that are possible right now, written by us. That list is far
-  smaller than what a human player can do, and it can only write rules using those actions.
-- Our code handles some chores itself, such as picking a crop for a farm plot and closing message boxes.
+- It sees facts a player could see: stocks, complaints, announcements, cancelled jobs, what each dwarf is
+  doing. No advice on how to play.
+- It chooses from a list of actions, written by us, under the headings and names of the game's own menus.
+  What cannot be done yet says what is missing ("needs logs"). A player can still do more than it can: it
+  picks from ready-made rooms and places rather than drawing them, and there are no work orders or
+  petitions. It can only write rules using actions from the list.
+- It gets one order each time the game is paused, then two game weeks pass.
+- Our code handles some chores itself, such as picking a crop where it has not chosen one and closing
+  message boxes.
 
 So "nobody taught it" means no strategy, not no help at all.
 
@@ -42,18 +48,23 @@ So "nobody taught it" means no strategy, not no help at all.
 ## On stream
 
 720p overlay with a symbol key and its current rulebook, a camera that goes looking for trouble, a
-synthetic voice reading its thoughts with subtitles, and a memorial when a fort falls.
+synthetic voice reading its thoughts with subtitles, the news, the choices it is weighing while it thinks,
+and a memorial when a fort falls. A decision takes about five minutes on the server it runs on, and the
+game stays paused meanwhile.
 
-Chat commands: `!why`, `!rules`, `!deaths`, `!git`. Chat cannot give orders, and the model never reads chat.
+Chat commands: `!why`, `!rules`, `!news`, `!deaths`, `!git`. Chat cannot give orders, and the model never
+reads chat. Viewers can spend Channel Points to send the fort a gift or a trouble, or to name a dwarf
+([curveballs](docs/curveballs.md)); names are filtered.
 
 ## Running it
 
-You need Linux (x86-64), Docker, Python 3 with Pillow, and ffmpeg. No GPU: answers take a minute or
-more on four CPU cores. Only one machine has ever run this, so expect rough edges.
+You need Linux (x86-64), Docker, Python 3 with Pillow, and ffmpeg. No GPU: a decision takes
+minutes. Only one machine has ever run this, so expect rough edges.
 
 ```bash
 ./df.sh build                          # downloads the game into a headless image
-docker run -d --name df-ollama -p 127.0.0.1:11434:11434 -v df-ollama:/root/.ollama ollama/ollama
+docker run -d --name df-ollama -p 127.0.0.1:11434:11434 -v df-ollama:/root/.ollama \
+  -e LLAMA_ARG_CACHE_RAM=1024 ollama/ollama
 docker exec df-ollama ollama pull gemma4:12b
 DF_NAME=df-lab ./overseer.py --model gemma4:12b
 ```
@@ -84,7 +95,10 @@ replies with in `commands.py` if you publish your own version. More in [docs/twi
 | `show.py`, `overlay.py`, `voice.py`, `chat.py` | The stream |
 | `df.sh`, `docker/` | The headless game |
 | `fort.py`, `rules.py`, `run.py` | An earlier fort run by fixed rules, and its survival test |
-| `extension/`, `relay/`, `chronicle/` | A Twitch extension and chronicle from that earlier fort, not yet updated |
+| `chronicle/` | A chapter for each game year, and for each fallen fort |
+| `curveballs.py`, `clean.py` | Channel Points gifts and troubles, and the name and word filter |
+| `extension/`, `relay/` | A Twitch extension and the relay that feeds it |
+| `.github/workflows/stream-alert.yml` | Opens an issue when the stream goes off air |
 
 ## Safety
 

@@ -1,0 +1,63 @@
+# Lessons learned
+
+Written 2026-12-10, a few hours into the first fort of the live stream. Most of these come from one pilot
+fort and short throwaway tests, so read them as leads rather than proof.
+
+## The model
+
+- **A small model sees a refusal and still repeats it.** It asked for a bed again and again while being told
+  "needs bed". Having the information is not the same as connecting it.
+- **Rethinking works better than reacting.** The first rulebook rewrite, with no drink left, worked out that
+  it needed a still and had plump helmets to use. Nobody had said so. The same rewrite got a rule backwards
+  ("when drink is above 5, build a still"). We left it for it to find.
+- **A rulebook runs in order.** A first step that cannot be done (a well with no blocks) holds up the next
+  one (a still) that could be.
+- **Reading is the slow part.** Without a GPU, most of a five-minute decision is the model reading its prompt.
+  Every extra line about nine dwarves' feelings is time on every turn.
+- **One order a fortnight is very little.** A player pausing the game would give several.
+
+## Being fair to it
+
+"No hints" only works if it also is not given less than a player gets.
+
+- It could not see ghosts, wandering animals, water, or what each dwarf was doing. A viewer could.
+- Our menus had their own headings. It went looking for "well" under constructions, did not find it, and
+  built a staircase instead. The menus now use the game's own headings and names, read off its screen.
+- Our word for a missing thing ("wood") was not the game's ("logs"). Use the game's.
+- A new fortnight's announcements reach its next move, but not a rulebook rewrite that happens in between.
+
+## Telling it the truth
+
+- Some actions reported success and did nothing. It then believed it had done them. Check that the game
+  changed.
+- Refused orders were counted as done ("you have done this 3 times"), and the refusal was not written in its
+  notebook. Both fixed.
+- "Needs a tool" accepted any tool, so jobs looked possible that were not.
+- In the pilot, every miner died and nothing said that nobody could dig. Say who is left to do what.
+
+## Running it
+
+- **Test on a copy.** `scripts/` is mounted into the running game, so an edit is live at once. Build and try
+  changes in a second container (`DF_NAME=df-dev`).
+- **Restart only the part that changed.** Restarting the video feed alone is a 15 to 30 second blip. The
+  overseer can be restarted just after a checkpoint so nothing replays.
+- **Never record a test from the live game with `overlay.py`.** It stops the live capture.
+- **Watch memory, not only CPU.** Ollama's prompt cache grew to 8 GB and filled RAM and swap.
+  `LLAMA_ARG_CACHE_RAM=1024` caps it.
+- **One slow loop can hide in "look".** Searching every level for water took 23 seconds; searching the levels
+  near the dwarves takes under 4.
+- **Mentioning a GitHub organization emails nobody.** The off-air alert assigns a person.
+- **Process names bite.** `pkill -f` with a loose pattern also matched the shell that ran it.
+
+## Stream and viewers
+
+- A box drawn over the game to show the choices covered a quarter of it. It now takes turns in the side panel.
+- Showing every choice repeated "dig a 3x3 room" five times and read like a stuck model. Group them.
+- News is written when a two-week stretch ends, so newcomers can walk in before they are announced.
+- A spam bot turned up on the first night. Have AutoMod on before going live.
+
+## Not built or not yet seen
+
+- Work orders: the game never approved one in tests, so they were taken off the menu.
+- Visitor petitions and talks with the outpost liaison.
+- A first year-end review and chronicle chapter with the real model, on the live fort.
