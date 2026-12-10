@@ -175,7 +175,7 @@ def side(draw, rows, book, dead):
             last = moves[-1]
             if last.get("first"):
                 say("FIRST TIME EVER", 13, 1, RED, True)
-            say(plain_action(last["action"]), 17, 3, bold=True)
+            say(plain_action(last["action"]) + ("" if last.get("ok", True) else " (refused)"), 17, 3, bold=True)
             why = {"procedure": "A step from its own rulebook.",
                    "rule": f"Its own rule: do this when {last['why'].replace(' below ', ' is below ').replace(' above ', ' is above ')}."}
             say(why.get(last["who"], f'"{last["why"]}"'), 17, 4)
@@ -506,7 +506,7 @@ def headlines(rows):
         # count heads: the game's "migrants have arrived" can be crowded out of a busy fortnight's announcements
         if people and now - people > 1:
             out[(day, f"{now - people} migrants arrived")] = True
-        for said in r.get("news", []):
+        for said in r.get("said", r.get("news", [])):
             for pattern, text, big in HEADLINES:
                 if re.search(pattern, said):
                     out[(day, text.format(said=" ".join(said.split())))] = big
@@ -639,7 +639,7 @@ def save_memorial():
     memorial(number, lost).save(picture)
     index = MEMORIALS / "README.md"
     if not index.exists():
-        index.write_text("# The fallen forts\n\nOldest first. Each one is a fort the overseer lost.\n")
+        index.write_text("# The forts\n\nChronicles and graveyards of the overseer's forts, oldest first.\n")
     book = rulebook.load()
     if book.get("forts"):
         progress(book["forts"], MEMORIALS / "progress.png")

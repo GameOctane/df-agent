@@ -158,6 +158,32 @@ while l do
   l = l.next
 end
 line('Ordered, nobody working on it yet: '..counts(waiting)..'.')
+do  -- what is marked on the map and still not done, as a player sees it
+    local tiles = {}
+    for _,block in ipairs(W.map.map_blocks) do
+        if block.flags.designated then
+            for x=0,15 do for y=0,15 do
+                local d = block.designation[x][y]
+                if d.dig ~= df.tile_dig_designation.No then
+                    local a = df.tiletype.attrs[block.tiletype[x][y]]
+                    bump(tiles, a.material == df.tiletype_material.TREE and 'trees to fell'
+                        or (a.shape == df.tiletype_shape.SHRUB or a.shape == df.tiletype_shape.SAPLING) and 'plants to gather'
+                        or 'tiles to dig')
+                end
+                if d.smooth > 0 then bump(tiles, 'tiles to smooth or engrave') end
+            end end
+        end
+    end
+    if next(tiles) then line('Marked, not yet done: '..counts(tiles)..'.') end
+    local dumping = 0
+    for _,i in ipairs(W.items.other.IN_PLAY) do
+        if i.flags.dump and not i.flags.removed then dumping = dumping + 1 end
+    end
+    if dumping > 0 then line('Marked for dumping, not yet moved: '..dumping..' things.') end
+    for _,b in ipairs(df.global.plotinfo.burrows.list) do
+        if #b.units > 0 then line(('Confined to a burrow: %d dwarves.'):format(#b.units)) end
+    end
+end
 if next(susp) then line('Suspended: '..counts(susp)..'.') end
 
 local areas = {}

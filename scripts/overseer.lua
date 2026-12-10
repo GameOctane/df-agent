@@ -116,9 +116,25 @@ end
 local function dug(room)
     local n = 0
     for _, t in ipairs(room_tiles(room.x, room.y, room.size)) do
-        if tile(t[1], t[2], room.z).shape == shape.FLOOR then n = n + 1 end
+        local a, d = tile(t[1], t[2], room.z)
+        if a.shape ~= shape.WALL and not d.hidden then n = n + 1 end  -- stairs built in it were dug too
     end
     return n
+end
+
+local function digging_ordered(room)  -- any tile of it still marked, or being dug
+    for _, t in ipairs(room_tiles(room.x, room.y, room.size)) do
+        local _, d = tile(t[1], t[2], room.z)
+        if d.dig ~= df.tile_dig_designation.No then return true end
+    end
+    local l = df.global.world.jobs.list.next
+    while l do
+        local p = l.item.pos
+        if p.z == room.z and p.x >= room.x and p.x < room.x + room.size and p.y >= room.y and p.y < room.y + room.size then
+            return true
+        end
+        l = l.next
+    end
 end
 
 -- A free floor tile (or 3x3 square) in a room, or outdoors near the start. As for a player,
@@ -356,60 +372,6 @@ function actions.dig(size, depth)
     reply(true, ('marked room %d for digging'):format(#state.rooms))
 end
 
--- What a workshop job lacks, as the game's task list shows it. Nil if the things are there.
-local cookable = {MEAT=1,FISH=1,PLANT=1,PLANT_GROWTH=1,CHEESE=1,EGG=1,DRINK=1,GLOB=1,LIQUID_MISC=1,POWDER_MISC=1}
-local liquid = {DRINK=1,LIQUID_MISC=1}
-local function matches(i, want)
-  local t = df.item_type[i:getType()]
-  if want.item_type and want.item_type >= 0 and i:getType() ~= want.item_type then return false end
-  local f1, f2 = want.flags1 or {}, want.flags2 or {}
-  if f1.empty and #dfhack.items.getContainedItems(i) > 0 then return false end
-  if f2.food_storage or want.flags1 and want.flags1.food_storage then
-    if not (t=='BARREL' or t=='TOOL' and i:isFoodStorage()) then return false end end
-  if want.has_tool_use and want.has_tool_use >= 0 and not i:hasToolUse(want.has_tool_use) then return false end
-  local m = dfhack.matinfo.decode(i)
-  if f1.cookable and not (cookable[t] and m and m.material.flags.EDIBLE_COOKED) then return false end
-  if f1.solid and liquid[t] then return false end
-  local rc, mrp = want.reaction_class, want.has_material_reaction_product
-  if rc and rc ~= '' then
-    local ok=false; for _,c in ipairs(m and m.material.reaction_class or {}) do if c.value==rc then ok=true end end
-    if not ok then return false end end
-  if mrp and mrp ~= '' then
-    local ok=false; for _,c in ipairs(m and m.material.reaction_product.id or {}) do if c.value==mrp then ok=true end end
-    if not ok then return false end end
-  return true
-end
-local said={BOULDER='stone',WOOD='logs',PLANT='suitable plant',PLANT_GROWTH='suitable fruit or leaf',GLOB='fat',LIQUID_MISC='liquid'}
-local at_hand  -- the items lying about, gathered once
-local function loose()
-  if not at_hand then
-    at_hand = {}
-    for _,i in ipairs(df.global.world.items.other.IN_PLAY) do
-      if usable(i) and not i.flags.in_job then
-        local x,y,z = dfhack.items.getPosition(i)
-        local d = x and dfhack.maps.getTileFlags(x,y,z)
-        if d and not d.hidden then at_hand[#at_hand+1]=i end
-      end
-    end
-  end
-  return at_hand
-end
-function lacking(job)
-  local missing = {}
-  for _,want in ipairs(job.items) do
-    local found=false
-    for _,i in ipairs(loose()) do if matches(i,want) then found=true break end end
-    if not found then
-      local t = want.item_type and want.item_type>=0 and df.item_type[want.item_type]
-      local f1=want.flags1 or {}
-      missing[#missing+1] = t and (said[t] or t:lower():gsub('_',' ')) or f1.empty and 'empty barrel or pot' or f1.cookable and 'cookable food' or 'materials'
-    end
-  end
-  local once, list = {}, {}  -- each thing named once
-  for _,m_ in ipairs(missing) do if not once[m_] then once[m_] = true list[#list+1] = m_ end end
-  return #list>0 and table.concat(list,', ') or nil
-end
-
 -- What the game's build menu would say is missing, such as "blocks, mechanisms". Nil if it can be placed.
 function needs(k)
     local ok, filters = pcall(dfhack.buildings.getFiltersByType, {}, k.type, k.subtype, -1)
@@ -461,8 +423,6 @@ function actions.make(key, name)
         if b:getBuildStage() == b:getMaxBuildStage() and #b.jobs < 5 then
             for _, r in ipairs(recipes(k)) do
                 if r.name == name then
-                    local lack = lacking(r.job)
-                    if lack then return reply(false, 'needs ' .. lack) end
                     local job = df.job:new()
                     for field, value in pairs(r.job.job_fields) do job[field] = value end
                     job.pos = xyz2pos(b.centerx, b.centery, b.z)
@@ -554,7 +514,7 @@ local screens = {
     zone = {'zones'}, pasture_animals = {'zones'}, location = {'zones', 'locations'}, guildhall = {'zones', 'locations'},
     stockpile = {'stockpiles'}, burrow = {'burrows'}, release = {'burrows'}, things = {'items'},
     kitchen = {'labor', 'kitchen'}, appoint = {'nobles and administrators'},
-    slaughter = {'creatures', 'pets and livestock'}, memorial = {'workshop tasks'},
+    slaughter = {'creatures', 'pets and livestock'}, memorial = {'workshop tasks'}, resume = {'build'},
     pull = {'levers'}, link = {'levers'}, haul = {'trade depot', 'move goods'}, buy = {'trade depot', 'trade'},
     wait = {},
 }
@@ -585,8 +545,9 @@ function actions.look()
         local total, done = room.size * room.size, dug(room)
         local plot = plots_in(room)
         local farmed = plot and plot:getType() == df.building_type.FarmPlot
-        rooms[#rooms + 1] = ('room %d: %dx%d %s, %s, dug %d of %d%s'):format(i, room.size, room.size,
+        rooms[#rooms + 1] = ('room %d: %dx%d %s, %s, dug %d of %d%s%s'):format(i, room.size, room.size,
             done == 0 and 'unexplored ground' or room.soil and 'soil' or 'rock', where(room.x, room.y, room.z), done, total,
+            done < total and not digging_ordered(room) and ', not marked for digging' or '',
             farmed and ', has a farm plot' or '')
         if spot(room, 3) and room.soil and not farm_room then farm_room = i end
     end
@@ -624,10 +585,8 @@ function actions.look()
         for _, b in ipairs(have[key] or {}) do
             if b:getBuildStage() == b:getMaxBuildStage() and #b.jobs < 5 then
                 for _, r in ipairs(recipes(kinds[key])) do
-                    local lack = lacking(r.job)
-                    offer({'make', 'at the ' .. kinds[key].label},
-                          r.name:gsub('_', ' ') .. (lack and (' (needs %s)'):format(lack) or ''), 'make', key, r.name)
-                    options[#options].needs = lack
+                    -- the task list, as the game shows it: what is missing is found out by trying
+                    offer({'make', 'at the ' .. kinds[key].label}, (r.name:gsub('_', ' ')), 'make', key, r.name)
                 end
                 break
             end

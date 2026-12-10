@@ -76,22 +76,37 @@ function actions.channel()
     reply(true, 'marked a 3x3 channel')
 end
 
--- smooth (1) or engrave (2) the stone of a room
-local function surface(number, kind, word)
-    local room, n = state.rooms[tonumber(number)], 0
-    if not room then return reply(false, 'no such room') end
+-- The stone of a room still to be smoothed (1) or, once smooth, engraved (2). Smoothing a smooth wall
+-- would carve it into a fortification.
+local function surfaces(room, kind)
+    local found, done = {}, {}
+    if kind == 2 then
+        for _, e in ipairs(df.global.world.event.engravings) do done[e.pos.x .. ',' .. e.pos.y .. ',' .. e.pos.z] = true end
+    end
     for y = room.y - 1, room.y + room.size do
         for x = room.x - 1, room.x + room.size do
             local a, d = tile(x, y, room.z)
-            if a and not d.hidden and (a.material == df.tiletype_material.STONE or a.material == df.tiletype_material.MINERAL)
-                    and (a.shape == shape.WALL or a.shape == shape.FLOOR) then
-                d.smooth = kind
-                dfhack.maps.getTileBlock(x, y, room.z).flags.designated = true
-                n = n + 1
+            if a and not d.hidden and d.smooth == 0 and (a.material == df.tiletype_material.STONE
+                    or a.material == df.tiletype_material.MINERAL) and (a.shape == shape.WALL or a.shape == shape.FLOOR) then
+                local smooth = a.special == df.tiletype_special.SMOOTH
+                if kind == 1 and not smooth or kind == 2 and smooth and not done[x .. ',' .. y .. ',' .. room.z] then
+                    found[#found + 1] = {x, y, d}
+                end
             end
         end
     end
-    reply(n > 0, n > 0 and ('marked %d tiles to %s'):format(n, word) or 'no stone there')
+    return found
+end
+
+local function surface(number, kind, word)
+    local room = state.rooms[tonumber(number)]
+    if not room then return reply(false, 'no such room') end
+    local found = surfaces(room, kind)
+    for _, t in ipairs(found) do
+        t[3].smooth = kind
+        dfhack.maps.getTileBlock(t[1], t[2], room.z).flags.designated = true
+    end
+    reply(#found > 0, #found > 0 and ('marked %d tiles to %s'):format(#found, word) or 'nothing there to ' .. word)
 end
 function actions.smooth(number) surface(number, 1, 'smooth') end
 function actions.engrave(number) surface(number, 2, 'engrave') end
@@ -214,22 +229,22 @@ return function()  -- what is possible right now
         local used = dfhack.buildings.findAtTile(room.x, room.y, room.z)
         if a and a.shape == shape.FLOOR then
             if not used and not free then free = i end
-            offer({'dig', 'smooth and engrave'}, 'smooth the stone of room ' .. i, 'smooth', i)
-            offer({'dig', 'smooth and engrave'}, 'engrave room ' .. i, 'engrave', i)
+            if #surfaces(room, 1) > 0 then offer({'dig', 'smooth and engrave'}, 'smooth the stone of room ' .. i, 'smooth', i) end
+            if #surfaces(room, 2) > 0 then offer({'dig', 'smooth and engrave'}, 'engrave room ' .. i, 'engrave', i) end
             break
         end
     end
     local water = beside_water() ~= nil
     for _, z_ in ipairs(zones) do
         local label = z_[1]:gsub('_', ' ')
-        if not z_.water or water then offer({'areas', 'zones'}, ('zone: %s, outdoors'):format(label), 'zone', z_[1], 0) end
+        if z_.water and water or not z_.water and spot(nil, z_.size or 3) then offer({'areas', 'zones'}, ('zone: %s, outdoors'):format(label), 'zone', z_[1], 0) end
         if free and not z_.water then
             offer({'areas', 'zones'}, ('zone: %s, in room %d'):format(label, free), 'zone', z_[1], free)
         end
     end
     for _, p in ipairs(piles) do
         local label = p[1]:gsub('_', ' ')
-        offer({'areas', 'stockpiles'}, ('stockpile: %s, outdoors'):format(label), 'stockpile', p[1], 0)
+        if spot(nil, 3) then offer({'areas', 'stockpiles'}, ('stockpile: %s, outdoors'):format(label), 'stockpile', p[1], 0) end
         if free then offer({'areas', 'stockpiles'}, ('stockpile: %s, in room %d'):format(label, free), 'stockpile', p[1], free) end
     end
     if #pastures() > 0 and #loose_animals() > 0 then
