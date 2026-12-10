@@ -19,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import clean
 import fort
 
 STORE = pathlib.Path.home() / ".df-twitch.json"
@@ -158,14 +159,29 @@ def say(config, text):
         print("chat failed:", error, flush=True)
 
 
+GIFTS = pathlib.Path(__file__).resolve().parent / "runs" / "overseer" / "gifts.jsonl"
+NAMING = ("adopt", "namedwarf")  # these put the viewer's name in the game
+REFUSED = "that name cannot be shown on stream"
+
+
 def handle(name, redemptions, act):
     """Try each redemption in the game. Returns (id, FULFILLED or CANCELED which refunds, why)."""
     for redemption, viewer in redemptions:
+        if name in NAMING and clean.bad(viewer, name=True):
+            yield redemption, "CANCELED", REFUSED
+            continue
         try:
             result = act("curve", name, viewer)
         except Exception as error:  # no game running, for instance
             result = {"ok": False, "message": str(error)}
         yield redemption, "FULFILLED" if result["ok"] else "CANCELED", result["message"]
+
+
+def remember(name):
+    """So the fort's story can say what viewers sent: a long run may have had help, or hindrance."""
+    GIFTS.parent.mkdir(parents=True, exist_ok=True)
+    with GIFTS.open("a") as out:
+        out.write(json.dumps({"at": time.time(), "gift": name}) + "\n")
 
 
 def listen(config):
@@ -184,7 +200,10 @@ def listen(config):
                     helix(config, "PATCH", "custom_rewards/redemptions", dict(query, id=redemption),
                           {"status": status})
                     print(name, status, why, flush=True)
-                    say(config, announcement(name, viewers[redemption], status, why))
+                    if status == "FULFILLED":
+                        remember(name)
+                    if why != REFUSED:  # saying who would put the name in chat
+                        say(config, announcement(name, viewers[redemption], status, why))
             except Exception as error:
                 print("twitch error:", error, flush=True)
         time.sleep(15)

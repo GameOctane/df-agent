@@ -19,6 +19,12 @@ COOLDOWN = 2  # turns before the same rule may fire again
 def key(cmd):
     """The name of an offered action, as written in the book. Room numbers differ between forts."""
     verb = cmd[0]
+    if verb in ("location", "guildhall"):
+        return f"{verb} {cmd[1]} {'outdoors' if str(cmd[2]) == '0' else 'room'}"
+    if verb == "burrow":
+        return verb
+    if verb == "memorial":  # for whoever has none yet
+        return verb
     if verb in ("farm", "smooth", "engrave"):
         return f"{verb} {'outdoors' if str(cmd[1]) == '0' else 'room'}"
     if verb in ("build", "zone", "stockpile"):
@@ -107,7 +113,7 @@ def rewrite(book, answer, why, fort_number, day, actions):
 
 def triggered(book, stats, options, fired, turn):
     """Rules whose condition holds and whose action is possible: [(rule, option)]."""
-    available = {key(o["cmd"]): o for o in options}
+    available = {key(o["cmd"]): o for o in options if not o.get("needs")}
     found = []
     for rule in book["rules"]:
         value, name = stats[rule["stat"]], json.dumps(rule, sort_keys=True)
@@ -127,5 +133,5 @@ def next_step(book, history, options):
         if left.get(action, 0) > 0:
             left[action] -= 1
             continue
-        return action, next((o for o in options if key(o["cmd"]) == action), None)
+        return action, next((o for o in options if key(o["cmd"]) == action and not o.get("needs")), None)
     return None, None

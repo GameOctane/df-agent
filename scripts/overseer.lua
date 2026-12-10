@@ -269,8 +269,15 @@ local function tend_farms()
                 end
                 b.plant_id[season - 1] = choice
             end
-            local now = b.plant_id[df.global.cur_season]
             local place = d.subterranean and 'underground' or 'outdoors'
+            for i, plant in ipairs(df.global.world.raws.plants.all) do  -- the overseer's own choice, if it can grow
+                if plant.id == (state.crops or {})[place] and seeds[i] then
+                    for season, flag in ipairs({'SPRING', 'SUMMER', 'AUTUMN', 'WINTER'}) do
+                        if plant.flags[flag] then b.plant_id[season - 1] = i end
+                    end
+                end
+            end
+            local now = b.plant_id[df.global.cur_season]
             report[#report + 1] = ('farm plot %s: %s'):format(place, now >= 0
                 and ('planting ' .. dfhack.df2utf(df.global.world.raws.plants.all[now].name_plural))
                 or 'nothing can be planted here (no seeds that grow here this season)')
@@ -321,9 +328,94 @@ function actions.dig(size, depth)
     reply(true, ('marked room %d for digging'):format(#state.rooms))
 end
 
+-- What a workshop job lacks, as the game's task list shows it. Nil if the things are there.
+local cookable = {MEAT=1,FISH=1,PLANT=1,PLANT_GROWTH=1,CHEESE=1,EGG=1,DRINK=1,GLOB=1,LIQUID_MISC=1,POWDER_MISC=1}
+local liquid = {DRINK=1,LIQUID_MISC=1}
+local function matches(i, want)
+  local t = df.item_type[i:getType()]
+  if want.item_type and want.item_type >= 0 and i:getType() ~= want.item_type then return false end
+  local f1, f2 = want.flags1 or {}, want.flags2 or {}
+  if f1.empty and #dfhack.items.getContainedItems(i) > 0 then return false end
+  if f2.food_storage or want.flags1 and want.flags1.food_storage then
+    if not (t=='BARREL' or t=='TOOL' and i:isFoodStorage()) then return false end end
+  if want.has_tool_use and want.has_tool_use >= 0 and not i:hasToolUse(want.has_tool_use) then return false end
+  local m = dfhack.matinfo.decode(i)
+  if f1.cookable and not (cookable[t] and m and m.material.flags.EDIBLE_COOKED) then return false end
+  if f1.solid and liquid[t] then return false end
+  local rc, mrp = want.reaction_class, want.has_material_reaction_product
+  if rc and rc ~= '' then
+    local ok=false; for _,c in ipairs(m and m.material.reaction_class or {}) do if c.value==rc then ok=true end end
+    if not ok then return false end end
+  if mrp and mrp ~= '' then
+    local ok=false; for _,c in ipairs(m and m.material.reaction_product.id or {}) do if c.value==mrp then ok=true end end
+    if not ok then return false end end
+  return true
+end
+local said={BOULDER='stone',WOOD='wood',PLANT='suitable plant',PLANT_GROWTH='suitable fruit or leaf',GLOB='fat',LIQUID_MISC='liquid'}
+local at_hand  -- the items lying about, gathered once
+local function loose()
+  if not at_hand then
+    at_hand = {}
+    for _,i in ipairs(df.global.world.items.other.IN_PLAY) do
+      if usable(i) and not i.flags.in_job then
+        local x,y,z = dfhack.items.getPosition(i)
+        local d = x and dfhack.maps.getTileFlags(x,y,z)
+        if d and not d.hidden then at_hand[#at_hand+1]=i end
+      end
+    end
+  end
+  return at_hand
+end
+function lacking(job)
+  local missing = {}
+  for _,want in ipairs(job.items) do
+    local found=false
+    for _,i in ipairs(loose()) do if matches(i,want) then found=true break end end
+    if not found then
+      local t = want.item_type and want.item_type>=0 and df.item_type[want.item_type]
+      local f1=want.flags1 or {}
+      missing[#missing+1] = t and (said[t] or t:lower():gsub('_',' ')) or f1.empty and 'empty barrel or pot' or f1.cookable and 'cookable food' or 'materials'
+    end
+  end
+  return #missing>0 and table.concat(missing,', ') or nil
+end
+
+-- What the game's build menu would say is missing, such as "blocks, mechanisms". Nil if it can be placed.
+function needs(k)
+    local ok, filters = pcall(dfhack.buildings.getFiltersByType, {}, k.type, k.subtype, -1)
+    local said = {BLOCKS = 'blocks', BUCKET = 'a bucket', CHAIN = 'a chain', TRAPPARTS = 'mechanisms'}
+    local missing = {}
+    for _, f in ipairs(ok and filters or {}) do
+        local fire = f.flags2 and f.flags2.fire_safe
+        local kind = f.item_type and df.item_type[f.item_type]
+        local have = 0
+        for _, list in ipairs(kind and {df.job_item_vector_id[f.vector_id] or kind}
+                              or (fire and {'BOULDER', 'BLOCKS'} or {'WOOD', 'BOULDER', 'BLOCKS'})) do
+            for _, i in ipairs(df.global.world.items.other[list]) do
+                local ore = list == 'BOULDER' and i:getMaterial() == 0
+                            and df.global.plotinfo.economic_stone[i:getMaterialIndex()] == true
+                local tool = f.has_tool_use and f.has_tool_use >= 0
+                if usable(i) and not i.flags.in_job and not ore and (not tool or i:hasToolUse(f.has_tool_use))
+                   and (list ~= 'BUCKET' or #dfhack.items.getContainedItems(i) == 0) then
+                    have = have + i:getStackSize()
+                end
+            end
+        end
+        if have < (f.quantity and f.quantity > 0 and f.quantity or 1) then
+            local use = f.has_tool_use and f.has_tool_use >= 0 and df.tool_uses[f.has_tool_use]
+            if kind == 'TOOL' and use then kind = words(use):upper() end
+            missing[#missing + 1] = kind and (said[kind] or kind:lower():gsub('_', ' '))
+                or (fire and 'fire-safe building material' or 'building material')
+        end
+    end
+    if #missing > 0 then return table.concat(missing, ', ') end
+end
+
 function actions.build(key, number)
     local k = kinds[key]
     if not k then return reply(false, 'no such building') end
+    local lack = needs(k)  -- as for a player: it cannot be placed without them
+    if lack then return reply(false, 'needs ' .. lack) end
     local width, height = size_of(k)
     local x, y, z = spot(state.rooms[tonumber(number)], math.max(width, height))
     if not x then return reply(false, 'no free space for it there') end
@@ -339,6 +431,8 @@ function actions.make(key, name)
         if b:getBuildStage() == b:getMaxBuildStage() and #b.jobs < 5 then
             for _, r in ipairs(recipes(k)) do
                 if r.name == name then
+                    local lack = lacking(r.job)
+                    if lack then return reply(false, 'needs ' .. lack) end
                     local job = df.job:new()
                     for field, value in pairs(r.job.job_fields) do job[field] = value end
                     job.pos = xyz2pos(b.centerx, b.centery, b.z)
@@ -412,11 +506,15 @@ local function offer(menu, text, ...) options[#options + 1] = {menu = menu, text
 
 -- further groups of actions, each in its own file; each returns a function that offers what is possible
 local more = {}
-for _, name in ipairs({'areas', 'dwarves', 'trade'}) do
+for _, name in ipairs({'areas', 'dwarves', 'trade', 'orders', 'civic'}) do
     local chunk = assert(loadfile(dfhack.getDFPath() .. '/agent/' .. name .. '.lua'))
     more[#more + 1] = chunk({tile = tile, offer = offer, actions = actions, reply = reply, spot = spot,
-        where = where, origin = origin, state = state, diggable = diggable, walkable = walkable})
+        where = where, origin = origin, state = state, diggable = diggable, walkable = walkable,
+        usable = usable, options = options, lacking = lacking,
+        underground = underground, recipes = recipes, kinds = kinds, kind_list = kind_list,
+        save = function() dfhack.persistent.saveSiteData(KEY, state) end})
 end
+local look_around = assert(loadfile(dfhack.getDFPath() .. '/agent/situation.lua'))({origin = origin})
 
 function actions.look()
 
@@ -457,10 +555,17 @@ function actions.look()
         local width, height = size_of(k)
         local size = math.max(width, height)
         if outside[size] == nil then outside[size] = spot(nil, size) ~= nil end
-        if outside[size] then offer({'build', k.group}, ('build: %s, outdoors'):format(k.label), 'build', key, 0) end
+        local lack = needs(k)
+        local note = lack and (' (needs %s)'):format(lack) or ''
+        if outside[size] then
+            offer({'build', k.group}, ('build: %s, outdoors%s'):format(k.label, note), 'build', key, 0)
+            options[#options].needs = lack
+        end
         if inside[size] == nil then inside[size] = room_for(size) or false end
         if inside[size] then
-            offer({'build', k.group}, ('build: %s, in room %d'):format(k.label, inside[size]), 'build', key, inside[size])
+            offer({'build', k.group}, ('build: %s, in room %d%s'):format(k.label, inside[size], note),
+                  'build', key, inside[size])
+            options[#options].needs = lack
         end
     end
     local have = standing()
@@ -468,7 +573,10 @@ function actions.look()
         for _, b in ipairs(have[key] or {}) do
             if b:getBuildStage() == b:getMaxBuildStage() and #b.jobs < 5 then
                 for _, r in ipairs(recipes(kinds[key])) do
-                    offer({'make', 'at the ' .. kinds[key].label}, (r.name:gsub('_', ' ')), 'make', key, r.name)
+                    local lack = lacking(r.job)
+                    offer({'make', 'at the ' .. kinds[key].label},
+                          r.name:gsub('_', ' ') .. (lack and (' (needs %s)'):format(lack) or ''), 'make', key, r.name)
+                    options[#options].needs = lack
                 end
                 break
             end
@@ -505,7 +613,7 @@ function actions.look()
     end
 
     print(json.encode({
-        thirsty = thirsty, hungry = hungry, farms = tend_farms(),
+        thirsty = thirsty, hungry = hungry, farms = tend_farms(), situation = look_around(),
         options = options, rooms = rooms, buildings = built, map = map(),
         stocks = {drink = count('DRINK'), meals = count('FOOD'),
             ['raw food'] = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
