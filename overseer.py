@@ -205,7 +205,22 @@ def done_times(counts, text):
     return f" ({'; '.join(said)})" if said else ""
 
 
-def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=()):
+FOUND = 20  # places in the menus it can hold in mind
+
+
+def remember_where(book, option):
+    """Where in the menus it found what it ordered, as a player remembers the way. Only its own finds."""
+    if not option.get("menu"):
+        return
+    what = re.split(r",? (?:in room \d+|outdoors)| \(", option["text"])[0]
+    found = book.setdefault("found", {})
+    found.pop(what, None)  # the latest goes last
+    found[what] = " > ".join(option["menu"])
+    for old in list(found)[:-FOUND]:
+        del found[old]
+
+
+def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None):
     complaints = ", ".join(f"{n} want {w}" for w, n in (snap["complaints"] or {}).items()) or "none"
     return "\n".join([
         RULES, "",
@@ -224,6 +239,8 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         'Ground level around the start (@). . floor, " shrub, T tree, # wall, ^ slope, ~ water, B building:',
         seen["map"], "",
         "What you ordered lately, and what changed:", *(journal[-6:] or ["nothing yet"]), "",
+        *(["Where you have found things in the menus before:",
+           *(f"- {what}: {way}" for what, way in found.items()), ""] if found else []),
         menu_text(listed, where),
     ])
 
@@ -248,7 +265,7 @@ def branches(options, depth):
 BACKS = 3  # times a turn it may leave a menu, so it cannot go in and out for ever
 
 
-def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None):
+def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None, known=None):
     """Walk down the menu, one question per level, as a player would. Returns (option index, why).
 
     aloud(menu, why) hears each step on the way down, so the stream can follow the thinking."""
@@ -278,7 +295,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
             prompt = (menu_text(listed, path) if chat
-                      else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path))
+                      else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known))
             answer = ask(model, prompt, schema, chat=chat)
             why = english(answer["why"])
             if leave and answer["choice"] == len(listed):
@@ -561,8 +578,11 @@ def main():
                 if not worked:
                     with thinking("its next move"):
                         index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news,
-                                            lambda menu, reason: record(day=day, musing=reason, menu=menu))
+                                            lambda menu, reason: record(day=day, musing=reason, menu=menu), book.get("found"))
                     do("thought" if model else "random", seen["options"][index], why)
+                    if model and not why.startswith("(no usable"):
+                        remember_where(book, seen["options"][index])
+                        save_book(book)
                     asked_for += 1
 
                 for gift in new_gifts(gifts_from):
