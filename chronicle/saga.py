@@ -3,6 +3,7 @@
 The deeds are picked by code from what the game said. The model only tells them; a telling that brings in a
 name, a number or a death the deeds do not hold is thrown away and the plain deeds are printed instead."""
 import json
+import os
 import re
 import subprocess
 import urllib.request
@@ -24,6 +25,23 @@ PLAIN = re.compile(r"have married|has given birth|has adopted|has grown to becom
                    r"strange mood|has created|ghost|stolen")
 WHO = re.compile(r"^([^:,\[\]]{3,40}), ([A-Z][\w' ]+?)(?= cancels|:| has | is |$)")
 ONCE = ("Hunting vermin", "No food available", "Anguished", "Interrupted by", "out of food")
+
+
+def ordinary():
+    """English words, from the game's own word list, so a poetic capital is not taken for an invented name."""
+    words = set("hunger thirst famine winter spring summer autumn feathered second plunder fate saga kin".split())
+    try:
+        text = subprocess.run(["docker", "exec", os.environ.get("DF_NAME", "df-lab"), "cat",
+                               "/opt/df/data/vanilla/vanilla_languages/objects/language_words.txt"],
+                              capture_output=True, text=True, errors="replace", timeout=60, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return words
+    for forms in re.findall(r"\[(?:NOUN|VERB|ADJ|PREFIX):([^\]]+)\]", text):
+        words |= {w.lower() for w in re.findall(r"[A-Za-z]+", forms)}
+    return words
+
+
+ORDINARY = ordinary()
 
 
 def from_game():
@@ -88,7 +106,7 @@ def deeds(said):
             line = named(f"The {who[0]} fought a kea.")
         else:
             continue
-        key = (day // 84 if key in ONCE else 0, key)
+        key = (season(day) if key in ONCE else 0, key)
         if key not in seen:
             seen.add(key)
             out.append((day, line.replace("`", "'")))
@@ -123,8 +141,9 @@ def told(model, name, facts, before):
         except (OSError, ValueError, KeyError):
             return None
         # a capital inside a sentence is a name; numbers must be the record's own
-        names = {w.lower() for w in re.findall(r"(?<=[a-z,;] )[A-Z][a-z]+", text)}
-        wrong = (names | set(re.findall(r"\d+", text))) - allowed
+        # an ordinary word given a capital (Hunger, the Thief) is not a name
+        names = {w.lower() for w in re.findall(r"(?<=[\w,;] )([^\W\d_]+)", text) if w[0].isupper()}
+        wrong = (names - ORDINARY | set(re.findall(r"\d+", text))) - allowed
         if not dead and re.search(r"\b(died|dies|slain|perished|killed|corpse)\b", text, re.I):
             wrong.add("a death")
         if text and not wrong and not clean.bad(text):
