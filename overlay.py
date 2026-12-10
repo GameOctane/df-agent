@@ -109,6 +109,7 @@ def clock(seconds):
 
 
 PAGE_SECONDS = 15
+CHOICE_SECONDS = 10
 
 
 PLAIN = (  # the game's menu words, as a sentence for someone who does not play
@@ -157,24 +158,33 @@ def side(draw, rows, book, dead):
     moves = [r for r in rows if "action" in r]
     pondering = thinking_for()
     heading("THE OVERSEER" + (f"  \u00b7  thinking {pondering}" if pondering else ""))
-    steps = [r for r in rows if "action" in r or "musing" in r]
-    if steps and "musing" in steps[-1]:  # partway down the menus
-        say(f"Looking at: {steps[-1]['menu']}", 17, 2, bold=True)
-        say(f'"{steps[-1]["musing"]}"', 17, 4)
-    elif moves:
-        last = moves[-1]
-        if last.get("first"):
-            say("FIRST TIME EVER", 13, 1, RED, True)
-        say(plain_action(last["action"]), 17, 3, bold=True)
-        why = {"procedure": "A step from its own rulebook.",
-               "rule": f"Its own rule: do this when {last['why'].replace(' below ', ' is below ').replace(' above ', ' is above ')}."}
-        say(why.get(last["who"], f'"{last["why"]}"'), 17, 4)
+    def last_move():
+        steps = [r for r in rows if "action" in r or "musing" in r]
+        if steps and "musing" in steps[-1]:  # partway down the menus
+            say(f"Looking at: {steps[-1]['menu']}", 17, 2, bold=True)
+            say(f'"{steps[-1]["musing"]}"', 17, 4)
+        elif moves:
+            last = moves[-1]
+            if last.get("first"):
+                say("FIRST TIME EVER", 13, 1, RED, True)
+            say(plain_action(last["action"]), 17, 3, bold=True)
+            why = {"procedure": "A step from its own rulebook.",
+                   "rule": f"Its own rule: do this when {last['why'].replace(' below ', ' is below ').replace(' above ', ' is above ')}."}
+            say(why.get(last["who"], f'"{last["why"]}"'), 17, 4)
+        else:
+            say("Thinking about its first move...", 16, 2, FADED)
+
+    choices = weighing()  # while the game is still, take turns with the last move: same space, none of the fort hidden
+    if choices and int(time.time() // CHOICE_SECONDS) % 2:
+        top, real = y, draw
+        draw = ImageDraw.Draw(Image.new("RGB", (1280, 720)))  # measure the other view, so nothing below jumps
+        last_move()
+        bottom, y, draw = y, top, real
+        say("Now choosing between:", 17, 1, bold=True)
+        say(", ".join(c.split(" (")[0] for c in choices[:12]) + (", ..." if len(choices) > 12 else ""), 17, 4)
+        y = max(y, bottom)
     else:
-        say("Thinking about its first move...", 16, 2, FADED)
-    choices = weighing()  # something to read while the game is still; here, so it hides none of the fort
-    if choices:
-        say("Now choosing between: " + ", ".join(c.split(" (")[0] for c in choices[:12])
-            + (", ..." if len(choices) > 12 else ""), 13, 3, FADED)
+        last_move()
     y += 10
     heading(f"ITS RULEBOOK  \u00b7  version {book['version']}")
     own = sum(r["who"] in ("procedure", "rule") for r in moves)
