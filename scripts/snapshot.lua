@@ -12,10 +12,12 @@ end
 -- Count usable items of one kind (a stack of 5 drinks counts as 5).
 local function count(kind)
     local n = 0
+    local plant = kind == 'PLANT' or kind == 'PLANT_GROWTH'  -- most leaves and grains cannot be eaten
     for _, item in ipairs(df.global.world.items.other[kind]) do
         local f = item.flags
         if not (f.rotten or f.trader or f.forbid or f.dump or f.garbage_collect
-                or f.removed or f.hostile) then
+                or f.removed or f.hostile)
+           and (not plant or dfhack.matinfo.decode(item).material.flags.EDIBLE_RAW) then
             n = n + item:getStackSize()
         end
     end
@@ -90,7 +92,7 @@ print(json.encode({
     population = #citizens, idle = idle, empty_barrels = empty_barrels,
     drink = count('DRINK'), meals = count('FOOD'),
     raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
-               + count('EGG') + count('PLANT_GROWTH'),
+               + count('PLANT_GROWTH'),
     threats = threats, dead = dead,
     events = events, last_report = last,
 }, {pretty = false}))

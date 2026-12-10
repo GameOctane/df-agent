@@ -161,7 +161,8 @@ end
 local function count(kind)
     local n = 0
     for _, item in ipairs(df.global.world.items.other[kind]) do
-        if usable(item) then n = n + item:getStackSize() end
+        local plant = kind == 'PLANT' or kind == 'PLANT_GROWTH'  -- most leaves and grains cannot be eaten
+        if usable(item) and (not plant or dfhack.matinfo.decode(item).material.flags.EDIBLE_RAW) then n = n + item:getStackSize() end
     end
     return n
 end
@@ -508,7 +509,7 @@ function actions.look()
         options = options, rooms = rooms, buildings = built, map = map(),
         stocks = {drink = count('DRINK'), meals = count('FOOD'),
             ['raw food'] = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
-                           + count('EGG') + count('PLANT_GROWTH'),
+                           + count('PLANT_GROWTH'),
             logs = count('WOOD'), seeds = count('SEEDS'), ['empty barrels'] = empty_barrels,
             beds = count('BED'), tables = count('TABLE'), chairs = count('CHAIR'), doors = count('DOOR')},
     }, {pretty = false}))
