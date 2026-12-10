@@ -245,6 +245,9 @@ def branches(options, depth):
     return menus, leaves
 
 
+BACKS = 3  # times a turn it may leave a menu, so it cannot go in and out for ever
+
+
 def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None):
     """Walk down the menu, one question per level, as a player would. Returns (option index, why).
 
@@ -253,13 +256,15 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
         return random.randrange(len(seen["options"])), "picked at random"
     inside, path, why = list(range(len(seen["options"]))), [], ""
     chat = []  # one conversation down the menus
+    above, backs = [], 0  # the menus passed through, to leave one as a player does with Escape
     try:
         while True:
             menus, leaves = branches([seen["options"][i] for i in inside], len(path))
             # a menu holding a single action is that action
             entries = [(name, [inside[i] for i in found]) for name, found in menus.items()]
             entries += [(seen["options"][inside[i]]["text"], [inside[i]]) for i in leaves]
-            if len(entries) == 1:
+            leave = bool(above) and backs < BACKS
+            if len(entries) == 1 and not leave:
                 if len(entries[0][1]) == 1:
                     return entries[0][1][0], why
                 path.append(entries[0][0])
@@ -267,17 +272,25 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 continue
             listed = [name + (f" ({len(found)} choices)" if len(found) > 1 else done_times(seen.get("counts", {}), name))
                       for name, found in entries]
+            listed += ["go back"] if leave else []
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
                 "why": {"type": "string", "maxLength": 160},
-                "choice": {"type": "integer", "enum": list(range(1, len(entries) + 1))}}}
+                "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
             prompt = (menu_text(listed, path) if chat
                       else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path))
             answer = ask(model, prompt, schema, chat=chat)
-            name, found = entries[answer["choice"] - 1]
             why = english(answer["why"])
+            if leave and answer["choice"] == len(listed):
+                inside, path = above.pop()
+                backs += 1
+                if aloud:
+                    aloud("the menu before", why)
+                continue
+            name, found = entries[answer["choice"] - 1]
             if len(found) == 1:
                 return found[0], why
+            above.append((inside, list(path)))
             path.append(name)
             inside = found
             if aloud:
