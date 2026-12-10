@@ -351,7 +351,7 @@ local function matches(i, want)
     if not ok then return false end end
   return true
 end
-local said={BOULDER='stone',WOOD='wood',PLANT='suitable plant',PLANT_GROWTH='suitable fruit or leaf',GLOB='fat',LIQUID_MISC='liquid'}
+local said={BOULDER='stone',WOOD='logs',PLANT='suitable plant',PLANT_GROWTH='suitable fruit or leaf',GLOB='fat',LIQUID_MISC='liquid'}
 local at_hand  -- the items lying about, gathered once
 local function loose()
   if not at_hand then
@@ -377,7 +377,9 @@ function lacking(job)
       missing[#missing+1] = t and (said[t] or t:lower():gsub('_',' ')) or f1.empty and 'empty barrel or pot' or f1.cookable and 'cookable food' or 'materials'
     end
   end
-  return #missing>0 and table.concat(missing,', ') or nil
+  local once, list = {}, {}  -- each thing named once
+  for _,m_ in ipairs(missing) do if not once[m_] then once[m_] = true list[#list+1] = m_ end end
+  return #list>0 and table.concat(list,', ') or nil
 end
 
 -- What the game's build menu would say is missing, such as "blocks, mechanisms". Nil if it can be placed.
