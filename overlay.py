@@ -145,16 +145,29 @@ def grouped(choices):
 
 # x, y, width, height of the strip under THE OVERSEER where the jobs scroll by
 TICKER = (PANEL[0] + 22, PANEL[1] + 46, PANEL[2] - PANEL[0] - 44, 24)
-TICKER_FILE = "/tmp/ticker.txt"  # in the game's container, where the picture is made
-TICKER_SPEED = 45  # pixels a second
+TICKER_FILE = fort.ROOT / "runs" / "ticker.txt"
+TICKER_STEP = 2  # pixels each picture, so it moves evenly
 
 
-def tick_jobs(snap):
-    """Hand the video the words to scroll. Written whole then renamed: it is read for every picture."""
-    words = "   \u00b7   ".join(fort.jobs(snap)) or " "
-    subprocess.run(["docker", "exec", "-i", fort.NAME, "sh", "-c",
-                    f"cat > {TICKER_FILE}.new && mv {TICKER_FILE}.new {TICKER_FILE}"],
-                   input=words, text=True, check=True, timeout=30)
+def tick_jobs(snap=None):
+    """Hand the video the words to scroll, none without a fort. Written whole then renamed: read for every picture."""
+    words = "   \u00b7   ".join(fort.jobs(snap or {})) or " "
+    TICKER_FILE.parent.mkdir(parents=True, exist_ok=True)
+    new = TICKER_FILE.with_suffix(".new")
+    new.write_text(words)
+    new.replace(TICKER_FILE)
+
+
+def ticker():
+    """The scrolling strip, drawn as the stream is encoded: that has a steady clock, while the fort's
+    pictures arrive in bursts."""
+    x, y, width, height = TICKER
+    return ("[2:v]split[all][under];"
+            f"[under]crop={width}:{height}:{x}:{y},"
+            f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf:textfile={TICKER_FILE}:"
+            f"reload=1:expansion=none:fontsize=14:fontcolor=0x%02x%02x%02x:" % INK[:3] +
+            f"x='w-mod(n*{TICKER_STEP},w+tw)':y=4[strip];"
+            f"[all][strip]overlay={x}:{y},format=yuv420p[video]")
 
 
 def side(draw, rows, book, dead, doing=None):
@@ -463,12 +476,7 @@ def filters():
     left, top, width, height = GAME
     return (f"[0:v]crop={width // 2}:{height // 2}:{800 - width // 4}:{600 - height // 4},"
             f"scale={width}:{height}:flags=neighbor,pad=1280:720:{left}:{top}[fort];"
-            "[fort][1:v]overlay=0:0,split[all][under];"
-            f"[under]crop={TICKER[2]}:{TICKER[3]}:{TICKER[0]}:{TICKER[1]},"
-            f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf:textfile={TICKER_FILE}:"
-            f"reload=1:expansion=none:fontsize=14:fontcolor=0x%02x%02x%02x:" % INK[:3] +
-            f"x='w-mod(t*{TICKER_SPEED},w+tw)':y=4[strip];"
-            f"[all][strip]overlay={TICKER[0]}:{TICKER[1]},format=yuv420p")
+            "[fort][1:v]overlay=0:0,format=yuv420p")
 
 
 def soundtrack():
@@ -733,6 +741,7 @@ def watch_fort(speaker, stop):
                 raise ValueError("no fort loaded")
             surround = update(fort_number())
         except Exception:  # no game, or everyone in it is dead
+            tick_jobs()
             latest[0] = card(speaker.caption)
             stop.wait(1)
             continue
@@ -768,6 +777,7 @@ def watch_fort(speaker, stop):
         # killing "docker exec" does not stop the ffmpeg inside the container
         subprocess.run(["docker", "exec", fort.NAME, "pkill", "-f", "x11grab"], check=False, capture_output=True)
         if not stop.is_set():
+            tick_jobs()
             latest[0] = card(speaker.caption)
 
 
@@ -811,6 +821,7 @@ def main():
         out.parent.mkdir(parents=True, exist_ok=True)
         target = ["-t", str(seconds), "-f", "mp4", str(out)]
     latest[0] = card()
+    tick_jobs()  # the file must be there before the encoder starts
     speaker = voice.Speaker(log_rows)
     # the music ducks whenever the voice speaks
     mix = ("[1:a]aresample=44100,asplit[say][key];[0:a]volume=0.25[music];"
@@ -824,7 +835,7 @@ def main():
                                "-f", "s16le", "-ar", str(voice.RATE), "-ac", "1", "-i", str(speaker.pipe),
                                "-thread_queue_size", "64", "-probesize", "32", "-analyzeduration", "0",
                                "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", "1280x720", "-framerate", "30", "-i", "-",
-                               "-filter_complex", mix, "-map", "2:v", "-map", "[sound]",
+                               "-filter_complex", mix + ";" + ticker(), "-map", "[video]", "-map", "[sound]",
                                "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-b:v", "2500k",
                                "-maxrate", "2500k", "-bufsize", "5000k", "-g", "60", "-keyint_min", "60",
                                "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
