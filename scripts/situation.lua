@@ -18,7 +18,8 @@ end
 local function bump(t,k,n) t[k] = (t[k] or 0) + (n or 1) end
 -- the loose goods that get used up and come in kinds, so are worth naming; food and drink have their own lines
 local named = {seeds=true, wood=true, bar=true, blocks=true, boulder=true, cloth=true, thread=true,
-  ['skin tanned']=true, rough=true, egg=true, glob=true, ['powder misc']=true, ['liquid misc']=true, ['fish raw']=true, ammo=true}
+  ['skin tanned']=true, rough=true, egg=true, glob=true, ['powder misc']=true, ['liquid misc']=true, ['fish raw']=true, ammo=true,
+  ['body parts']=true, remains=true}  -- bone, shell, horn, wool and hair: what crafts are made from
 -- " [granite 4, chert 2, 3 other kinds 5]"
 local function by_name(t)
   local keys = {} for k in pairs(t) do keys[#keys+1] = k end
@@ -131,7 +132,8 @@ for _,i in ipairs(W.items.other.IN_PLAY) do
     elseif not (f.in_inventory and dfhack.items.getHolderUnit(i)) then
       local t = df.item_type[i:getType()]
       if t == 'WEAPON' or t == 'TOOL' then t = i.subtype.name else t = t:lower():gsub('_',' ') end
-      if t ~= 'corpse' and t ~= 'corpsepiece' and t ~= 'remains' then
+      if t == 'corpsepiece' then t = 'body parts' end
+      if t ~= 'corpse' then  -- whole bodies are told above
         bump(stock, t, i:getStackSize())
         local plant = t == 'plant' or t == 'plant growth'
         if plant or named[t] then
