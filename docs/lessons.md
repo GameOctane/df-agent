@@ -60,4 +60,6 @@ fort and short throwaway tests, so read them as leads rather than proof.
 
 - Work orders: the game never approved one in tests, so they were taken off the menu.
 - Visitor petitions and talks with the outpost liaison.
-- A first year-end review and chronicle chapter with the real model, on the live fort.
+
+The first year-end review and chronicle chapter ran on the live fort and published on their own:
+[Fort 1, year 1](memorials/fort-001-year-1.md).
