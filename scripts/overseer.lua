@@ -174,11 +174,23 @@ local function usable(item)
                 or f.hostile or f.in_building or f.construction)
 end
 
-local function count(kind)
+-- An item's name as the stocks list shows it: "dwarven rum", "plump helmet". Males and females as one.
+local function kind_name(item)
+    return (dfhack.df2utf(dfhack.items.getDescription(item, 1)):gsub('%s*%[%d+%]', ''):gsub(', ♀', ''):gsub(', ♂', ''))
+end
+
+-- names, if given, collects how many of each kind went into the total
+local function count(kind, names)
     local n = 0
     for _, item in ipairs(df.global.world.items.other[kind]) do
         local plant = kind == 'PLANT' or kind == 'PLANT_GROWTH'  -- most leaves and grains cannot be eaten
-        if usable(item) and (not plant or dfhack.matinfo.decode(item).material.flags.EDIBLE_RAW) then n = n + item:getStackSize() end
+        if usable(item) and (not plant or dfhack.matinfo.decode(item).material.flags.EDIBLE_RAW) then
+            n = n + item:getStackSize()
+            if names then
+                local what = kind_name(item)
+                names[what] = (names[what] or 0) + item:getStackSize()
+            end
+        end
     end
     return n
 end
@@ -527,7 +539,7 @@ for _, name in ipairs({'areas', 'dwarves', 'trade', 'orders', 'civic'}) do
         underground = underground, recipes = recipes, kinds = kinds, kind_list = kind_list,
         save = function() dfhack.persistent.saveSiteData(KEY, state) end})
 end
-local look_around = assert(loadfile(dfhack.getDFPath() .. '/agent/situation.lua'))({origin = origin})
+local look_around = assert(loadfile(dfhack.getDFPath() .. '/agent/situation.lua'))({origin = origin, kind_name = kind_name})
 
 -- Where the game itself keeps each thing: its toolbar and information screens, by their own names.
 local screens = {
@@ -646,12 +658,16 @@ function actions.look()
     end
 
     for _, o in ipairs(options) do o.menu = as_in_game(o) end
+    local drinks, foods = {}, {}
+    local drink, meals, raw_food = count('DRINK', drinks), count('FOOD', foods), 0
+    for _, kind in ipairs{'MEAT', 'FISH', 'PLANT', 'CHEESE', 'PLANT_GROWTH'} do
+        raw_food = raw_food + count(kind, foods)
+    end
     print(json.encode({
         thirsty = thirsty, hungry = hungry, farms = tend_farms(), situation = look_around(),
         options = options, rooms = rooms, buildings = built, map = map(),
-        stocks = {drink = count('DRINK'), meals = count('FOOD'),
-            ['raw food'] = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
-                           + count('PLANT_GROWTH'),
+        named = {drink = drinks, food = foods},
+        stocks = {drink = drink, meals = meals, ['raw food'] = raw_food,
             logs = count('WOOD'), seeds = count('SEEDS'), ['empty barrels'] = empty_barrels,
             beds = count('BED'), tables = count('TABLE'), chairs = count('CHAIR'), doors = count('DOOR')},
     }, {pretty = false}))

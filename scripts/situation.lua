@@ -16,6 +16,21 @@ local function counts(t)
   return #r > 0 and table.concat(r, ', ') or 'none'
 end
 local function bump(t,k,n) t[k] = (t[k] or 0) + (n or 1) end
+-- the loose goods that get used up and come in kinds, so are worth naming; food and drink have their own lines
+local named = {seeds=true, wood=true, bar=true, blocks=true, boulder=true, cloth=true, thread=true,
+  ['skin tanned']=true, rough=true, egg=true, glob=true, ['powder misc']=true, ['liquid misc']=true, ['fish raw']=true, ammo=true}
+-- " [granite 4, chert 2, 3 other kinds 5]"
+local function by_name(t)
+  local keys = {} for k in pairs(t) do keys[#keys+1] = k end
+  table.sort(keys, function(a,b) return t[a] > t[b] or t[a] == t[b] and a < b end)
+  local r, rest = {}, 0
+  local most = #keys == 5 and 5 or 4  -- one left over is shorter named than summed
+  for i,k in ipairs(keys) do
+    if i <= most then r[#r+1] = k..' '..t[k] else rest = rest + t[k] end
+  end
+  if #keys > most then r[#r+1] = (#keys-most)..' other kinds '..rest end
+  return ' ['..table.concat(r, ', ')..']'
+end
 
 return function()
 local W = df.global.world
@@ -105,7 +120,7 @@ for _,i in ipairs(W.items.other.ANY_CORPSE) do
 end
 if next(bodies) then line('Lying unburied: '..counts(bodies)..'.') end
 
-local stock, forbid, rot = {}, 0, 0
+local stock, kinds, inedible, forbid, rot = {}, {}, {}, 0, 0
 for _,i in ipairs(W.items.other.IN_PLAY) do
   local f = i.flags
   local x,y,z = dfhack.items.getPosition(i)
@@ -116,9 +131,20 @@ for _,i in ipairs(W.items.other.IN_PLAY) do
     elseif not (f.in_inventory and dfhack.items.getHolderUnit(i)) then
       local t = df.item_type[i:getType()]
       if t == 'WEAPON' or t == 'TOOL' then t = i.subtype.name else t = t:lower():gsub('_',' ') end
-      if t ~= 'corpse' and t ~= 'corpsepiece' and t ~= 'remains' then bump(stock, t, i:getStackSize()) end
+      if t ~= 'corpse' and t ~= 'corpsepiece' and t ~= 'remains' then
+        bump(stock, t, i:getStackSize())
+        local plant = t == 'plant' or t == 'plant growth'
+        if plant or named[t] then
+          kinds[t] = kinds[t] or {}
+          bump(kinds[t], env.kind_name(i), i:getStackSize())
+          if plant and not dfhack.matinfo.decode(i).material.flags.EDIBLE_RAW then inedible[t] = true end
+        end
+      end
     end
   end
+end
+for t,k in pairs(kinds) do
+  if named[t] or inedible[t] then stock[t..by_name(k)], stock[t] = stock[t], nil end
 end
 line('All loose goods: '..counts(stock)..('. Forbidden: %d. Rotten: %d.'):format(forbid, rot))
 

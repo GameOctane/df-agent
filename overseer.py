@@ -196,7 +196,17 @@ def english(text):
     return text
 
 
-def food_and_drink(seen, before, drinks=None):
+def by_name(items, most=8):
+    """ "  [name 40, name 20]", the biggest first; the rest summed, so a long list stays short."""
+    found = sorted((items or {}).items(), key=lambda x: (-x[1], x[0]))
+    most += len(found) == most + 1  # one left over is shorter named than summed
+    named = [f"{name} {n}" for name, n in found[:most]]
+    if found[most:]:
+        named.append(f"{len(found) - most} other kinds {sum(n for _, n in found[most:])}")
+    return f"  [{', '.join(named)}]" if named else ""
+
+
+def food_and_drink(seen, before):
     """The two supplies that kill, with which way they are going."""
     def line(label, key_names):
         now = sum(seen["stocks"][k] for k in key_names)
@@ -207,8 +217,9 @@ def food_and_drink(seen, before, drinks=None):
             text += f"  (was {sum(before['stocks'][k] for k in key_names)} last turn)"
         return text
 
-    named = ", ".join(f"{name} {n}" for name, n in sorted((drinks or {}).items(), key=lambda d: -d[1]))
-    return ["Food and drink:", line("Drink", ["drink"]) + (f"  [{named}]" if named else ""), line("Food", ["meals", "raw food"]),
+    named = seen.get("named") or {}
+    return ["Food and drink:", line("Drink", ["drink"]) + by_name(named.get("drink")),
+            line("Food", ["meals", "raw food"]) + by_name(named.get("food")),
             f"Thirsty dwarves: {seen.get('thirsty', 0)}. Hungry dwarves: {seen.get('hungry', 0)}."]
 
 
@@ -242,7 +253,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
         f"Day {day}. Dwarves alive: {snap['population']}, idle: {snap['idle']}. "
         f"Dead: {len(fort.as_list(snap['dead']))}.",
-        *food_and_drink(seen, before, snap.get("drinks")),
+        *food_and_drink(seen, before),
         "What your dwarves are doing now: " + (", ".join(fort.jobs(snap)) or "unknown"),
         f"Complaints: {complaints}. Unhappy dwarves: {snap.get('unhappy', 0)}.",
         "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
