@@ -58,6 +58,30 @@ def from_game():
     return [(int(d), t) for d, t in re.findall(r"@(\d+)\|([^\n\x1b]+)", out)]
 
 
+def folk():
+    """[(name, "name, trade: details")] of the fort's dwarves, living and dead. [] on any trouble."""
+    try:
+        out = subprocess.run([str(ROOT / "df.sh"), "run", "lua", "-f", "/opt/df/agent/folk.lua"],
+                             capture_output=True, text=True, errors="replace", timeout=60, check=True).stdout
+        found = []
+        for name, trade, details in re.findall(r"@([^|\n\x1b]+)\|([^|\n\x1b]*)\|([^\n\x1b]*)", out):
+            # the fact check allows the telling any word it was given, so no numbers are given
+            details = [d for d in details.split("; ") if d and not re.search(r"\d", d)
+                       and not NUMBER_WORDS & set(re.findall(r"[a-z]+", d.lower()))]
+            if details and not clean.bad(f"{name} {' '.join(details)}"):
+                name = name.replace("`", "'")  # as in the deeds
+                found.append((name, f"{name}, {trade}: {'; '.join(details)}."))
+        return found
+    except Exception:  # the saga is told with or without them
+        return []
+
+
+def cast(people, facts, most):
+    """Those the deeds name; a few others if they name none."""
+    named = [line for name, line in people if any(name in f for f in facts)]
+    return named[:most] or [line for _, line in people[:3]]
+
+
 def plainly(text):
     """A cancelled job, as a sentence."""
     m = re.match(r"(.+?), ([^,]+?) cancels (.+?): (.+)\.$", text)
@@ -130,7 +154,7 @@ def about_dwarves(text, facts):
                     if not creatures & set(re.findall(r"\w+", s.lower())))
 
 
-def told(model, name, facts, before):
+def told(model, name, facts, before, people=()):
     """The season's tale, or None if the model would not keep to the facts."""
     prompt = (
         "You are the chronicler of a dwarf fortress called Egenber, telling its saga aloud. Tell this season as an "
@@ -138,6 +162,8 @@ def told(model, name, facts, before):
         "with a bird is a legend. Use every deed below, in order. You may describe weather, mood and courage, but "
         "invent no events, no deaths, no names and no numbers. A kea is a thieving mountain parrot.\n\n"
         + (f"Last season ended: {before}\n\n" if before else "")
+        + ("What is known of some of the dwarves. These are not deeds: use only what fits the deeds, and invent "
+           "nothing from them.\n" + "".join(f"- {p}\n" for p in people) + "\n" if people else "")
         + f"The deeds of {name}:\n" + "\n".join(f"- {f}" for f in facts) + "\n\nThe tale:")
     allowed = {w.lower() for w in re.findall(r"\d+|[^\W\d_]+", prompt + " " + " ".join(SEASONS))} | {"i"}
     dead = any(re.search(r"struck down|has been found|died", f) for f in facts)
@@ -173,12 +199,15 @@ def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=()):
     all_deeds = [(d, f) for d, f in all_deeds if not year or (year - 1) * 336 <= d < year * 336]
     lines = [f"# The Saga of Egenber: Fort {number}" + (f", Year {year}" if year else ""), "",
              "*Told by the model. The record under each telling is what happened.*", ""]
+    people = folk()
+    if people and all_deeds:
+        lines += ["## The dwarves", ""] + [f"- {p}" for p in cast(people, [f for _, f in all_deeds], 10)] + [""]
     before = ""
     for s in sorted({season(d) for d, _ in all_deeds}):
         tick()
         name = "the return of spring" if year and s == year * 4 else f"{SEASONS[s % 4]} of year {s // 4 + 1}"
         facts = [f for d, f in all_deeds if season(d) == s][:30]
-        tale = told(model, name, facts, before) if model else None
+        tale = told(model, name, facts, before, cast(people, facts, 6)) if model else None
         lines += [f"## {name[0].upper() + name[1:]}", "", tale or "\n".join(f"- {f}" for f in facts), ""]
         for day, thought in quotes:
             if season(day) == s:
