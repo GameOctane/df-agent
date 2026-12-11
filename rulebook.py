@@ -13,7 +13,7 @@ STATS = ["drink", "food", "logs", "seeds", "empty barrels", "beds", "thirsty", "
          "population", "dead", "threats", "unhappy", "day"]
 # stats whose short name could mislead: what is really counted
 MEANS = {"beds": "beds not yet placed", "unhappy": "dwarves whose mood is Miserable or Unhappy"}
-UNPLACED = {"tables": "tables not yet placed", "chairs": "chairs not yet placed", "doors": "doors not yet placed"}
+UNPLACED = {"thrones": "thrones not yet placed", "tables": "tables not yet placed", "doors": "doors not yet placed"}
 
 
 def said(stat):
