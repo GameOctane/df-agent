@@ -107,6 +107,57 @@ local function screen_tallies()
   return out
 end
 
+-- The lines a dwarf's Health > Status tab writes, for the troubles read off it in DF 53.17 by setting each
+-- on a test dwarf. A scar, a bruise or being drunk reads "No health problems" there, so none is "hurt".
+local function health(u)
+  local said = {}
+  local function add(s) said[#said+1] = s end
+  local bleeding = 0
+  for _,w in ipairs(u.body.wounds) do
+    for _,p in ipairs(w.parts) do bleeding = bleeding + math.max(p.bleeding, 0) end
+  end
+  if bleeding >= 10 then add('Heavy bleeding') elseif bleeding > 0 then add('Bleeding') end
+  if u.body.blood_max > 0 and u.body.blood_count * 100 // u.body.blood_max < 50 then add('Faint') end
+  if u.counters.pain >= 100 then add('Extreme pain') end
+  if u.counters.winded > 0 then add('Winded') end
+  local c, s = u.counters2, u.status2
+  if c.paralysis >= 100 then add('Paralyzed') end
+  if c.fever >= 100 then add('Serious fever') end
+  if c.exhaustion >= 6000 then add('Exhausted') elseif c.exhaustion >= 4000 then add('Over-exerted') end
+  if s.limbs_stand_count < s.limbs_stand_max then add('Ability to stand lost') end
+  if s.limbs_grasp_count < s.limbs_grasp_max then
+    add(s.limbs_grasp_count == 0 and 'Ability to grasp lost' or 'Ability to grasp somewhat impaired')
+  end
+  return said
+end
+
+-- What the top of a dwarf's Overview tab says in a mood, by mood_type number. 0-4 are the strange moods,
+-- 5-7 insanity, 9 shock. (8 is a baby's own "mood" and says nothing.)
+local mood_says = {[0]='Has the aspect of one fey!', 'Peculiarly secretive...', 'Possessed by unknown forces!',
+  'Brooding darkly...', 'Has a horrible fell look!', 'Stricken by melancholy...', 'Running around babbling!',
+  'In a berserk rage!', [9]='Staring off into space...'}
+
+-- the fort's own who have lost their minds: no longer citizens, still walking about under their names
+local function insane()
+  local found = {}
+  for _,u in ipairs(df.global.world.units.active) do
+    if u.mood >= 5 and u.mood <= 7 and u_.isAlive(u) and not u_.isHidden(u) and u_.isOwnGroup(u) then
+      found[#found+1] = u
+    end
+  end
+  return found
+end
+
+-- the zones menu's names
+local zone_names = {MeetingHall='Meeting Area', Bedroom='Bedroom', DiningHall='Dining Hall', Pen='Pen/Pasture',
+  Pond='Pit/Pond', WaterSource='Water Source', Dungeon='Dungeon', FishingArea='Fishing', SandCollection='Sand',
+  Office='Office', Dormitory='Dormitory', Barracks='Barracks', ArcheryRange='Archery Range', Dump='Garbage Dump',
+  AnimalTraining='Animal Training', Tomb='Tomb', PlantGathering='Gather Fruit', ClayCollection='Clay'}
+
+local function job_name(job)  -- a job ordered without a material has none to name
+  return (dfhack.job.getName(job):gsub('[Uu]nknown material ', ''))
+end
+
 -- What clicking a well says. The game calls it operational with water three deep or more under it.
 local function well_works(b)
   for z = b.z-1, 0, -1 do
@@ -178,6 +229,7 @@ local month = df.global.cur_year_tick // 33600
 local season = ({'spring','summer','autumn','winter'})[df.global.cur_season+1]
 line(('Date: %s %s, year %d.'):format(({'early','mid','late'})[month%3+1], season, df.global.cur_year))
 
+local read_thoughts, thought = pcall(function() return assert(loadfile(dfhack.getDFPath()..'/agent/thoughts.lua'))() end)
 local small = #u_.getCitizens() <= 10
 local doing = {}
 for _,u in ipairs(u_.getCitizens()) do
@@ -186,12 +238,10 @@ for _,u in ipairs(u_.getCitizens()) do
   if c.thirst_timer >= 25000 then state[#state+1]='thirsty' end
   if c.hunger_timer >= 50000 then state[#state+1]='hungry' end
   if c.sleepiness_timer >= 57600 then state[#state+1]='drowsy' end
-  if #u.body.wounds > 0 then state[#state+1]='hurt' end
-  -- babies and children have a "mood" of their own in the game's data; it is not a strange mood
-  if u.mood >= 0 and u.mood ~= df.mood_type.Baby and u.mood ~= df.mood_type.Child then
-    state[#state+1]='strange mood: '..df.mood_type[u.mood]
-  end
-  local job = u.job.current_job and dfhack.job.getName(u.job.current_job) or 'no job'
+  local fine, troubles = pcall(health, u)
+  if fine then for _,s in ipairs(troubles) do state[#state+1]=s end end
+  if mood_says[u.mood] then state[#state+1] = mood_says[u.mood] end
+  local job = u.job.current_job and job_name(u.job.current_job) or 'no job'
   if small then
     line(('Dwarf %s (%s): %s%s'):format(short(u), u_.getProfessionName(u), job,
       #state > 0 and '; '..table.concat(state, ', ') or ''))
@@ -201,6 +251,17 @@ for _,u in ipairs(u_.getCitizens()) do
   end
 end
 if not small then line('Dwarves are: '..counts(doing)..'.') end
+local young = {}
+for _,u in ipairs(u_.getCitizens()) do
+  if u_.isBaby(u) or u_.isChild(u) then bump(young, dfhack.df2utf(u_.getProfessionName(u))) end
+end
+if next(young) then line(('Of your %d dwarves: %s.'):format(#u_.getCitizens(), counts(young))) end
+local mad_ok, mad = pcall(insane)
+if mad_ok then
+  for _,u in ipairs(mad) do
+    line(('Dwarf %s (%s): %s'):format(short(u), dfhack.df2utf(u_.getProfessionName(u)), mood_says[u.mood]))
+  end
+end
 local read, tallies = pcall(screen_tallies)  -- any trouble leaves these lines out, never the whole look
 if read then for _,s in ipairs(tallies) do line(s) end end
 for _,look in ipairs({wells, grazers, worn}) do
@@ -241,7 +302,8 @@ if #ghosts > 0 then line('Ghosts haunting: '..#ghosts..' ('..table.concat(ghosts
 
 local tame, wild = {}, {}
 for _,u in ipairs(W.units.active) do
-  if u_.isAlive(u) and not u_.isHidden(u) and not u_.isCitizen(u) and not u.flags3.ghostly then
+  local mad_one = u.mood >= 5 and u.mood <= 7 and u_.isOwnGroup(u)  -- told above, by name
+  if u_.isAlive(u) and not u_.isHidden(u) and not u_.isCitizen(u) and not u.flags3.ghostly and not mad_one then
     local race = u_.getRaceReadableName(u):lower()
     if u_.isTame(u) and u_.isFortControlled(u) then bump(tame, race) else bump(wild, race) end
   end
@@ -327,7 +389,7 @@ local waiting, idle_jobs, susp = {}, {}, {}
 local l = W.jobs.list.next
 while l do
   local j = l.item
-  if j.flags.suspend then bump(susp, dfhack.job.getName(j):lower())
+  if j.flags.suspend then bump(susp, job_name(j):lower())
   elseif not dfhack.job.getWorker(j) then bump(waiting, df.job_type.attrs[j.job_type].caption or df.job_type[j.job_type]) end
   l = l.next
 end
@@ -362,7 +424,7 @@ if next(susp) then line('Suspended: '..counts(susp)..'.') end
 
 local areas = {}
 for _,b in ipairs(W.buildings.all) do
-  if b:getType() == df.building_type.Civzone then bump(areas, df.civzone_type[b.type]..' zone')
+  if b:getType() == df.building_type.Civzone then bump(areas, (zone_names[df.civzone_type[b.type]] or df.civzone_type[b.type])..' zone')
   elseif b:getType() == df.building_type.Stockpile then bump(areas, 'stockpile') end
 end
 line('Zones and stockpiles: '..counts(areas)..'.')
@@ -380,28 +442,37 @@ for _,u in ipairs(u_.getCitizens()) do
 end
 line('Positions: '..(#pos>0 and table.concat(pos,', ') or 'none filled')..'.')
 
-if small then
-for _,u in ipairs(u_.getCitizens()) do
-  local em, got, seen = u.status.current_soul.personality.emotions, {}, {}
+-- one dwarf's recent thoughts and unmet needs, in the words of its Thoughts and Overview tabs
+local function feelings(u)
+  local em, got, said, seen = u.status.current_soul.personality.emotions, {}, {}, {}
   local now = df.global.cur_year*403200+df.global.cur_year_tick
   for i=#em-1,0,-1 do
     local e = em[i]
-    local th = df.unit_thought_type[e.thought]
-    if th and th ~= 'None' and now - (e.year*403200+e.year_tick) < 100800 and not seen[th] then
-      seen[th]=true
-      got[#got+1] = df.emotion_type[e.type]:lower()..' ('..th..')'
-      if #got == 4 then break end
+    if #got == 4 then break end
+    -- "didn't feel anything" is left out
+    if read_thoughts and e.type >= 0 and now - (e.year*403200+e.year_tick) < 100800 and not seen[e.thought] then
+      local fine, words = pcall(thought, e)
+      if fine and words and u.sex == 0 then  -- the table is written in the masculine
+        for his, her in pairs{he='she', his='her', him='her', himself='herself'} do
+          words = words:gsub('%f[%a]'..his..'%f[%A]', her)
+        end
+      end
+      if fine and words and not said[words] then
+        seen[e.thought], said[words] = true, true
+        got[#got+1] = words
+      end
     end
   end
-  local needs = {}
-  for _,nd in ipairs(u.status.current_soul.personality.needs) do
-    if nd.focus_level <= -10000 then needs[#needs+1] = {df.need_type[nd.id], nd.focus_level} end
-  end
-  table.sort(needs, function(a,b) return a[2] < b[2] end)
-  local nn = {} for i=1,math.min(3,#needs) do nn[#nn+1] = needs[i][1] end
-  line(('Feelings of %s: %s. Unmet needs: %s.'):format(short(u), #got>0 and table.concat(got,', ') or 'nothing recent', #nn>0 and table.concat(nn,', ') or 'none'))
+  local text = ('Thoughts of %s: %s.'):format(short(u), #got>0 and table.concat(got,'; ') or 'nothing recent')
+  if u_.isBaby(u) or u_.isChild(u) then return text end  -- their screens list no needs
+  local needs = {table.unpack(overview_needs(u), 1, 3)}
+  return text..' Unmet need: '..(#needs>0 and table.concat(needs,', ') or 'none')..'.'
 end
-
+if small then
+  for _,u in ipairs(u_.getCitizens()) do
+    local fine, text = pcall(feelings, u)
+    if fine then line(text) end
+  end
 end
 return out
 end

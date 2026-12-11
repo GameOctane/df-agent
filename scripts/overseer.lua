@@ -244,9 +244,14 @@ local layout = {
     {{'traps'}, 'weapon'},
     {{}, 'trade_depot'},
 }
-local shown_as = {box = 'chest', coffin = 'burial', chain = 'rope or chain', masons = 'stoneworker',
+local shown_as = {box = 'chest', coffin = 'burial', chain = 'rope/chain', masons = 'stoneworker',
     craftsdwarfs = 'crafts', carpenters = 'carpenter', mechanics = 'mechanic', jewelers = 'jeweler',
-    bowyers = 'bowyer', weapon = 'upright weapon', farmers = 'farmer', butchers = 'butcher', tanners = 'tanner'}
+    bowyers = 'bowyer', weapon = 'upright weapon/spike', farmers = 'farmer', butchers = 'butcher', tanners = 'tanner',
+    kennels = "vermin catcher's shop", display_furniture = 'display', grate_wall = 'wall grate',
+    grate_floor = 'floor grate', bars_vertical = 'vertical bars', bars_floor = 'floor bars',
+    window_glass = 'glass window', window_gem = 'gem window', road_dirt = 'dirt road', road_paved = 'paved road',
+    axle_horizontal = 'horizontal axle', axle_vertical = 'vertical axle', weaponrack = 'weapon rack',
+    armorstand = 'armor stand', stone_fall_trap = 'stone-fall trap'}
 local listed = {}
 for _, entry in ipairs(layout) do
     for key in entry[2]:gmatch('%S+') do listed[key] = entry[1] end
@@ -310,6 +315,34 @@ local function recipes(k)
             if not seen[name] then seen[name] = true; list[#list + 1] = {name = name, job = j} end
         end
     end
+    -- the clothier's and the forge's own menus have these; the list above leaves them out
+    local extra = pcall(function()
+        local shop = k.type == df.building_type.Workshop and k.subtype
+        if shop == df.workshop_type.Clothiers then
+            list[#list + 1] = {name = 'make_cloth_rope', job = {category = 'cloth',
+                job_fields = {job_type = df.job_type.MakeChain, mat_type = -1, mat_index = -1},
+                items = {{item_type = df.item_type.CLOTH, mat_type = -1, mat_index = -1, quantity = 10000,
+                          min_dimension = 10000, vector_id = df.job_item_vector_id.CLOTH, flags2 = {plant = true}}}}}
+        elseif shop == df.workshop_type.MetalsmithsForge or shop == df.workshop_type.MagmaForge then
+            local metals = {}  -- those there are bars of
+            for _, bar in ipairs(df.global.world.items.other.BAR) do
+                local m = usable(bar) and dfhack.matinfo.decode(bar)
+                if m and m.mode == 'inorganic' and m.material.flags.IS_METAL and m.material.flags.ITEMS_HARD then
+                    metals[m.index] = dfhack.df2utf(m.material.state_name.Solid)
+                end
+            end
+            for index, metal in pairs(metals) do
+                local items = {{item_type = df.item_type.BAR, mat_type = 0, mat_index = index, quantity = 150,
+                                min_dimension = 150, vector_id = df.job_item_vector_id.BAR}}
+                if shop == df.workshop_type.MetalsmithsForge then  -- and fuel
+                    items[2] = {item_type = df.item_type.BAR, mat_type = df.builtin_mats.COAL, mat_index = -1,
+                                quantity = 1, vector_id = df.job_item_vector_id.BAR}
+                end
+                list[#list + 1] = {name = slug('forge ' .. metal .. ' chain'), job = {
+                    job_fields = {job_type = df.job_type.MakeChain, mat_type = 0, mat_index = index}, items = items}}
+            end
+        end
+    end)
     return list
 end
 
@@ -407,32 +440,60 @@ function actions.dig(size, depth)
     reply(true, ('marked room %d for digging'):format(#state.rooms))
 end
 
--- What the game's build menu would say is missing, such as "blocks, mechanisms". Nil if it can be placed.
+-- What the game's build menu would say is missing, in its words after "Needs", such as "blocks, mechanisms".
+-- Read off that menu in DF 53.17. Nil if it can be placed.
+local need_words = {BLOCKS = 'blocks', BUCKET = 'a bucket', CHAIN = 'rope/chain', TRAPPARTS = 'mechanisms',
+    BOX = 'empty box', BIN = 'empty bin', ANIMALTRAP = 'empty animal trap', ARMORSTAND = 'armor stand',
+    WEAPONRACK = 'weapon rack', SMALLGEM = '3 cut gems', BALLISTAPARTS = '3 ballista parts',
+    CATAPULTPARTS = '3 catapult parts', TRAPCOMP = 'screw trap component', INSTRUMENT = 'item',
+    PLACE_OFFERING = 'offering placement', DISPLAY_OBJECT = 'display object', NEST_BOX = 'nest box', BAR = 'bars'}
+local three = {SMALLGEM = true, BALLISTAPARTS = true, CATAPULTPARTS = true}
+local empty = {BUCKET = true, BOX = true, BIN = true, ANIMALTRAP = true}
+
 function needs(k)
     local ok, filters = pcall(dfhack.buildings.getFiltersByType, {}, k.type, k.subtype, -1)
-    local said = {BLOCKS = 'blocks', BUCKET = 'a bucket', CHAIN = 'a chain', TRAPPARTS = 'mechanisms'}
     local missing = {}
     for _, f in ipairs(ok and filters or {}) do
-        local fire = f.flags2 and f.flags2.fire_safe
+        local fire, magma = f.flags2 and f.flags2.fire_safe, f.flags2 and f.flags2.magma_safe
         local kind = f.item_type and df.item_type[f.item_type]
+        local vector = f.vector_id and df.job_item_vector_id[f.vector_id]
+        -- a trap or pump asks for a kind of weapon, not an item type
+        local spike = not kind and vector == 'ANY_SPIKE'
+        local weapon = not kind and vector == 'ANY_WEAPON'
+        local screw = kind == 'TRAPCOMP' and k.type == df.building_type.ScrewPump
         local have = 0
-        for _, list in ipairs(kind and {df.job_item_vector_id[f.vector_id] or kind}
-                              or (fire and {'BOULDER', 'BLOCKS'} or {'WOOD', 'BOULDER', 'BLOCKS'})) do
+        for _, list in ipairs(screw and {'TRAPCOMP'} or (spike or weapon) and {vector} or kind and {vector or kind}
+                              or ((fire or magma) and {'BOULDER', 'BLOCKS'} or {'WOOD', 'BOULDER', 'BLOCKS'})) do
             for _, i in ipairs(df.global.world.items.other[list]) do
                 local ore = list == 'BOULDER' and i:getMaterial() == 0
                             and df.global.plotinfo.economic_stone[i:getMaterialIndex()] == true
                 local tool = f.has_tool_use and f.has_tool_use >= 0
-                if usable(i) and not i.flags.in_job and not ore and (not tool or i:hasToolUse(f.has_tool_use))
-                   and (list ~= 'BUCKET' or #dfhack.items.getContainedItems(i) == 0) then
-                    have = have + i:getStackSize()
+                local fits = usable(i) and not i.flags.in_job and not ore and (not tool or i:hasToolUse(f.has_tool_use))
+                    and (not empty[list] or #dfhack.items.getContainedItems(i) == 0)
+                if fits and screw then fits = i.subtype.id:find('SCREW') ~= nil end
+                if fits and (magma or fire) then  -- nothing that melts, burns or is damaged at that heat
+                    local m = dfhack.matinfo.decode(i)
+                    for _, point in ipairs({'melting_point', 'boiling_point', 'ignite_point', 'heatdam_point'}) do
+                        local at = m and m.material.heat[point]
+                        fits = fits and at ~= nil and (at == 60001 or at > (magma and 12000 or 11000))
+                    end
                 end
+                if fits then have = have + i:getStackSize() end
             end
         end
-        if have < (f.quantity and f.quantity > 0 and f.quantity or 1) then
+        local want = f.quantity and f.quantity > 0 and f.quantity or three[kind] and 3 or 1
+        if have < want then
             local use = f.has_tool_use and f.has_tool_use >= 0 and df.tool_uses[f.has_tool_use]
             if kind == 'TOOL' and use then kind = words(use):upper() end
-            missing[#missing + 1] = kind and (said[kind] or kind:lower():gsub('_', ' '))
-                or (fire and 'fire-safe building material' or 'building material')
+            local said = kind and (need_words[kind] or kind:lower():gsub('_', ' '))
+                or (spike or weapon) and 'item'
+                or magma and 'magma-safe building material' or fire and 'fire-safe building material'
+                or 'building material'
+            if kind == 'BAR' then
+                said = k.type == df.building_type.Construction and k.subtype == df.construction_type.ReinforcedWall
+                    and 'metal bars' or 'building material bars'
+            end
+            missing[#missing + 1] = said
         end
     end
     if #missing > 0 then return table.concat(missing, ', ') end
@@ -504,6 +565,7 @@ function actions.make(key, name)
                         want:assign(item)
                         job.job_items.elements:insert('#', want)
                     end
+                    if r.job.category then job.material_category[r.job.category] = true end
                     b.jobs:insert('#', job)
                     dfhack.job.linkIntoWorld(job, true)
                     dfhack.job.checkBuildingsNow()
@@ -675,6 +737,9 @@ function actions.look()
             if b:getType() == k.type and (k.subtype == -1 or b:getSubtype() == k.subtype) then kind = k.label break end
         end
         if kind ~= 'Wagon' and kind ~= 'Stockpile' and kind ~= 'Civzone' then
+            -- the name clicking it shows: "Carpenter's Workshop", "Farm Plot"
+            local ok, said = pcall(function() return dfhack.df2utf(dfhack.buildings.getName(b)) end)
+            if ok and said ~= '' then kind = said end
             local name = kind .. (b:getBuildStage() == b:getMaxBuildStage() and '' or ' (not built yet)')
             built[name] = (built[name] or 0) + 1
         end

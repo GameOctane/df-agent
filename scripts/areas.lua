@@ -111,12 +111,16 @@ end
 function actions.smooth(number) surface(number, 1, 'smooth') end
 function actions.engrave(number) surface(number, 2, 'engrave') end
 
-local zones = {
-    {'meeting_area', 'm'}, {'bedroom', 'b'}, {'dining_hall', 'h'}, {'pasture', 'n'},
-    {'pit_or_pond', 'p'}, {'water_source', 'w', water = true}, {'dungeon', 'j'}, {'fishing_area', 'f', water = true},
-    {'sand_collection', 's'}, {'office', 'o'}, {'dormitory', 'D'}, {'barracks', 'B'},
-    {'archery_range', 'a'}, {'garbage_dump', 'd'}, {'animal_training', 't'}, {'tomb', 'T'},
-    {'gather_fruit', 'g'}, {'clay_collection', 'c'},
+local zones = {  -- label: the zones menu's name
+    {'meeting_area', 'm', label = 'Meeting Area'}, {'bedroom', 'b', label = 'Bedroom'},
+    {'dining_hall', 'h', label = 'Dining Hall'}, {'pasture', 'n', label = 'Pen/Pasture'},
+    {'pit_or_pond', 'p', label = 'Pit/Pond'}, {'water_source', 'w', water = true, label = 'Water Source'},
+    {'dungeon', 'j', label = 'Dungeon'}, {'fishing_area', 'f', water = true, label = 'Fishing'},
+    {'sand_collection', 's', label = 'Sand'}, {'office', 'o', label = 'Office'},
+    {'dormitory', 'D', label = 'Dormitory'}, {'barracks', 'B', label = 'Barracks'},
+    {'archery_range', 'a', label = 'Archery Range'}, {'garbage_dump', 'd', label = 'Garbage Dump'},
+    {'animal_training', 't', label = 'Animal Training'}, {'tomb', 'T', label = 'Tomb'},
+    {'gather_fruit', 'g', label = 'Gather Fruit'}, {'clay_collection', 'c', label = 'Clay'},
 }
 local piles = {
     {'animals', 'a'}, {'food', 'f'}, {'furniture', 'u'}, {'coins', 'n'}, {'corpses', 'y'}, {'refuse', 'r'},
@@ -169,7 +173,7 @@ function actions.zone(name, number)
     local x, y, z, width = ground(number, z_.size or 3, z_.water)
     if not x then return reply(false, 'no place for it') end
     local ok = place('zone', z_[2], x, y, z, width)
-    reply(ok, ok and ('marked out: ' .. name:gsub('_', ' ')) or 'could not mark that there')
+    reply(ok, ok and ('marked out: ' .. z_.label) or 'could not mark that there')
 end
 
 function actions.stockpile(name, number)
@@ -236,7 +240,7 @@ return function()  -- what is possible right now
     end
     local water = beside_water() ~= nil
     for _, z_ in ipairs(zones) do
-        local label = z_[1]:gsub('_', ' ')
+        local label = z_.label
         if z_.water and water or not z_.water and spot(nil, z_.size or 3) then offer({'areas', 'zones'}, ('zone: %s, outdoors'):format(label), 'zone', z_[1], 0) end
         if free and not z_.water then
             offer({'areas', 'zones'}, ('zone: %s, in room %d'):format(label, free), 'zone', z_[1], free)
