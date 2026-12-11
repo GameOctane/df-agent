@@ -40,12 +40,13 @@ for _, b in ipairs(df.global.world.items.other.BARREL) do
 end
 
 -- Only what a player could see: no peeking at hidden creatures.
-local threats = {}
+local threats, danger = {}, {}
 for _, u in ipairs(df.global.world.units.active) do
     if dfhack.units.isAlive(u) and dfhack.units.isDanger(u)
             and not dfhack.units.isHidden(u) and not u.flags1.caged
             and not dfhack.units.isCitizen(u) then
         threats[#threats + 1] = name(u)
+        danger[#danger + 1] = {id = u.id, name = name(u)}
     end
 end
 
@@ -69,11 +70,18 @@ table.sort(dead, function(a, b)
     return a.id < b.id
 end)
 
-local events, last = {}, since
+-- alerts: the announcements the game's own settings box, pause the game for or light the alert button for
+-- (data/init/announcements.txt)
+local events, alerts, last = {}, {}, since
 local reports = df.global.world.status.reports
 for _, r in ipairs(reports) do
     if since >= 0 and r.id > since then
-        events[#events + 1] = {year = r.year, tick = r.time, text = (dfhack.df2utf(r.text):gsub('%[[BRP]%]', ''))}
+        local text = (dfhack.df2utf(r.text):gsub('%[[BRP]%]', ''))
+        events[#events + 1] = {year = r.year, tick = r.time, text = text}
+        local f = r.type >= 0 and df.global.d_init.announcements.flags[r.type]
+        if f and (f.DO_MEGA or f.PAUSE or f.ALERT) then
+            alerts[#alerts + 1] = {type = df.announcement_type[r.type], text = text}
+        end
     end
     last = math.max(last, r.id)
 end
@@ -101,6 +109,6 @@ print(json.encode({
     drink = count('DRINK'), meals = count('FOOD'),
     raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
                + count('PLANT_GROWTH'),
-    threats = threats, dead = dead,
-    events = events, last_report = last,
+    threats = threats, danger = danger, dead = dead,
+    events = events, alerts = alerts, last_report = last,
 }, {pretty = false}))

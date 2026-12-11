@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The clueless overseer: a model that learns the game by playing it badly.
 
-Pause, look, act, run a few days, note what changed. Each turn the standing rules and the next
+Pause, look, act, run a few days, note what changed. Time stops sooner for what the game would alert a
+player to, and the model gets a turn then. Each turn the standing rules and the next
 procedure step in its rulebook (rulebook.py) run by themselves; the model is asked to pick an action
 only when the book has nothing to do, and to rewrite the book when something goes wrong.
 
@@ -251,7 +252,8 @@ def remember_where(book, option):
         del found[old]
 
 
-def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=()):
+def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=(),
+               alerts=()):
     complaints = ", ".join(f"{n} want {w}" for w, n in (snap["complaints"] or {}).items()) or "none"
     return "\n".join([
         RULES, "",
@@ -263,6 +265,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         f"Complaints: {complaints}. Dwarves whose mood is Miserable or Unhappy: {snap.get('unhappy', 0)}.",
         "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
         "Announcements: " + (" / ".join(news) or "none"),
+        *(["ALERT, time has stopped for this: " + " / ".join(alerts)] if alerts else []),
         *(seen.get("situation") or []),
         "Cancelled since last turn: " + (seen.get("cancelled") or "nothing"),
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
@@ -301,7 +304,8 @@ ORDERS = 3  # orders it may give while the game is paused, as a player queues up
 BACKS = 3  # times a turn it may leave a menu, so it cannot go in and out for ever
 
 
-def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None, known=None, given=()):
+def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None, known=None, given=(),
+           alerts=()):
     """Walk down the menu, one question per level, as a player would. Returns (option index, why).
 
     aloud(menu, why) hears each step on the way down, so the stream can follow the thinking."""
@@ -331,7 +335,8 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
             prompt = (menu_text(listed, path) if chat
-                      else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known, given))
+                      else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known, given,
+                                      alerts))
             answer = ask(model, prompt, schema, chat=chat)
             why = english(answer["why"])
             if leave and answer["choice"] == len(listed):
@@ -366,8 +371,13 @@ def reflect(model, action, why, refusal):
 
 
 def writable(book, seen):
-    """What the book may name: everything it has done, then what is on the menu now."""
-    names = list(dict.fromkeys(book.get("tried", []) + [rulebook.key(o["cmd"]) for o in seen["options"]]))
+    """What the book may name: everything it has done, then what is on the menu now.
+
+    A workshop's tasks down in its own submenus (each metal's weapons and so on) are many hundreds: those it
+    may name once it has ordered them."""
+    shown = [o for o in seen["options"] if o["cmd"][0] != "make" or len(o["menu"]) <= 2]
+    shown.sort(key=lambda o: o["cmd"][0] == "make")  # last, so the long task lists push nothing else off
+    names = list(dict.fromkeys(book.get("tried", []) + [rulebook.key(o["cmd"]) for o in shown]))
     return names[:450]
 
 
@@ -474,20 +484,78 @@ def thinking(about):
                 out.write(json.dumps({"about": about, "seconds": int(time.time() - began)}) + "\n")
 
 
-def play_days(days, events, since=-1):
-    """Run the game for some days, then pause it. Returns the last snapshot, or None if stuck.
+# --- stopping early --------------------------------------------------------------------------
 
+# A player is stopped by the game's alerts; so is the overseer. These keep one trouble from stopping it
+# every few moments: each turn still lets at least GAP pass.
+GAP = DAY // 2           # between two stops, and between looks at a fight still going on
+SAME = 14 * DAY          # the same alert in the same words does not stop time again for this long
+NUISANCE = 84 * DAY      # nor do thieving animals such as kea, which come back all the time
+MOST_STOPS = 8           # in one stretch of --days; after that its news waits for the end of it
+
+
+def new_watch():
+    """What it has already been told, so only news stops time. Kept in the checkpoint."""
+    return {"told": {}, "units": [], "stopped": -SAME, "stops": 0, "pending": [], "fighting": False}
+
+
+def notice(watching, s):
+    """Put what is new in this look among the things waiting to be told."""
+    now = when(s)
+    for alert in fort.as_list(s.get("alerts")):
+        key = f"{alert['type']}|{alert['text']}"
+        quiet = NUISANCE if alert["type"] == "AMBUSH_MISCHIEVOUS" else SAME
+        if now - watching["told"].get(key, -quiet) >= quiet:
+            watching["told"][key] = now
+            watching["pending"].append(alert["text"])
+    for unit in fort.as_list(s.get("danger")):
+        if unit["id"] not in watching["units"]:
+            watching["units"].append(unit["id"])
+            watching["pending"].append(f"A threat has come into sight: {unit['name']}.")
+
+
+def reason_to_stop(watching, s, blows):
+    """Why time should stop now, or []. blows: whether any have been struck since the last stop."""
+    if when(s) - watching["stopped"] < GAP or watching["stops"] >= MOST_STOPS:
+        return []
+    fight = watching["fighting"] and blows and fort.as_list(s.get("danger"))
+    if not watching["pending"] and not fight:
+        return []
+    watching["stopped"] = when(s)
+    watching["stops"] += 1
+    return take_news(watching) or ["The fighting goes on."]
+
+
+def take_news(watching):
+    """The alerts not yet told, each once, the latest six."""
+    news = list(dict.fromkeys(watching["pending"]))[-6:]
+    watching["pending"] = []
+    return news
+
+
+def play_days(end, events, since, watching):
+    """Run the game until the tick `end`, or until there is something to be alerted to; then pause it.
+
+    Returns (the last snapshot, or None if stuck; the alerts to tell the overseer).
     since: the last announcement already seen, so none are missed while the model was thinking."""
     s = fort.snapshot(since)
     events += [e["text"] for e in fort.as_list(s["events"])]
-    last, end, stuck = s["last_report"], when(s) + days * DAY, 0
+    notice(watching, s)
+    last, stuck, blows, why = s["last_report"], 0, False, []
     fort.act("unpause")
     while when(s) < end and s["population"]:
         time.sleep(1)
         before = when(s)
         s = fort.snapshot(last)
         last = s["last_report"]
-        events += [e["text"] for e in fort.as_list(s["events"])]
+        new = [e["text"] for e in fort.as_list(s["events"])]
+        events += new
+        notice(watching, s)
+        blows = blows or any(BLOWS.search(e) for e in new)
+        why = reason_to_stop(watching, s, blows) if when(s) < end else []
+        if why:
+            events += fort.as_list(fort.act("popups").get("texts"))
+            break
         if s["paused"]:
             events += fort.as_list(fort.act("popups").get("texts"))
             fort.act("unpause")
@@ -495,9 +563,12 @@ def play_days(days, events, since=-1):
         if stuck >= 3:
             events += fort.as_list(fort.act("popups").get("texts"))
         if stuck >= 40:
-            return None
+            return None, []
     fort.act("pause")
-    return s
+    why = why or take_news(watching)  # what was still waiting when the stretch ran out
+    # once told of a threat, a fight is looked in on again for as long as it stays in sight and blows are struck
+    watching["fighting"] = bool((why or watching["fighting"]) and fort.as_list(s.get("danger")))
+    return s, why
 
 
 # --- save and resume -----------------------------------------------------------------------
@@ -590,12 +661,17 @@ def main():
         history, fired, rethought, day, waiting, waited = {}, {}, set(), 0, None, 0
         counts = {}  # action text: [ordered, refused], for the whole fort
         auto = asked_for = 0
+        due, watching, alerts = 0, new_watch(), []  # due: the tick at which the stretch of --days ends
         if state:
             start, journal, before, news = state["start"], state["journal"], state["before"], state["news"]
-            history, fired, rethought = state["history"], state["fired"], set(state["rethought"])
+            history, fired, rethought = {}, state["fired"], set(state["rethought"])
+            for name, done in state["history"].items():
+                history[rulebook.renamed(name)] = history.get(rulebook.renamed(name), 0) + done
             waiting, waited, auto, asked_for = state["waiting"], state["waited"], state["auto"], state["asked_for"]
             turn, day = state["turn"], state["day"]
             counts = state.get("counts", {})
+            due, alerts = state.get("due", 0), state.get("alerts", [])
+            watching = state.get("watching") or watching
             seen["cancelled"] = state.get("cancelled", "")
             print(f"carrying on the fort from day {(when(snap) - start) // DAY}", flush=True)
         last_turn = turn + args.turns
@@ -609,8 +685,14 @@ def main():
             told = state.get("told", day // YEAR_DAYS) if state else 0  # game years already looked back on
             seen["counts"] = counts
             while ((not args.years or when(snap) - start < args.years * YEAR)
-                   and (not args.turns or turn < last_turn)):
-                turn += 1
+                   and (not args.turns or turn < last_turn or alerts)):
+                # A stop for an alert is an extra turn inside a stretch, not the next one: the procedure, the
+                # rules' resting time and the count of turns go by whole stretches.
+                regular = when(snap) >= due
+                if regular:
+                    turn += 1
+                    due = when(snap) + args.days * DAY
+                    watching["stops"] = 0
                 day = (when(snap) - start) // DAY
                 moves = []  # (who decided, option, why)
 
@@ -649,19 +731,20 @@ def main():
                 worked = 0  # a refused order is no move: the model still gets its turn
                 for rule, option in rulebook.triggered(pages, stats_of(seen, snap, day), seen["options"], fired, turn):
                     worked += do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}")
-                wanted, step = rulebook.next_step(pages, history, seen["options"])
-                stepped = bool(step) and do("procedure", step, "next step")
-                waited = waited + 1 if wanted and not stepped and wanted == waiting else 0
-                waiting = wanted
-                worked += stepped
+                if regular:
+                    wanted, step = rulebook.next_step(pages, history, seen["options"])
+                    stepped = bool(step) and do("procedure", step, "next step")
+                    waited = waited + 1 if wanted and not stepped and wanted == waiting else 0
+                    waiting = wanted
+                    worked += stepped
                 auto += worked
-                if not worked:
+                if not worked or alerts:  # an alert is always its to answer
                     given, now = [], seen  # `seen` stays as it was, to tell afterwards what changed
                     while len(given) < ORDERS:
                         with thinking("its next move"):
                             index, why = choose(model, now, snap, journal, lessons_for_prompt(book), day, before, news,
                                                 lambda menu, reason: record(day=day, musing=reason, menu=menu),
-                                                book.get("found"), given)
+                                                book.get("found"), given, alerts)
                         option = now["options"][index]
                         last = option["cmd"][0] == "wait" or why.startswith("(no usable")
                         if given and last:  # it has ordered enough
@@ -683,7 +766,10 @@ def main():
                     gifts_from = gift["at"]
                 events = []
                 dead_before = {d["id"] for d in fort.as_list(snap["dead"])}
-                snap = play_days(args.days, events, snap["last_report"])
+                snap, alerts = play_days(due, events, snap["last_report"], watching)
+                if alerts:
+                    record(day=(when(snap) - start) // DAY, alert=alerts)
+                    print(f"        ALERT: {' / '.join(alerts)}", flush=True)
                 if snap is None:
                     outcome = "stuck"
                     break
@@ -742,7 +828,8 @@ def main():
                            "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
                            "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
                            "turn": turn, "day": day, "told": told, "counts": counts,
-                           "cancelled": seen.get("cancelled", ""), "gifts_from": gifts_from}
+                           "cancelled": seen.get("cancelled", ""), "gifts_from": gifts_from,
+                           "due": due, "alerts": alerts, "watching": watching}
                 # saving freezes the picture for some seconds, so a stream does it only now and then
                 if args.stream and not (args.turns and turn >= last_turn) and time.monotonic() - saved_at < STREAM_SAVE_EVERY:
                     continue

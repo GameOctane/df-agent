@@ -50,12 +50,52 @@ def describe(action):
     return action.replace("_", " ")
 
 
+# Tasks written down before the menus took the game's own words, so a book kept from then still works
+_RENAMED = {
+    "carpenters": {"make_wooden_bed": "make_bed", "make_wooden_blocks": "make_four_wooden_blocks",
+                   "make_wooden_display_case": "make_display_case"},
+    "masons": {"construct_throne": "make_rock_throne", "construct_chest": "make_rock_coffer",
+               **{f"construct_{x}": f"make_rock_{x}" for x in (
+                   "armor_stand", "blocks", "cabinet", "coffin", "door", "floodgate", "grate", "hatch_cover",
+                   "millstone", "quern", "slab", "statue", "table", "weapon_rack")}},
+    "mechanics": {"construct_mechanisms": "make_rock_mechanisms", "construct_traction_bench": "make_traction_bench"},
+    "jewelers": {f"encrust_{x}_with_gems": f"encrust_{x}_with_cut_gems" for x in ("ammo", "finished_goods", "furniture")},
+    "siege": {"construct_ballista_parts": "make_ballista_parts", "construct_catapult_parts": "make_catapult_parts",
+              "assemble_ballista_arrow": "assemble_wooden_ballista_arrow"},
+    "leatherworks": {"construct_leather_bag": "make_leather_bag", "construct_backpack": "make_leather_backpack",
+                     "construct_quiver": "make_leather_quiver", "construct_waterskin": "make_three_leather_waterskins"},
+    "fishery": {"prepare_raw_fish": "prepare_a_raw_fish"},
+    "loom": {"weave_plant_thread_cloth": "weave_thread_into_cloth", "weave_silk_thread_cloth": "weave_thread_into_silk",
+             "weave_yarn_cloth": "weave_yarn_into_cloth", "weave_inorganic_cloth": "weave_metal_cloth"},
+}
+RENAMED = {f"make {kind} {old}": f"make {kind} {new}" for kind, names in _RENAMED.items() for old, new in names.items()}
+
+
+def renamed(action):
+    """An action's name now."""
+    words = action.split()
+    if words[:1] == ["make"] and len(words) == 3 and words[1] in ("smelter", "magma_smelter"):
+        if words[2] == "melt_metal_object":
+            return f"make {words[1]} melt_a_metal_object"
+        if words[2].startswith("smelt_") and not words[2].endswith("_ore"):
+            return action + "_ore"
+    return RENAMED.get(action, action)
+
+
 def empty():
     return {"version": 0, "procedure": [], "rules": [], "thoughts": [], "forts": []}
 
 
 def load(path=PATH):
-    return json.loads(path.read_text()) if path.exists() else empty()
+    if not path.exists():
+        return empty()
+    book = json.loads(path.read_text())
+    book["procedure"] = [renamed(a) for a in book["procedure"]]
+    for rule in book["rules"]:
+        rule["do"] = renamed(rule["do"])
+    if "tried" in book:
+        book["tried"] = list(dict.fromkeys(renamed(a) for a in book["tried"]))
+    return book
 
 
 def save(book, path=PATH):

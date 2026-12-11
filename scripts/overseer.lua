@@ -197,8 +197,6 @@ local function count(kind, names)
 end
 
 -- Everything a player can build, straight from the game's own lists. Names only: no advice.
-local workshops = require('dfhack.workshops')
-
 local function words(name)  -- 'MetalsmithsForge' -> 'metalsmiths_forge'
     return (name:gsub('(%l)(%u)', '%1_%2'):lower())
 end
@@ -289,9 +287,7 @@ end
 -- The reactions this civilisation may use in a fortress. The raws also hold adventurers' crafting and
 -- other peoples' instruments, which no fortress menu shows.
 local permitted
-local function in_fortress(job)
-    local code = job.job_fields and job.job_fields.reaction_name
-    if not code or code == '' then return true end
+local function in_fortress(code)
     if not permitted then
         permitted = {}
         local civ = df.historical_entity.find(df.global.plotinfo.civ_id)
@@ -302,50 +298,13 @@ local function in_fortress(job)
     return permitted[code] or false
 end
 
+-- the task lists of the workshops and furnaces
+local tasks = assert(loadfile(dfhack.getDFPath() .. '/agent/menus.lua'))({usable = usable, slug = slug,
+    permitted = in_fortress})
+local made = {}  -- by building kind, worked out once a run
 local function recipes(k)
-    local ok, jobs = pcall(workshops.getJobs, k.type, k.subtype, -1)
-    local list, seen = {}, {}
-    local carpenter = k.type == df.building_type.Workshop and k.subtype == df.workshop_type.Carpenters
-    for _, j in ipairs(ok and jobs or {}) do
-        if in_fortress(j) then
-            -- the carpenter's menu in the game says "make wooden bed"
-            local said = j.name
-            if carpenter then said = said:gsub('^construct ', 'make '):gsub('^make ', 'make wooden '):gsub('wooden wooden', 'wooden')
-                :gsub('throne$', 'chair'):gsub('coffin$', 'casket') end
-            said = said:gsub('balista', 'ballista')  -- misspelt in DFHack's list, not in the game
-            local name = slug(said)
-            if not seen[name] then seen[name] = true; list[#list + 1] = {name = name, job = j} end
-        end
-    end
-    -- the clothier's and the forge's own menus have these; the list above leaves them out
-    local extra = pcall(function()
-        local shop = k.type == df.building_type.Workshop and k.subtype
-        if shop == df.workshop_type.Clothiers then
-            list[#list + 1] = {name = 'make_cloth_rope', job = {category = 'cloth',
-                job_fields = {job_type = df.job_type.MakeChain, mat_type = -1, mat_index = -1},
-                items = {{item_type = df.item_type.CLOTH, mat_type = -1, mat_index = -1, quantity = 10000,
-                          min_dimension = 10000, vector_id = df.job_item_vector_id.CLOTH, flags2 = {plant = true}}}}}
-        elseif shop == df.workshop_type.MetalsmithsForge or shop == df.workshop_type.MagmaForge then
-            local metals = {}  -- those there are bars of
-            for _, bar in ipairs(df.global.world.items.other.BAR) do
-                local m = usable(bar) and dfhack.matinfo.decode(bar)
-                if m and m.mode == 'inorganic' and m.material.flags.IS_METAL and m.material.flags.ITEMS_HARD then
-                    metals[m.index] = dfhack.df2utf(m.material.state_name.Solid)
-                end
-            end
-            for index, metal in pairs(metals) do
-                local items = {{item_type = df.item_type.BAR, mat_type = 0, mat_index = index, quantity = 150,
-                                min_dimension = 150, vector_id = df.job_item_vector_id.BAR}}
-                if shop == df.workshop_type.MetalsmithsForge then  -- and fuel
-                    items[2] = {item_type = df.item_type.BAR, mat_type = df.builtin_mats.COAL, mat_index = -1,
-                                quantity = 1, vector_id = df.job_item_vector_id.BAR}
-                end
-                list[#list + 1] = {name = slug('forge ' .. metal .. ' chain'), job = {
-                    job_fields = {job_type = df.job_type.MakeChain, mat_type = 0, mat_index = index}, items = items}}
-            end
-        end
-    end)
-    return list
+    made[k] = made[k] or tasks(k)
+    return made[k]
 end
 
 local function plots_in(room)
@@ -555,6 +514,7 @@ function actions.make(key, name)
                 if r.name == name then
                     local job = df.job:new()
                     for field, value in pairs(r.job.job_fields) do job[field] = value end
+                    if r.job.whole then job.specflag.whole = r.job.whole end
                     job.pos = xyz2pos(b.centerx, b.centery, b.z)
                     job.general_refs:insert('#', {new = df.general_ref_building_holderst, building_id = b.id})
                     for _, item in ipairs(r.job.items) do
@@ -653,7 +613,7 @@ local function as_in_game(o)
     local verb, m = o.cmd[1], o.menu
     if screens[verb] then return screens[verb] end
     if verb == 'job' then return {'labor', 'work details', m[#m]} end
-    if verb == 'make' then return {'workshop tasks', m[#m]} end
+    if verb == 'make' then return {'workshop tasks', table.unpack(m, 2)} end
     if m[1] == 'military' then return {'squads', table.unpack(m, 2)} end
     return m
 end
@@ -717,7 +677,7 @@ function actions.look()
             if b:getBuildStage() == b:getMaxBuildStage() and #b.jobs < 5 then
                 for _, r in ipairs(recipes(kinds[key])) do
                     -- the task list, as the game shows it: what is missing is found out by trying
-                    offer({'make', 'at the ' .. kinds[key].label}, (r.name:gsub('_', ' ')), 'make', key, r.name)
+                    offer({'make', 'at the ' .. kinds[key].label, table.unpack(r.menu or {})}, r.said, 'make', key, r.name)
                 end
                 break
             end
