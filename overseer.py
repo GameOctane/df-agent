@@ -33,7 +33,7 @@ from run import wait_for_fort, when
 HOME = fort.ROOT / "runs" / "overseer"
 DAY = 1200  # ticks
 YEAR_DAYS = 336
-DAILY_CALLS = 500  # hard limit on model calls per calendar day
+DAILY_CALLS = 2000 # hard limit on model calls per calendar day
 
 RULES = """You are the overseer of a dwarf fortress that began with seven dwarves. Your only goal: keep them alive
 as long as possible. You do not know this game well. Learn from what happens.
@@ -246,7 +246,7 @@ def remember_where(book, option):
         del found[old]
 
 
-def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None):
+def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=()):
     complaints = ", ".join(f"{n} want {w}" for w, n in (snap["complaints"] or {}).items()) or "none"
     return "\n".join([
         RULES, "",
@@ -268,6 +268,9 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         "What you ordered lately, and what changed:", *(journal[-6:] or ["nothing yet"]), "",
         *(["Where you have found things in the menus before:",
            *(f"- {what}: {way}" for what, way in found.items()), ""] if found else []),
+        f"The game is paused. You may give up to {ORDERS} orders before time passes. "
+        "Choose 'do nothing and wait' to let it pass.",
+        *(["Ordered so far in this pause: " + ", ".join(given)] if given else []),
         menu_text(listed, where),
     ])
 
@@ -289,10 +292,11 @@ def branches(options, depth):
     return menus, leaves
 
 
+ORDERS = 3  # orders it may give while the game is paused, as a player queues up several before unpausing
 BACKS = 3  # times a turn it may leave a menu, so it cannot go in and out for ever
 
 
-def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None, known=None):
+def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None, known=None, given=()):
     """Walk down the menu, one question per level, as a player would. Returns (option index, why).
 
     aloud(menu, why) hears each step on the way down, so the stream can follow the thinking."""
@@ -322,7 +326,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
             prompt = (menu_text(listed, path) if chat
-                      else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known))
+                      else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known, given))
             answer = ask(model, prompt, schema, chat=chat)
             why = english(answer["why"])
             if leave and answer["choice"] == len(listed):
@@ -625,14 +629,27 @@ def main():
                 worked += stepped
                 auto += worked
                 if not worked:
-                    with thinking("its next move"):
-                        index, why = choose(model, seen, snap, journal, lessons_for_prompt(book), day, before, news,
-                                            lambda menu, reason: record(day=day, musing=reason, menu=menu), book.get("found"))
-                    do("thought" if model else "random", seen["options"][index], why)
-                    if model and not why.startswith("(no usable"):
-                        remember_where(book, seen["options"][index])
-                        save_book(book)
-                    asked_for += 1
+                    given, now = [], seen  # `seen` stays as it was, to tell afterwards what changed
+                    while len(given) < ORDERS:
+                        with thinking("its next move"):
+                            index, why = choose(model, now, snap, journal, lessons_for_prompt(book), day, before, news,
+                                                lambda menu, reason: record(day=day, musing=reason, menu=menu),
+                                                book.get("found"), given)
+                        option = now["options"][index]
+                        last = option["cmd"][0] == "wait" or why.startswith("(no usable")
+                        if given and last:  # it has ordered enough
+                            break
+                        do("thought" if model else "random", option, why)
+                        if model and not why.startswith("(no usable"):
+                            remember_where(book, option)
+                            save_book(book)
+                        asked_for += 1
+                        given.append(moves[-1])
+                        if last:
+                            break
+                        if len(given) < ORDERS:  # the menus as they are after that order
+                            now = {**fort.game("overseer.lua", "look"), "counts": counts,
+                                   "cancelled": seen.get("cancelled", "")}
 
                 for gift in new_gifts(gifts_from):
                     record(day=day, gift=gift["gift"])
