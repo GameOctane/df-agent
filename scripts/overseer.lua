@@ -438,14 +438,51 @@ function needs(k)
     if #missing > 0 then return table.concat(missing, ', ') end
 end
 
+-- A well hangs over a hole: open space seen from here, beside floor a dwarf can stand on. The game takes the
+-- order on solid ground and then drops it without a word, which no player could do.
+local function hole(room)
+    local function open(x, y, z)
+        local d = dfhack.maps.getTileFlags(x, y, z)
+        local a = tile(x, y, z)
+        if not d or d.hidden or not a or not (a.shape == shape.EMPTY or a.shape == shape.RAMP_TOP)
+                or dfhack.buildings.findAtTile(x, y, z) then return false end
+        for _, side in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+            local beside = tile(x + side[1], y + side[2], z)
+            if beside and beside.shape == shape.FLOOR and walkable(x + side[1], y + side[2], z) then return true end
+        end
+        return false
+    end
+    if room then
+        for y = room.y, room.y + room.size - 1 do
+            for x = room.x, room.x + room.size - 1 do if open(x, y, room.z) then return x, y, room.z end end
+        end
+        return
+    end
+    for r = 1, 80 do
+        for dy = -r, r do
+            for dx = -r, r do
+                local x, y = origin.x + dx, origin.y + dy
+                if math.max(math.abs(dx), math.abs(dy)) == r and open(x, y, origin.z) then return x, y, origin.z end
+            end
+        end
+    end
+end
+
 function actions.build(key, number)
     local k = kinds[key]
     if not k then return reply(false, 'no such building') end
     local lack = needs(k)  -- as for a player: it cannot be placed without them
     if lack then return reply(false, 'needs ' .. lack) end
     local width, height = size_of(k)
-    local x, y, z = spot(state.rooms[tonumber(number)], math.max(width, height))
-    if not x then return reply(false, 'no free space for it there') end
+    local room = state.rooms[tonumber(number)]
+    local x, y, z
+    if k.type == df.building_type.Well then
+        x, y, z = hole(room)
+        if not x then return reply(false, 'needs open space below') end
+    else
+        x, y, z = spot(room, math.max(width, height))
+        if not x then return reply(false, 'no free space for it there') end
+    end
     local ok, b, err = pcall(dfhack.buildings.constructBuilding, {type = k.type, subtype = k.subtype,
         pos = xyz2pos(x, y, z), width = width, height = height})
     if not ok or not b then return reply(false, 'could not place it: ' .. tostring(ok and err or b)) end
