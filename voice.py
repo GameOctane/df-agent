@@ -30,6 +30,8 @@ def lines(rows):
             said.append("The fort has fallen. " + row["final"])
         elif "rethought" in row and row.get("thought"):
             said.append("I am changing my rules. " + row["thought"])
+        elif row.get("puzzled"):  # its answer to what does not make sense (watch.py); only ever shown
+            said.append("Something puzzles me. " + row["puzzled"])
         for part in row.get("changed", "").split(";"):
             if " DIED (" in part:
                 name, cause = part.strip().split(",")[0].split(' "')[0], part.rsplit("(", 1)[1].rstrip(") ")
