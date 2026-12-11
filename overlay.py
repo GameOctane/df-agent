@@ -464,7 +464,7 @@ def card_view(now=None):
 
 
 def draw_card(image, view):
-    """The card, at the top right of the fort picture, clear of the PAUSED badge at the top left."""
+    """The card, at the top right of the fort picture, under the row of the PAUSED badge, which can grow wide."""
     text, step, waiting = view
     if not step:
         return
@@ -475,7 +475,7 @@ def draw_card(image, view):
     lines = [joined] if face.getlength(joined) <= 380 else [x for part in joined.split(" \u00b7 ") for x in wrap(part, face, 380, 2)][:3]
     w = int(max([face.getlength(line) for line in lines] + [small.getlength(label) + 70])) + 34
     h = 44 + 24 * len(lines)
-    x, y = left + width - 14 - w, top + 14
+    x, y = left + width - 14 - w, top + 14 + 44 + 10  # below the badge row, however long the badge grows
     layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(layer)
     draw.rounded_rectangle((x, y, x + w, y + h), 10, fill=(16, 10, 6, 225), outline=GOLD, width=2)
