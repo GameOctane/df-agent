@@ -107,6 +107,69 @@ local function screen_tallies()
   return out
 end
 
+-- What clicking a well says. The game calls it operational with water three deep or more under it.
+local function well_works(b)
+  for z = b.z-1, 0, -1 do
+    local d = dfhack.maps.getTileFlags(b.centerx, b.centery, z)
+    if not d then return false end
+    if d.flow_size >= 3 and not d.liquid_type then return true end
+    local shape = df.tiletype.attrs[dfhack.maps.getTileType(b.centerx, b.centery, z)].shape
+    if shape ~= df.tiletype_shape.EMPTY and shape ~= df.tiletype_shape.RAMP_TOP then return false end
+  end
+  return false
+end
+
+local function wells()
+  local works, dry, all = 0, 0, 0
+  for _,b in ipairs(df.global.world.buildings.all) do
+    if b:getType() == df.building_type.Well and b:getBuildStage() == b:getMaxBuildStage() then
+      all = all + 1
+      if well_works(b) then works = works + 1 else dry = dry + 1 end
+    end
+  end
+  local r = {}
+  if dry > 0 then r[#r+1] = ('The well is dry. (%d of %d wells)'):format(dry, all) end
+  if works > 0 then r[#r+1] = ('The well is operational. (%d of %d wells)'):format(works, all) end
+  return r
+end
+
+-- The creatures list writes this under every grazing animal, pastured or not.
+local function grazers()
+  local kinds = {}
+  for _,u in ipairs(df.global.world.units.active) do
+    if u_.isAlive(u) and u_.isTame(u) and u_.isFortControlled(u) and u_.isGrazer(u) then
+      bump(kinds, u_.getRaceReadableName(u):lower())
+    end
+  end
+  if not next(kinds) then return {} end
+  return {'Grazer: requires pasture ('..counts(kinds)..').'}
+end
+
+-- An item's own screen says how worn it is. Ours: on the ground, in a building or on a dwarf.
+local function worn()
+  local words = {'showing some wear', 'heavily worn', 'mangled'}
+  local found = {{}, {}, {}}
+  for _,i in ipairs(df.global.world.items.other.IN_PLAY) do
+    local f = i.flags
+    local level = not (f.trader or f.removed or f.garbage_collect or f.hostile) and i:getWear() or 0
+    if level > 0 then
+      local holder = f.in_inventory and dfhack.items.getHolderUnit(i)
+      local x,y,z = dfhack.items.getPosition(i)
+      local d = x and dfhack.maps.getTileFlags(x,y,z)
+      local t = i:getType()
+      if d and not d.hidden and (not holder or u_.isCitizen(holder))
+          and t ~= df.item_type.CORPSE and t ~= df.item_type.CORPSEPIECE and t ~= df.item_type.REMAINS then
+        bump(found[math.min(level, 3)], dfhack.df2utf(dfhack.items.getDescription(i, 0, false)), i:getStackSize())
+      end
+    end
+  end
+  local r = {}
+  for level = 3,1,-1 do
+    if next(found[level]) then r[#r+1] = 'Items '..words[level]..by_name(found[level])..'.' end
+  end
+  return r
+end
+
 return function()
 local W = df.global.world
 local out = {}
@@ -140,6 +203,10 @@ end
 if not small then line('Dwarves are: '..counts(doing)..'.') end
 local read, tallies = pcall(screen_tallies)  -- any trouble leaves these lines out, never the whole look
 if read then for _,s in ipairs(tallies) do line(s) end end
+for _,look in ipairs({wells, grazers, worn}) do
+  local ok, said = pcall(look)
+  if ok then for _,s in ipairs(said) do line(s) end end
+end
 
 -- who does the skilled jobs (Labor screen)
 local jobs = {}
