@@ -553,6 +553,10 @@ def headlines(rows):
                 if re.search(pattern, said):
                     out[(day, text.format(said=" ".join(said.split())))] = big
                     break
+        for kind, before, after in re.findall(r"\b(thrones|beds|tables|doors) (\d+)->(\d+)", r["changed"]):
+            if int(after) > int(before):  # made, and waiting to be placed: stock counts only what is not in use
+                made, name = int(after) - int(before), {"thrones": "chair"}.get(kind, kind[:-1])
+                out[(day, f"{made} {name}{'s' if made > 1 else ''} made, {after} waiting to be placed")] = False
         for kind in re.findall(r"finished: (\w+)", r["changed"]):
             if kind in FIRSTS and kind not in built:
                 built.add(kind)
