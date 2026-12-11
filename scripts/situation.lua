@@ -33,6 +33,80 @@ local function by_name(t)
   return ' ['..table.concat(r, ', ')..']'
 end
 
+-- What dwarf screens say, word for word. Read off the screens of DF 53.17: the need wordings by NeedType
+-- number, the mood words by stress category.
+local need_words = {[0]='Socialize', 'Drink alcohol', 'Meditate', 'Stay occupied', 'Be creative', 'Excitement',
+  'Learn something', 'Be with family', 'Be with friends', 'Hear eloquence', 'Uphold tradition', 'Self-examination',
+  'Make merry', 'Craft object', 'Martial training', 'Practice skill', 'Take it easy', 'Make romance', 'See animal',
+  'See great beast', 'Acquire object', 'Eat good meal', 'Fight', 'Cause trouble', 'Argue', 'Be extravagant',
+  'Wander', 'Help somebody', 'Think abstractly', 'Admire art'}
+local mood_words = {[0]='Miserable', 'Unhappy', 'Displeased', 'Content', 'Pleased', 'Happy', 'Ecstatic'}
+
+-- A prayer need names its god, and the screen shortens a line longer than 32 letters: "to " goes first,
+-- then "The ", then vowels inside words from the end.
+local function pray_words(god)
+  local head, s = 'Unmet need: ', 'Pray to '..god
+  local room = 32 - #head
+  if #s > room then s = 'Pray '..god end
+  if #s > room then s = s:gsub('^Pray The ', 'Pray ') end
+  local i = #s
+  while #s > room and i > #'Pray ' do
+    if s:sub(i,i):find('[aeiou]') and s:sub(i-1,i-1) ~= ' ' then s = s:sub(1,i-1)..s:sub(i+1) end
+    i = i - 1
+  end
+  return dfhack.df2utf(s:sub(1, room))
+end
+
+-- The "Unmet need" lines on one dwarf's Overview tab: needs at -1000 focus or lower, the worst of three
+-- grades first, six at most, five when the tab also has a "Focused" or "Distracted" line above them. The
+-- screens of babies and children list none.
+local function overview_needs(u)
+  if u_.isBaby(u) or u_.isChild(u) then return {} end
+  local unmet = {}
+  for i,n in ipairs(u.status.current_soul.personality.needs) do
+    local f = n.focus_level
+    if f <= -1000 then
+      unmet[#unmet+1] = {need=n, at=i, grade = f <= -100000 and 3 or f <= -10000 and 2 or 1}
+    end
+  end
+  table.sort(unmet, function(a,b) return a.grade > b.grade or a.grade == b.grade and a.at < b.at end)
+  local p = u.status.current_soul.personality
+  local focus = p.undistracted_focus > 0 and p.current_focus * 100 // p.undistracted_focus or 100
+  local room = (focus <= 80 or focus >= 120) and 5 or 6
+  local r = {}
+  for k = 1, math.min(room, #unmet) do
+    local n = unmet[k].need
+    if n.id == df.need_type.PrayOrMeditate and n.deity_id >= 0 then
+      local god = df.historical_figure.find(n.deity_id)
+      if god then r[#r+1] = pray_words(dfhack.translation.translateName(god.name, true)) end
+    else
+      r[#r+1] = need_words[n.id]  -- nothing for a need whose wording was never read
+    end
+  end
+  return r
+end
+
+local function screen_tallies()
+  local citizens = u_.getCitizens()
+  local moods, needs = {}, {}
+  for _,u in ipairs(citizens) do
+    bump(moods, u_.getStressCategory(u))
+    local said = {}
+    for _,words in ipairs(overview_needs(u)) do
+      if not said[words] then said[words] = true bump(needs, words) end
+    end
+  end
+  local out, m = {}, {}
+  for c = 6,0,-1 do if moods[c] then m[#m+1] = moods[c]..' '..mood_words[c] end end
+  if #m > 0 then out[#out+1] = 'Mood: '..table.concat(m, ', ')..'.' end
+  local keys = {} for k in pairs(needs) do keys[#keys+1] = k end
+  table.sort(keys, function(a,b) return needs[a] > needs[b] or needs[a] == needs[b] and a < b end)
+  local r = {}
+  for i = 1, math.min(5, #keys) do r[i] = ('%s (%d of %d dwarves)'):format(keys[i], needs[keys[i]], #citizens) end
+  if #r > 0 then out[#out+1] = 'Unmet need: '..table.concat(r, ', ')..'.' end
+  return out
+end
+
 return function()
 local W = df.global.world
 local out = {}
@@ -64,6 +138,8 @@ for _,u in ipairs(u_.getCitizens()) do
   end
 end
 if not small then line('Dwarves are: '..counts(doing)..'.') end
+local read, tallies = pcall(screen_tallies)  -- any trouble leaves these lines out, never the whole look
+if read then for _,s in ipairs(tallies) do line(s) end end
 
 -- who does the skilled jobs (Labor screen)
 local jobs = {}
