@@ -50,7 +50,10 @@ for _,u in ipairs(u_.getCitizens()) do
   if c.hunger_timer >= 50000 then state[#state+1]='hungry' end
   if c.sleepiness_timer >= 57600 then state[#state+1]='drowsy' end
   if #u.body.wounds > 0 then state[#state+1]='hurt' end
-  if u.mood >= 0 then state[#state+1]='strange mood: '..df.mood_type[u.mood] end
+  -- babies and children have a "mood" of their own in the game's data; it is not a strange mood
+  if u.mood >= 0 and u.mood ~= df.mood_type.Baby and u.mood ~= df.mood_type.Child then
+    state[#state+1]='strange mood: '..df.mood_type[u.mood]
+  end
   local job = u.job.current_job and dfhack.job.getName(u.job.current_job) or 'no job'
   if small then
     line(('Dwarf %s (%s): %s%s'):format(short(u), u_.getProfessionName(u), job,
