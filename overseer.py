@@ -10,6 +10,7 @@ Usage: DF_NAME=df-lab ./overseer.py [--random] [--turns N] [--days N] [--model N
 An unfinished fort is saved after every turn and carried on next time; --new abandons it.
 --random picks without a model, to check that the actions themselves do something.
 Writes runs/overseer/<time>/log.jsonl; the book is runs/overseer/rulebook.json, lessons notebook.json.
+For us only, never fed back: runs/overseer/puzzles.txt and stuck.txt (watch.py).
 """
 import argparse
 import collections
@@ -28,6 +29,7 @@ import urllib.request
 import clean
 import fort
 import rulebook
+import watch
 from run import wait_for_fort, when
 
 HOME = fort.ROOT / "runs" / "overseer"
@@ -158,6 +160,8 @@ def ask(model, prompt, schema, tokens=120, chat=None):
     reads only what is new, instead of the whole fort again."""
     count_call()
     chat = [] if chat is None else chat
+    if not chat:
+        watch.saw(prompt)
     chat.append({"role": "user", "content": prompt})
     request = urllib.request.Request(
         "http://127.0.0.1:11434/api/chat",
@@ -422,6 +426,20 @@ def review(model, book, why, seen, snap, journal, lessons, day):
     return book["thoughts"][-1]["thought"]
 
 
+def wonder(model, trigger, day, number, record, screens=1):
+    """After a rethink, ask what puzzles it (watch.py). For us and the viewers only: never fed back."""
+    if not model:
+        return
+    try:
+        with thinking("what puzzles it"):
+            answer = english(watch.question(model, trigger, day, number, screens, count_call))
+        if answer:
+            record(day=day, puzzled=answer)  # nothing that builds a prompt reads this
+            print(f"        puzzled: {answer}", flush=True)
+    except Exception as error:  # never stop the run for this
+        print(f"        (no question asked: {type(error).__name__})", flush=True)
+
+
 # --- the game ------------------------------------------------------------------------------
 
 THINKING = HOME / "thinking.json"
@@ -617,6 +635,8 @@ def main():
                             save_book(book)
                             record(day=day, learned=learned)
                             print(f"        remembers: {learned}", flush=True)
+                        wonder(model, f"refused order '{option['text']}': {done['message']}", day, book["forts"],
+                               record, screens=2)  # what it chose from, and the refusal
                     return done["ok"]
 
                 worked = 0  # a refused order is no move: the model still gets its turn
@@ -700,13 +720,17 @@ def main():
                             record(day=day, rethought=why, thought=thought, version=pages["version"])
                             print(f"        RULEBOOK v{pages['version']} ({why}): {thought}", flush=True)
                             print("\n".join("        " + line for line in rulebook.text(pages)), flush=True)
+                        wonder(model, f"rethinking: {why}", day, book["forts"], record)
                 year = (when(snap) - start) // DAY // YEAR_DAYS
                 if model and year > told:
                     log.flush()
                     chronicle(book["forts"], folder, model,
                               publish=args.stream and not os.environ.get("NO_MEMORIALS"), year=year)
                     look_back(model, pages, year, folder, seen, snap, journal, book, day, record)
+                    wonder(model, f"year {year} is over", day, book["forts"], record)
                     told, saved_at = year, 0.0  # save now, so a restart does not tell it twice
+                if model:  # look for orders going round in circles; written for us, never shown to it
+                    watch.stuck(folder, book["forts"], day, waiting, waited, lambda: fort.game("watch.lua"))
                 unsaved = {"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
                            "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
                            "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
@@ -736,11 +760,16 @@ def main():
                     thought = review(model, pages, f"this fort is over. {result}", seen, snap, journal,
                                      lessons_for_prompt(book), day)
                 print("Last thought:", thought)
+                def last_record(**row):
+                    with (folder / "log.jsonl").open("a") as log:
+                        log.write(json.dumps(row, ensure_ascii=False) + "\n")
+
                 if thought:
                     keep(book, thought, f"fort {book['forts']} is over")
                     save_book(book)
                     with (folder / "log.jsonl").open("a") as log:
                         log.write(json.dumps({"day": day, "final": thought}, ensure_ascii=False) + "\n")
+                wonder(model, "the fort is over", day, book["forts"], last_record)
                 print("\n".join(rulebook.text(pages)))
     except KeyboardInterrupt:  # being restarted: save first, or the fort would go back to an earlier day
         if unsaved:
