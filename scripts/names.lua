@@ -28,10 +28,11 @@ local categories = {
 -- Where the build menu's "Needs ..." says something else than the item type's own words. Read off that
 -- menu; the keys are item types, and the tool uses a building can ask for.
 local needs = {
-    ANIMALTRAP = 'empty animal trap', ARMORSTAND = 'armor stand', BALLISTAPARTS = 'ballista parts',
+    ANIMALTRAP = 'empty animal trap', ARMORSTAND = 'armor stand', BALLISTAPARTS = '3 ballista parts',
     BAR = 'building material bars', BARREL = 'empty barrel', BIN = 'empty bin', BOX = 'empty box',
-    BUCKET = 'empty bucket', CATAPULTPARTS = 'catapult parts', SMALLGEM = 'cut gems', TRAPCOMP = 'screw trap component',
+    BUCKET = 'empty bucket', CATAPULTPARTS = '3 catapult parts', SMALLGEM = '3 cut gems', TRAPCOMP = 'screw trap component',
     TRAPPARTS = 'mechanisms', WEAPONRACK = 'weapon rack', WOOD = 'logs', PLACE_OFFERING = 'offering placement',
+    CHAIN = 'rope/chain', INSTRUMENT = 'item', DISPLAY_OBJECT = 'display object', NEST_BOX = 'nest box', BLOCKS = 'blocks',
 }
 
 -- A heading of the Stocks screen, in lower case: "mechanisms".

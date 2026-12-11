@@ -11,6 +11,16 @@ PATH = pathlib.Path(__file__).resolve().parent / "runs" / "overseer" / "rulebook
 
 STATS = ["drink", "food", "logs", "seeds", "empty barrels", "beds", "thirsty", "hungry", "idle",
          "population", "dead", "threats", "unhappy", "day"]
+# stats whose short name could mislead: what is really counted
+MEANS = {"beds": "beds not yet placed", "unhappy": "dwarves whose mood is Miserable or Unhappy"}
+UNPLACED = {"tables": "tables not yet placed", "chairs": "chairs not yet placed", "doors": "doors not yet placed"}
+
+
+def said(stat):
+    """A count's name as the overseer reads it."""
+    return {**MEANS, **UNPLACED}.get(stat, stat)
+
+
 MAX_STEPS, MAX_RULES = 200, 100  # how big the book may grow
 ADD_STEPS, ADD_RULES = 15, 10    # how much one rethink may add
 COOLDOWN = 2  # turns before the same rule may fire again
@@ -61,7 +71,7 @@ def save(book, path=PATH):
 
 def text(book):
     steps = [f"  {i}. {describe(a)}" for i, a in enumerate(book["procedure"], 1)]
-    rules = [f"  {i}. when {r['stat']} is {r['is']} {r['number']}: {describe(r['do'])}"
+    rules = [f"  {i}. when {said(r['stat'])} is {r['is']} {r['number']}: {describe(r['do'])}"
              for i, r in enumerate(book["rules"], 1)]
     return ["Procedure for a new fort:", *(steps or ["  (empty)"]), "Standing rules:", *(rules or ["  (empty)"])]
 

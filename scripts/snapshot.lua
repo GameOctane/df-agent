@@ -13,7 +13,7 @@ end
 local doing = {}
 for _, u in ipairs(citizens) do
     local job = u.job.current_job
-    local what = job and dfhack.df2utf(dfhack.job.getName(job)) or 'No job'
+    local what = job and (dfhack.df2utf(dfhack.job.getName(job)):gsub('[Uu]nknown material ', '')) or 'No job'
     doing[what] = (doing[what] or 0) + 1
 end
 
@@ -73,7 +73,7 @@ local events, last = {}, since
 local reports = df.global.world.status.reports
 for _, r in ipairs(reports) do
     if since >= 0 and r.id > since then
-        events[#events + 1] = {year = r.year, tick = r.time, text = dfhack.df2utf(r.text)}
+        events[#events + 1] = {year = r.year, tick = r.time, text = (dfhack.df2utf(r.text):gsub('%[[BRP]%]', ''))}
     end
     last = math.max(last, r.id)
 end

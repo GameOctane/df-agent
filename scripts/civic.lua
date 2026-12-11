@@ -66,10 +66,11 @@ local function offer_locations()
         local seen = {}
         for _, u in ipairs(dfhack.units.getCitizens()) do
             local p = df.profession[u.profession]
-            if p and p ~= 'STANDARD' and not seen[p] then
+            -- children, babies and officials have no craft to build a hall for
+            if p and p ~= 'STANDARD' and p ~= 'CHILD' and p ~= 'BABY' and p ~= 'ADMINISTRATOR' and not seen[p] then
                 seen[p] = true
                 offer({'areas', 'locations'}, ('guildhall for the %s, %s'):format(
-                      dfhack.units.getProfessionName(u):lower(), where_), 'guildhall', p, number)
+                      dfhack.units.getProfessionName(u, true):lower(), where_), 'guildhall', p, number)
             end
         end
     end

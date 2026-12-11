@@ -50,7 +50,7 @@ def changes(before, after, events):
     for name, value in after["stocks"].items():
         old = before["stocks"][name]
         if value != old:
-            found.append(f"{name} {old}->{value}")
+            found.append(f"{rulebook.said(name)} {old}->{value}")
     for name, count in (after["buildings"] or {}).items():
         if "not built" not in name and count > (before["buildings"] or {}).get(name, 0):
             found.append(f"finished: {name}")
@@ -73,7 +73,8 @@ def new_gifts(since):
 
 def cancelled(events, limit=6):
     """The game's cancellation messages, without names, with how often each came."""
-    counts = collections.Counter(re.sub(r"^.*?cancels ", "", e).rstrip(".") for e in events if "cancels " in e)
+    counts = collections.Counter(re.sub(r"^.*?cancels ", "", e).rstrip(".").replace("unknown material ", "")
+                                 for e in events if "cancels " in e)
     return "; ".join(f"{text} (x{n})" if n > 1 else text for text, n in counts.most_common(limit))
 
 
@@ -255,7 +256,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         f"Dead: {len(fort.as_list(snap['dead']))}.",
         *food_and_drink(seen, before),
         "What your dwarves are doing now: " + (", ".join(fort.jobs(snap)) or "unknown"),
-        f"Complaints: {complaints}. Unhappy dwarves: {snap.get('unhappy', 0)}.",
+        f"Complaints: {complaints}. Dwarves whose mood is Miserable or Unhappy: {snap.get('unhappy', 0)}.",
         "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
         "Announcements: " + (" / ".join(news) or "none"),
         *(seen.get("situation") or []),
@@ -399,7 +400,9 @@ def review(model, book, why, seen, snap, journal, lessons, day):
         *rulebook.text(book), "",
         "Your past forts:", *(past or ["  none"]), "",
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
-        f"Why you are rethinking: {why}", f"Day {day}. " + ", ".join(f"{k} {v}" for k, v in stats.items()),
+        f"Why you are rethinking: {why}",
+        f"Day {day}. " + ", ".join(f"{rulebook.said(k)} {v}" for k, v in stats.items()),
+        "In rules, " + ", ".join(f"'{k}' means {v}" for k, v in rulebook.MEANS.items()) + ".",
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
         *(seen.get("situation") or []),
