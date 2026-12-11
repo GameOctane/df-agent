@@ -373,7 +373,7 @@ def skin(number, day, s, rows, book, caption, found=()):
             draw.text((12, y), text, font=face, fill=colour)
     draw.text((1272, 675), "Channel Points: rain, snow, cats, adopt, name a dwarf", font=font(13, True),
               fill=GOLD, anchor="rm")
-    draw.text((1272, 692), "An AI learning from nothing.  !why  !rules  !news", font=font(12, True),
+    draw.text((1272, 692), "An AI learning from nothing.  !why  !rules  !news  !stock", font=font(12, True),
               fill=CREAM, anchor="rm")
     draw.text((1272, 709), "Music: Alexander Nakarada, CC BY 4.0  |  Parchment: Caleb Kimbrough, CC BY 2.0",
               font=font(10), fill=FADED, anchor="rm")
@@ -417,6 +417,77 @@ def paused_sign(image):
         draw.rectangle((bar, y + 12, bar + 7, y + 32), fill=GOLD)
     draw.text((x + 48, y + 22), text, font=face, fill=CREAM, anchor="lm")
 
+# Event cards: a small card over the top-right of the fort picture when something is made or finished.
+# For viewers only. The overseer is never told. It fades rather than slides: the fort's pictures reach the
+# encoder in bursts of about nine a second, and this surround is only re-sent four times a second.
+CARD_HOLD, CARD_FADE, CARD_STEPS = 8.0, 0.6, 6  # seconds on screen, seconds to fade in or out, brightness steps
+cards = {"seen": None, "rows": 0, "fort": None, "queue": collections.deque(), "now": None, "since": 0.0}
+
+
+def card_text(text):
+    """What a headline says on a card: its label, and the words."""
+    text = re.sub(r"(?<= made), (?=\d+ waiting)", " \u00b7 ", text)
+    label = ("FIRST TIME EVER" if text.startswith("First ") else "DONE" if text.endswith(" finished")
+             else "MADE" if " made" in text else "NEWS")
+    return label, text[:1].upper() + text[1:]
+
+
+def note_cards(rows, number=None, now=None):
+    """Queue a card for each headline not yet seen. The first call only takes stock: history is not replayed."""
+    now = time.monotonic() if now is None else now
+    keys = [(day, text) for day, text, _ in headlines(rows)]
+    first = cards["seen"] is None
+    if first or len(rows) < cards["rows"]:  # a new fort's log starts again from nothing
+        cards["seen"] = set(keys) if first else set()
+    elif number != cards["fort"]:  # the fort changed under us: take stock
+        cards["seen"] = set(keys)
+    cards["rows"], cards["fort"] = len(rows), number
+    for key in keys:
+        if key not in cards["seen"]:
+            cards["seen"].add(key)
+            cards["queue"].append(key[1])
+
+
+def card_view(now=None):
+    """(text, brightness 0..CARD_STEPS, others waiting) for the card showing now, or None."""
+    now = time.monotonic() if now is None else now
+    hold = CARD_HOLD if len(cards["queue"]) < 3 else 5.0  # catch up when events pile up
+    if cards["now"] and now - cards["since"] >= hold:
+        cards["now"] = None
+    if not cards["now"] and cards["queue"]:
+        cards["now"], cards["since"] = cards["queue"].popleft(), now
+    if not cards["now"]:
+        return None
+    age = now - cards["since"]
+    bright = min(age / CARD_FADE, (hold - age) / CARD_FADE, 1)
+    return cards["now"], max(round(bright * CARD_STEPS), 0), len(cards["queue"])
+
+
+def draw_card(image, view):
+    """The card, at the top right of the fort picture, clear of the PAUSED badge at the top left."""
+    text, step, waiting = view
+    if not step:
+        return
+    label, words = card_text(text)
+    left, top, width, _ = GAME
+    face, small = font(18, True), font(12, True)
+    joined = plain(words.replace(" \u00b7 ", " | ")).replace(" | ", " \u00b7 ")  # wrap() would drop the dot
+    lines = [joined] if face.getlength(joined) <= 380 else [x for part in joined.split(" \u00b7 ") for x in wrap(part, face, 380, 2)][:3]
+    w = int(max([face.getlength(line) for line in lines] + [small.getlength(label) + 70])) + 34
+    h = 44 + 24 * len(lines)
+    x, y = left + width - 14 - w, top + 14
+    layer = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    draw.rounded_rectangle((x, y, x + w, y + h), 10, fill=(16, 10, 6, 225), outline=GOLD, width=2)
+    draw.rectangle((x + 14, y + 14, x + 20, y + 24), fill=GOLD)
+    draw.text((x + 28, y + 19), label, font=small, fill=GOLD, anchor="lm")
+    if waiting:
+        draw.text((x + w - 14, y + 19), f"+{waiting} more", font=small, fill=FADED, anchor="rm")
+    for i, line in enumerate(lines):
+        draw.text((x + 16, y + 44 + 24 * i), line, font=face, fill=CREAM, anchor="lm")
+    layer.putalpha(layer.getchannel("A").point(lambda a: a * step // CARD_STEPS))
+    image.alpha_composite(layer)
+
 
 def weighing():
     """The menu entries the model is looking at right now."""
@@ -428,12 +499,14 @@ def weighing():
         return []
 
 
-def put_image(surround, subtitle=""):
+def put_image(surround, subtitle="", view=None):
     left, top, width, height = GAME
     image = surround.convert("RGBA")
     image.paste((0, 0, 0, 0), (left, top, left + width, top + height))  # the window onto the fort
     if surround.info.get("paused"):
         paused_sign(image)
+    if view:
+        draw_card(image, view)
     if subtitle:
         draw, face = ImageDraw.Draw(image), font(22, True)
         text = wrap(subtitle, face, width - 80, 6)
@@ -464,6 +537,7 @@ def update(number):
     rows = log_rows()
     day = max([today(s), *(r["day"] for r in rows if "day" in r)])
     note_deaths(day)
+    note_cards(rows, number)
     tick_jobs(s)
     seen[:] = [number, today(s), s, rows, rulebook.load(), caption, symbols()]
     return skin(*seen)
@@ -553,14 +627,17 @@ def headlines(rows):
                 if re.search(pattern, said):
                     out[(day, text.format(said=" ".join(said.split())))] = big
                     break
-        for kind, before, after in re.findall(r"\b(thrones|beds|tables|doors) (\d+)->(\d+)", r["changed"]):
+        for kind, before, after in re.findall(r"\b(thrones|beds|tables|doors)(?: not yet placed)? (\d+)->(\d+)", r["changed"]):
             if int(after) > int(before):  # made, and waiting to be placed: stock counts only what is not in use
                 made, name = int(after) - int(before), {"thrones": "chair"}.get(kind, kind[:-1])
                 out[(day, f"{made} {name}{'s' if made > 1 else ''} made, {after} waiting to be placed")] = False
-        for kind in re.findall(r"finished: (\w+)", r["changed"]):
+        for name in re.findall(r"finished: ([^;]+)", r["changed"]):
+            kind = re.sub(r"[^A-Za-z]|Workshop$", "", name.strip().replace(" Workshop", "Workshop"))  # "Farm Plot" -> FarmPlot
             if kind in FIRSTS and kind not in built:
                 built.add(kind)
                 out[(day, f"First {FIRSTS[kind]} finished")] = False
+            else:
+                out[(day, f"{name.strip()} finished")] = False
         people = now
     return [(day, text, big) for (day, text), big in out.items()]
 
@@ -749,7 +826,7 @@ def watch_fort(speaker, stop):
             latest[0] = card(speaker.caption)
             stop.wait(1)
             continue
-        put_image(surround)
+        put_image(surround, view=card_view())
         # The game's container has no network: it makes the picture, and this machine adds sound and sends it.
         picture = subprocess.Popen(["docker", "exec", "-i", fort.NAME, "ffmpeg", "-hide_banner", "-loglevel", "error",
                                     "-thread_queue_size", "256", "-f", "x11grab", "-draw_mouse", "0",
@@ -760,12 +837,13 @@ def watch_fort(speaker, stop):
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         threading.Thread(target=send_images, args=(picture.stdin,), daemon=True).start()
         threading.Thread(target=read_frames, args=(picture.stdout,), daemon=True).start()
-        refreshed, subtitle, ticked = time.monotonic(), "", ""
-        while picture.poll() is None and not stop.wait(0.3):
+        refreshed, subtitle, ticked, shown = time.monotonic(), "", "", card_view()
+        while picture.poll() is None and not stop.wait(0.25 if shown else 0.3):
             if fallen(log_rows()):
                 break  # on to the memorial
             stale = time.monotonic() - refreshed >= 5
-            if not stale and speaker.caption == subtitle and thinking_for() == ticked:
+            view = card_view()
+            if not stale and speaker.caption == subtitle and thinking_for() == ticked and view == shown:
                 continue
             try:
                 ticking, ticked = thinking_for() != ticked, thinking_for()
@@ -773,8 +851,8 @@ def watch_fort(speaker, stop):
                     surround, refreshed = update(fort_number()), time.monotonic()
                 elif ticking:
                     surround = skin(*seen)
-                subtitle = speaker.caption
-                put_image(surround, subtitle)
+                subtitle, shown = speaker.caption, view
+                put_image(surround, subtitle, view)
             except Exception:
                 pass  # the game is busy saving or shutting down
         picture.kill()

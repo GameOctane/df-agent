@@ -46,6 +46,13 @@ dwarves carry it out when they can, which takes days. Building and making things
 Write in plain English only."""
 
 
+def save_stocks(look):
+    """Leave the fort's stock where chat's !stock can read it. The look is already made: no extra game query."""
+    new = HOME / "stocks.json.new"
+    new.write_text(json.dumps(look["stocks"]))
+    new.replace(HOME / "stocks.json")
+
+
 # --- what happened -------------------------------------------------------------------------
 
 def changes(before, after, events):
@@ -658,6 +665,7 @@ def main():
         snap = fort.snapshot()
         start = when(snap)
         seen = fort.game("overseer.lua", "look")
+        save_stocks(seen)
         journal, outcome, turn, before, news = [], "stopped", 0, None, []
         history, fired, rethought, day, waiting, waited = {}, {}, set(), 0, None, 0
         counts = {}  # action text: [ordered, refused], for the whole fort
@@ -780,6 +788,7 @@ def main():
                 after = fort.game("overseer.lua", "look")
                 after["cancelled"] = cancelled(events)
                 after["counts"] = counts
+                save_stocks(after)
                 what = changes(seen, after, events)
                 deaths = [d for d in fort.as_list(snap["dead"]) if d["id"] not in dead_before]
                 for d in deaths:

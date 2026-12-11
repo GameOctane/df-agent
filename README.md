@@ -52,7 +52,7 @@ synthetic voice reading its thoughts with subtitles, the news, the choices it is
 and a memorial when a fort falls. A decision takes about five minutes on the server it runs on, and the
 game stays paused meanwhile.
 
-Chat commands: `!why`, `!rules`, `!news`, `!deaths`, `!git`. Chat cannot give orders, and the model never
+Chat commands: `!why`, `!rules`, `!news`, `!stock`, `!deaths`, `!git`. Chat cannot give orders, and the model never
 reads chat. Viewers can spend Channel Points to send the fort a gift or a trouble, or to name a dwarf
 ([curveballs](docs/curveballs.md)); names are filtered.
 

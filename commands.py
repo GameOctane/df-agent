@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Answers to chat commands, built by code from the overseer's records. Chat text never reaches the model.
 
-Usage: ./commands.py !why | !rules | !deaths      (prints the reply; not connected to chat yet)
+Usage: ./commands.py !why | !rules | !deaths | !stock | !news | !git     (prints the reply; not connected to chat yet)
 """
+import json
+import re
 import sys
 
 import rulebook
-from overlay import MEMORIALS, deaths_in, fallen, fort_number, headlines, log_rows
+from overlay import HOME, MEMORIALS, deaths_in, fallen, fort_number, headlines, log_rows
 
 LIMIT = 450  # a Twitch message holds 500 characters
 SITE = "https://github.com/GameOctane/df-agent"
@@ -59,6 +61,39 @@ def latest(rows, book):
     return text[:LIMIT - len(link)] + link
 
 
+# what the stock is called in the game's words, in the order it is told; furniture counts only what is waiting
+STOCK_NAMES = (("drink", "Drink"), ("food", "Food"), ("logs", "Logs"), ("seeds", "Seeds"), ("thrones", "Chairs"),
+               ("tables", "Tables"), ("beds", "Beds"), ("doors", "Doors"), ("empty barrels", "Empty barrels"))
+
+
+def stocks_now(rows):
+    """{name: count}: what the overseer's last look found (stocks.json), else the latest value in the log's
+    changes, which leaves out anything that has never changed. Nothing here asks the game."""
+    found = {}
+    for r in rows:
+        for name, after in re.findall(r"(?:^|; )([a-z ]+?)(?: not yet placed)? \d+->(\d+)", r.get("changed", "")):
+            found[name] = int(after)
+    path = HOME / "stocks.json"
+    try:
+        saved = json.loads(path.read_text()) if path.exists() else {}
+    except ValueError:  # mid-write
+        saved = {}
+    if saved:
+        found = {**saved, "food": saved["meals"] + saved["raw food"]}
+    elif "meals" in found and "raw food" in found:
+        found["food"] = found["meals"] + found["raw food"]
+    return found
+
+
+def stock(rows, book):
+    """!stock: what the fort has in store, short enough for one message."""
+    have = stocks_now(rows)
+    parts = [f"{label} {have[key]}" for key, label in STOCK_NAMES if key in have]
+    if not parts:
+        return "Nothing counted yet."
+    return " \u00b7 ".join(parts) + ("  (furniture: not yet placed)" if any(k in have for k in ("thrones", "tables", "beds", "doors")) else "")
+
+
 def news(seen, rows, book, number):
     """Big moments not yet announced. seen is remembered between calls; the first call only takes stock,
     so a restart does not repeat old news."""
@@ -99,7 +134,7 @@ def latest_news(seen):
     return news(seen, log_rows(), rulebook.load(), fort_number())
 
 
-COMMANDS = {"!news": latest, "!why": why, "!rules": rules, "!deaths": deaths, "!git": source}
+COMMANDS = {"!news": latest, "!why": why, "!rules": rules, "!deaths": deaths, "!git": source, "!stock": stock}
 
 
 def answer(message):

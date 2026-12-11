@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Answer !news, !why, !rules, !deaths and !git in Twitch chat, and announce big news, deaths, rule changes, records and fallen forts.
+"""Answer !news, !why, !rules, !stock, !deaths and !git in Twitch chat, and announce big news, deaths, rule changes, records and fallen forts.
 
 Needs these lines in ~/.config/twitch-stream/env (the token is a secret; never commit or paste it):
     TWITCH_BOT_TOKEN=...          a user token with the chat:read and chat:edit scopes
