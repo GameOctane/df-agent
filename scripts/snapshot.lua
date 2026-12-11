@@ -90,21 +90,9 @@ print(json.encode({
     year = df.global.cur_year, tick = df.global.cur_year_tick,
     paused = df.global.pause_state,
     unhappy = (function() local n = 0 for _, u in ipairs(citizens) do if dfhack.units.getStressCategory(u) <= 1 then n = n + 1 end end return n end)(),
-    -- how many dwarves have had each thought that asks for something to be built
-    complaints = (function()
-        local wanted = {SleptGrass = 'beds', SleptDirt = 'beds', SleptMud = 'beds', SleptFloor = 'beds',
-                        SleptRocks = 'beds', LackChairs = 'chairs', LackTables = 'tables', LackWell = 'a well'}
-        local who = {}
-        for _, u in ipairs(citizens) do
-            local mine = {}
-            for _, e in ipairs(u.status.current_soul.personality.emotions) do
-                local want = wanted[df.unit_thought_type[e.thought]]
-                if want then mine[want] = true end
-            end
-            for want in pairs(mine) do who[want] = (who[want] or 0) + 1 end
-        end
-        return who
-    end)(),
+    -- the living-conditions thoughts are worded and counted in situation.lua, from the Thoughts tab's own
+    -- sentences; the prompt's old "Complaints" line is left empty so it does not repeat them
+    complaints = {},
     population = #citizens, jobs = doing, idle = idle, empty_barrels = empty_barrels,
     drink = count('DRINK'), meals = count('FOOD'),
     raw_food = count('MEAT') + count('FISH') + count('PLANT') + count('CHEESE')
