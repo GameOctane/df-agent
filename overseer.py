@@ -136,6 +136,21 @@ def note(book, text):
 OWN_KEPT, OWN_SHOWN = 20, 5
 
 
+def drop_stale(book, offered):
+    """A refusal is only true until the game offers that order without a 'needs' note. Forget it then, with the
+    conclusion drawn from it. Nothing is added: it only stops a lesson that is no longer true from being shown."""
+    ready = {t.split(" (needs")[0] for t in offered if "(needs" not in t}
+    def stale(x):
+        m = re.match(r"'(.+)' was refused", x["text"])
+        if m and not x.get("own"):
+            return m.group(1).split(" (needs")[0] in ready
+        about = str(x.get("about", ""))
+        return bool(x.get("own") and "(needs" in about and about.split(" (needs")[0] in ready)
+    gone = [x for x in book["lessons"] if stale(x)]
+    book["lessons"] = [x for x in book["lessons"] if x not in gone]
+    return [x["text"] for x in gone]
+
+
 def keep(book, text, about):
     """Keep what the model itself concluded. A newer conclusion about the same thing replaces the old one."""
     if not text:
@@ -750,6 +765,9 @@ def main():
                     worked += stepped
                 auto += worked
                 if not worked or alerts:  # an alert is always its to answer
+                    if (forgot := drop_stale(book, [o["text"] for o in seen["options"]])):
+                        save_book(book)
+                        print(f"        no longer true, forgotten: {'; '.join(forgot)}", flush=True)
                     given, now = [], seen  # `seen` stays as it was, to tell afterwards what changed
                     while len(given) < ORDERS:
                         with thinking("its next move"):
