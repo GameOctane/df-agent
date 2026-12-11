@@ -262,7 +262,6 @@ def remember_where(book, option):
 
 def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=(),
                alerts=()):
-    complaints = ", ".join(f"{n} want {w}" for w, n in (snap["complaints"] or {}).items()) or "none"
     return "\n".join([
         RULES, "",
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
@@ -270,7 +269,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         f"Dead: {len(fort.as_list(snap['dead']))}.",
         *food_and_drink(seen, before),
         "What your dwarves are doing now: " + (", ".join(fort.jobs(snap)) or "unknown"),
-        f"Complaints: {complaints}. Dwarves whose mood is Miserable or Unhappy: {snap.get('unhappy', 0)}.",
+        f"Dwarves whose mood is Miserable or Unhappy: {snap.get('unhappy', 0)}.",
         "Threats in sight: " + (", ".join(fort.as_list(snap.get("threats"))[:5]) or "none"),
         "Announcements: " + (" / ".join(news) or "none"),
         *(["ALERT, time has stopped for this: " + " / ".join(alerts)] if alerts else []),
