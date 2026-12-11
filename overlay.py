@@ -199,7 +199,7 @@ def side(draw, rows, book, dead, doing=None):
         steps = [r for r in rows if "action" in r or "musing" in r]
         if steps and "musing" in steps[-1]:  # partway down the menus
             say(f"Looking at: {steps[-1]['menu']}", 17, 2, bold=True)
-            say(f'"{steps[-1]["musing"]}"', 17, 4)
+            say(f'"{steps[-1]["musing"]}"', 17, 6)
         elif moves:
             last = moves[-1]
             if last.get("first"):
@@ -207,7 +207,7 @@ def side(draw, rows, book, dead, doing=None):
             say(plain_action(last["action"]) + ("" if last.get("ok", True) else " (refused)"), 17, 3, bold=True)
             why = {"procedure": "A step from its own rulebook.",
                    "rule": f"Its own rule: do this when {last['why'].replace(' below ', ' is below ').replace(' above ', ' is above ')}."}
-            say(why.get(last["who"], f'"{last["why"]}"'), 17, 4)
+            say(why.get(last["who"], f'"{last["why"]}"'), 17, 6)
         else:
             say("Thinking about its first move...", 16, 2, FADED)
 

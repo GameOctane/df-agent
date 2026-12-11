@@ -157,7 +157,7 @@ def count_call():
     path.write_text(json.dumps({today: used.get(today, 0) + 1}))
 
 
-def ask(model, prompt, schema, tokens=120, chat=None):
+def ask(model, prompt, schema, tokens=180, chat=None):
     """One answer, as parsed JSON. Pass the same list as chat to carry on a conversation: the model then
     reads only what is new, instead of the whole fort again."""
     count_call()
@@ -331,7 +331,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                       for name, found in entries]
             listed += ["go back"] if leave else []
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
-                "why": {"type": "string", "maxLength": 160},
+                "why": {"type": "string", "maxLength": 240},
                 "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
             prompt = (menu_text(listed, path) if chat
