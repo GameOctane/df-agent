@@ -30,6 +30,7 @@ import urllib.request
 import clean
 import fort
 import rulebook
+import viewers
 import watch
 from run import wait_for_fort, when
 
@@ -674,6 +675,8 @@ def main():
             watching = state.get("watching") or watching
             seen["cancelled"] = state.get("cancelled", "")
             print(f"carrying on the fort from day {(when(snap) - start) // DAY}", flush=True)
+        if not state:
+            viewers.carry()  # the names viewers gave dwarves in earlier forts
         last_turn = turn + args.turns
         with (folder / "log.jsonl").open("a") as log:
             def record(**row):
@@ -690,6 +693,7 @@ def main():
                 # rules' resting time and the count of turns go by whole stretches.
                 regular = when(snap) >= due
                 if regular:
+                    viewers.keep()
                     turn += 1
                     due = when(snap) + args.days * DAY
                     watching["stops"] = 0
