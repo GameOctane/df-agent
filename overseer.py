@@ -429,10 +429,14 @@ def review(model, book, why, seen, snap, journal, lessons, day):
     return book["thoughts"][-1]["thought"]
 
 
+ASKED = set()  # (fort, day): one question a turn, each pauses the show
+
+
 def wonder(model, trigger, day, number, record, screens=1):
     """After a rethink, ask what puzzles it (watch.py). For us and the viewers only: never fed back."""
-    if not model:
+    if not model or (number, day) in ASKED:
         return
+    ASKED.add((number, day))
     try:
         with thinking("what puzzles it"):
             answer = english(watch.question(model, trigger, day, number, screens, count_call))
