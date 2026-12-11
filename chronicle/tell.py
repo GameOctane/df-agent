@@ -18,6 +18,8 @@ import write  # noqa: E402
 from overlay import CAUSES, MEMORIALS, deaths_in, headlines  # noqa: E402
 
 LIMIT = 24  # model calls are slow here, and the next fort is waiting
+DIED = {"hunger": "has starved to death", "thirst": "has died of thirst", "bleed": "has bled to death",
+        "drown": "has drowned"}
 
 
 YEAR = 336  # days
@@ -89,10 +91,15 @@ def tell(number, rows, model=None, year=None, tick=lambda: None):
         quotes = [(r["day"], r["thought"]) for r in rows if "rethought" in r and r.get("thought")
                   and (not year or (year - 1) * YEAR <= r["day"] < year * YEAR)]
         extra = [(r["day"], GIFTS.get(r["gift"], "A gift came from a viewer.")) for r in rows if r.get("gift")]
+        # deaths the log saw, in case the game's announcement of one is gone; saga drops those it has
+        extra += [(day, f"{name.split(' \"')[0]} {DIED.get(cause, 'has died')}.") for name, cause, day in deaths_in(rows)]
         path = saga.ROOT / "runs" / "overseer" / "deaths.jsonl"  # bodies the game said nothing about
         if path.exists():
-            found = map(json.loads, path.read_text().splitlines())
-            extra += [(d["day"], d["text"][:1].upper() + d["text"][1:] + ".") for d in found]
+            bodies = {}  # one line for each kind of body in a season
+            for d in map(json.loads, path.read_text().splitlines()):
+                text = d["text"][:1].upper() + d["text"][1:] + "."
+                bodies.setdefault((saga.season(d["day"]), d["day"] // YEAR, text), (d["day"], text))
+            extra += bodies.values()
         if not year:  # a fallen fort
             last = max((r["day"] for r in rows if "day" in r), default=0)
             extra.append((last, "The fort fell, and no dwarf was left."))
@@ -117,7 +124,7 @@ def publish(number, text, year=None):
     index = MEMORIALS / "README.md"
     if not index.exists():
         index.write_text("# The forts\n\nChronicles and graveyards of the overseer's forts, oldest first.\n")
-    if name not in index.read_text():
+    if f"]({name})" not in index.read_text():
         with index.open("a") as out:
             what = f"year {year} of Fort {number}" if year else f"the chronicle of Fort {number}"
             out.write(f"\n[Read {what}]({name})\n")

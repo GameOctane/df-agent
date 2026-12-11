@@ -24,6 +24,9 @@ PLAIN = re.compile(r"have married|has given birth|has adopted|has grown to becom
                    r"Hunting vermin|No food available|Anguished|Interrupted by|tantrum|melancholy|insane|"
                    r"strange mood|has created|ghost|stolen")
 WHO = re.compile(r"^([^:,\[\]]{3,40}), ([A-Z][\w' ]+?)(?= cancels|:| has | is |$)")
+DIES = re.compile(r"\bhas (been (struck down|found(,| dead)|shot and killed|killed|slain|murdered|slaughtered|crushed|"
+                  r"impaled|encased|executed|hacked|burned|scalded|scared to death)|bled to death|suffocated|drowned|"
+                  r"starved|died|succumbed|frozen to death|burned (up|to death))\b")
 ONCE = ("Hunting vermin", "No food available", "Anguished", "Interrupted by", "out of food")
 
 
@@ -114,7 +117,10 @@ def deeds(said):
 
     out, seen = [], set()
     for day, text in sorted(dict.fromkeys(said), key=lambda e: e[0]):  # keeps the game's order
-        if "You have arrived" in text:
+        died = dwarf_death(named(text))
+        if died:
+            key = line = named(text)
+        elif "You have arrived" in text:
             key = line = "Seven dwarves arrived to found an outpost in the wilderness."
         elif "caravan from" in text:
             key = line = "A supply caravan arrived."
@@ -135,10 +141,32 @@ def deeds(said):
             line = named(f"The {who[0]} fought a kea.")
         else:
             continue
-        key = (season(day) if key in ONCE else day // 336, key)  # said again in a later year, it is told again
+        # said again in a later year, it is told again; a death is told once
+        key = (None if died else season(day) if key in ONCE else day // 336, key)
         if key not in seen:
             seen.add(key)
             out.append((day, line.replace("`", "'")))
+    return out
+
+
+def dwarf_death(text):
+    """The game names a dead dwarf; a dead creature is "The ..." or a stray, and speech has a colon."""
+    m = DIES.search(text)
+    return bool(m) and not text.startswith("The ") and not re.search(r":|\bStray\b|\(Tame\)",
+                                                                                 text[:m.start()])
+
+
+def also(found, extra):
+    """The announced deeds and the others, without a death the game has already announced."""
+    dead = [f for _, f in found if dwarf_death(f)]
+    out = list(found)
+    for day, f in extra:
+        f = f.replace("`", "'")
+        if dwarf_death(f):
+            name = f[:DIES.search(f).start()].strip()
+            if any(o.startswith((name + ",", name + " the ", name + " has ")) for o in dead):
+                continue
+        out.append((day, f))
     return out
 
 
@@ -148,8 +176,10 @@ def season(day):
 
 def about_dwarves(text, facts):
     """The telling without its sentences about a creature found dead: a kea may die without a dwarf doing so."""
-    creatures = {w for f in facts if f.endswith(" was found dead.")
-                 for w in re.findall(r"\w+", f[:-len(" was found dead.")].lower()) if len(w) > 2 and w != "stray"}
+    bodies = [f[:-len(" was found dead.")] for f in facts if f.endswith(" was found dead.")]
+    bodies += [f[4:m.start()] for f in facts if f.startswith("The ") and (m := DIES.search(f))]
+    creatures = {w for body in bodies for w in re.findall(r"\w+", body.lower())
+                 if len(w) > 2 and w not in ("stray", "tame", "the")}
     return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text)
                     if not creatures & set(re.findall(r"\w+", s.lower())))
 
@@ -166,7 +196,7 @@ def told(model, name, facts, before, people=()):
            "nothing from them.\n" + "".join(f"- {p}\n" for p in people) + "\n" if people else "")
         + f"The deeds of {name}:\n" + "\n".join(f"- {f}" for f in facts) + "\n\nThe tale:")
     allowed = {w.lower() for w in re.findall(r"\d+|[^\W\d_]+", prompt + " " + " ".join(SEASONS))} | {"i"}
-    dead = any(re.search(r"struck down|has been found|died", f) for f in facts)
+    dead = any(dwarf_death(f) for f in facts)
     for _ in range(2):
         request = urllib.request.Request(
             "http://127.0.0.1:11434/api/generate",
@@ -195,7 +225,7 @@ def told(model, name, facts, before, people=()):
 
 def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=()):
     """quotes: [(day, the overseer's own words)]. extra: [(day, deed)] the game does not announce."""
-    all_deeds = sorted(deeds(said) + list(extra), key=lambda e: e[0])
+    all_deeds = sorted(also(deeds(said), extra), key=lambda e: e[0])
     all_deeds = [(d, f) for d, f in all_deeds if not year or (year - 1) * 336 <= d < year * 336]
     lines = [f"# The Saga of Egenber: Fort {number}" + (f", Year {year}" if year else ""), "",
              "*Told by the model. The record under each telling is what happened.*", ""]
@@ -206,7 +236,10 @@ def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=()):
     for s in sorted({season(d) for d, _ in all_deeds}):
         tick()
         name = "the return of spring" if year and s == year * 4 else f"{SEASONS[s % 4]} of year {s // 4 + 1}"
-        facts = [f for d, f in all_deeds if season(d) == s][:30]
+        facts = [f for d, f in all_deeds if season(d) == s]
+        room = max(0, 30 - sum(map(dwarf_death, facts)))  # every death is told, however full the season
+        others = [f for f in facts if not dwarf_death(f)][:room]
+        facts = [f for f in facts if dwarf_death(f) or f in others]
         tale = told(model, name, facts, before, cast(people, facts, 6)) if model else None
         lines += [f"## {name[0].upper() + name[1:]}", "", tale or "\n".join(f"- {f}" for f in facts), ""]
         for day, thought in quotes:

@@ -114,7 +114,8 @@ Code is [MIT](LICENSE). `docker/autoload.lua` comes from
 [alexanderolvera/dfhack-mcp](https://github.com/alexanderolvera/dfhack-mcp) (ISC, see `third_party/`).
 Built on [DFHack](https://github.com/DFHack/dfhack). Artwork credits are in
 [chronicle/art/CREDITS.md](chronicle/art/CREDITS.md). Stream music is by Alexander Nakarada
-(CC BY 4.0), not included here.
+(CC BY 4.0), not included here. The idea of giving the chronicler each dwarf's personality came from
+[df-storyteller](https://github.com/Been012/df-storyteller) by Been012 (MIT).
 
 Dwarf Fortress is by [Bay 12 Games](https://www.bay12games.com/dwarves/). It is not part of this
 repository's license, and this project is not affiliated with them. `saves/egenber/` is game data
