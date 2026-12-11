@@ -17,9 +17,9 @@ local function counts(t)
 end
 local function bump(t,k,n) t[k] = (t[k] or 0) + (n or 1) end
 -- the loose goods that get used up and come in kinds, so are worth naming; food and drink have their own lines
-local named = {seeds=true, wood=true, bar=true, blocks=true, boulder=true, cloth=true, thread=true,
-  ['skin tanned']=true, rough=true, egg=true, glob=true, ['powder misc']=true, ['liquid misc']=true, ['fish raw']=true, ammo=true,
-  ['body parts']=true, remains=true}  -- bone, shell, horn, wool and hair: what crafts are made from
+local named = {SEEDS=true, WOOD=true, BAR=true, BLOCKS=true, BOULDER=true, CLOTH=true, THREAD=true, SKIN_TANNED=true,
+  ROUGH=true, EGG=true, GLOB=true, POWDER_MISC=true, LIQUID_MISC=true, FISH_RAW=true, AMMO=true,
+  CORPSEPIECE=true, REMAINS=true}  -- bone, shell, horn, wool and hair: what crafts are made from
 -- " [granite 4, chert 2, 3 other kinds 5]"
 local function by_name(t)
   local keys = {} for k in pairs(t) do keys[#keys+1] = k end
@@ -267,7 +267,7 @@ for _,i in ipairs(W.items.other.ANY_CORPSE) do
 end
 if next(bodies) then line('Lying unburied: '..counts(bodies)..'.') end
 
-local stock, kinds, inedible, forbid, rot = {}, {}, {}, 0, 0
+local stock, type_of, kinds, inedible, forbid, rot = {}, {}, {}, {}, 0, 0
 for _,i in ipairs(W.items.other.IN_PLAY) do
   local f = i.flags
   local x,y,z = dfhack.items.getPosition(i)
@@ -277,24 +277,29 @@ for _,i in ipairs(W.items.other.IN_PLAY) do
     elseif f.forbid then forbid = forbid + i:getStackSize()
     elseif not (f.in_inventory and dfhack.items.getHolderUnit(i)) then
       local t = df.item_type[i:getType()]
-      if t == 'WEAPON' or t == 'TOOL' then t = i.subtype.name else t = t:lower():gsub('_',' ') end
-      if t == 'corpsepiece' then t = 'body parts' end
-      if t ~= 'corpse' then  -- whole bodies are told above
-        bump(stock, t, i:getStackSize())
-        local plant = t == 'plant' or t == 'plant growth'
+      if t ~= 'CORPSE' then  -- whole bodies are told above
+        local called = (t == 'WEAPON' or t == 'TOOL') and env.names.of_subtype(i.subtype) or env.names.category(i:getType())
+        bump(stock, called, i:getStackSize())
+        type_of[called] = t
+        local plant = t == 'PLANT' or t == 'PLANT_GROWTH'
         if plant or named[t] then
-          kinds[t] = kinds[t] or {}
-          bump(kinds[t], env.kind_name(i), i:getStackSize())
-          if plant and not dfhack.matinfo.decode(i).material.flags.EDIBLE_RAW then inedible[t] = true end
+          kinds[called] = kinds[called] or {}
+          bump(kinds[called], env.kind_name(i), i:getStackSize())
+          if plant and not dfhack.matinfo.decode(i).material.flags.EDIBLE_RAW then inedible[called] = true end
         end
       end
     end
   end
 end
-for t,k in pairs(kinds) do
-  if named[t] or inedible[t] then stock[t..by_name(k)], stock[t] = stock[t], nil end
+-- as the Stocks screen puts it, the name and then the number: "mechanisms 31, anvils 1"
+local keys = {} for k in pairs(stock) do keys[#keys+1] = k end
+table.sort(keys, function(a,b) return stock[a] > stock[b] or stock[a] == stock[b] and a < b end)
+local goods = {}
+for _,k in ipairs(keys) do
+  local each = kinds[k] and (named[type_of[k]] or inedible[k]) and by_name(kinds[k]) or ''
+  goods[#goods+1] = k..' '..stock[k]..each
 end
-line('All loose goods: '..counts(stock)..('. Forbidden: %d. Rotten: %d.'):format(forbid, rot))
+line('All loose goods: '..(#goods > 0 and table.concat(goods, ', ') or 'none')..('. Forbidden: %d. Rotten: %d.'):format(forbid, rot))
 
 local water = {}
 for _,bl in ipairs(W.map.map_blocks) do

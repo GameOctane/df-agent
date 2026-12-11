@@ -13,6 +13,7 @@ if not state then
     dfhack.persistent.saveSiteData(KEY, state)
 end
 local origin = state.origin
+local names = assert(loadfile(dfhack.getDFPath() .. '/agent/names.lua'))()
 local shape, material = df.tiletype_shape, df.tiletype_material
 
 local function tile(x, y, z)
@@ -306,6 +307,7 @@ local function recipes(k)
             local said = j.name
             if carpenter then said = said:gsub('^construct ', 'make '):gsub('^make ', 'make wooden '):gsub('wooden wooden', 'wooden')
                 :gsub('throne$', 'chair'):gsub('coffin$', 'casket') end
+            said = said:gsub('balista', 'ballista')  -- misspelt in DFHack's list, not in the game
             local name = slug(said)
             if not seen[name] then seen[name] = true; list[#list + 1] = {name = name, job = j} end
         end
@@ -410,13 +412,14 @@ end
 -- What the game's build menu would say is missing, such as "blocks, mechanisms". Nil if it can be placed.
 function needs(k)
     local ok, filters = pcall(dfhack.buildings.getFiltersByType, {}, k.type, k.subtype, -1)
-    local said = {BLOCKS = 'blocks', BUCKET = 'a bucket', CHAIN = 'a chain', TRAPPARTS = 'mechanisms'}
     local missing = {}
     for _, f in ipairs(ok and filters or {}) do
         local fire = f.flags2 and f.flags2.fire_safe
         local kind = f.item_type and df.item_type[f.item_type]
         local have = 0
-        for _, list in ipairs(kind and {df.job_item_vector_id[f.vector_id] or kind}
+        -- weapon traps and upright weapons take a weapon or spike, of which the build menu says only "Needs item"
+        local arm = f.vector_id == df.job_item_vector_id.ANY_WEAPON or f.vector_id == df.job_item_vector_id.ANY_SPIKE
+        for _, list in ipairs((kind or arm) and {df.job_item_vector_id[f.vector_id] or kind}
                               or (fire and {'BOULDER', 'BLOCKS'} or {'WOOD', 'BOULDER', 'BLOCKS'})) do
             for _, i in ipairs(df.global.world.items.other[list]) do
                 local ore = list == 'BOULDER' and i:getMaterial() == 0
@@ -431,7 +434,7 @@ function needs(k)
         if have < (f.quantity and f.quantity > 0 and f.quantity or 1) then
             local use = f.has_tool_use and f.has_tool_use >= 0 and df.tool_uses[f.has_tool_use]
             if kind == 'TOOL' and use then kind = words(use):upper() end
-            missing[#missing + 1] = kind and (said[kind] or kind:lower():gsub('_', ' '))
+            missing[#missing + 1] = arm and 'item' or kind and (names.needs[kind] or kind:lower():gsub('_', ' '))
                 or (fire and 'fire-safe building material' or 'building material')
         end
     end
@@ -576,7 +579,7 @@ for _, name in ipairs({'areas', 'dwarves', 'trade', 'orders', 'civic'}) do
         underground = underground, recipes = recipes, kinds = kinds, kind_list = kind_list,
         save = function() dfhack.persistent.saveSiteData(KEY, state) end})
 end
-local look_around = assert(loadfile(dfhack.getDFPath() .. '/agent/situation.lua'))({origin = origin, kind_name = kind_name})
+local look_around = assert(loadfile(dfhack.getDFPath() .. '/agent/situation.lua'))({origin = origin, kind_name = kind_name, names = names})
 
 -- Where the game itself keeps each thing: its toolbar and information screens, by their own names.
 local screens = {
@@ -706,7 +709,7 @@ function actions.look()
         named = {drink = drinks, food = foods},
         stocks = {drink = drink, meals = meals, ['raw food'] = raw_food,
             logs = count('WOOD'), seeds = count('SEEDS'), ['empty barrels'] = empty_barrels,
-            beds = count('BED'), tables = count('TABLE'), chairs = count('CHAIR'), doors = count('DOOR')},
+            beds = count('BED'), tables = count('TABLE'), thrones = count('CHAIR'), doors = count('DOOR')},
     }, {pretty = false}))
 end
 
