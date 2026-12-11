@@ -27,6 +27,8 @@ WHO = re.compile(r"^([^:,\[\]]{3,40}), ([A-Z][\w' ]+?)(?= cancels|:| has | is |$
 DIES = re.compile(r"\bhas (been (struck down|found(,| dead)|shot and killed|killed|slain|murdered|slaughtered|crushed|"
                   r"impaled|encased|executed|hacked|burned|scalded|scared to death)|bled to death|suffocated|drowned|"
                   r"starved|died|succumbed|frozen to death|burned (up|to death))\b")
+UNEARTHLY = re.compile(r"\b(haunt\w*|ghost|ghostly|spectr\w*|spectre|phantom\w*|undead|resurrect\w*|reincarnat\w*)\b",
+                       re.I)
 ONCE = ("Hunting vermin", "No food available", "Anguished", "Interrupted by", "out of food")
 
 
@@ -190,7 +192,9 @@ def told(model, name, facts, before, people=()):
         "You are the chronicler of a dwarf fortress called Egenber, telling its saga aloud. Tell this season as an "
         "epic, vivid story of two to four short paragraphs. Treat small things with great seriousness; a brawl "
         "with a bird is a legend. Use every deed below, in order. You may describe weather, mood and courage, but "
-        "invent no events, no deaths, no names and no numbers. A kea is a thieving mountain parrot.\n\n"
+        "invent no events, no deaths, no names and no numbers. A kea is a thieving mountain parrot. "
+        "Each deed stands alone: a creature or dwarf in one is not to be taken for the one in another. Nothing "
+        "ghostly or magical happens unless a deed says so.\n\n"
         + (f"Last season ended: {before}\n\n" if before else "")
         + ("What is known of some of the dwarves. These are not deeds: use only what fits the deeds, and invent "
            "nothing from them.\n" + "".join(f"- {p}\n" for p in people) + "\n" if people else "")
@@ -217,6 +221,8 @@ def told(model, name, facts, before, people=()):
         if not dead and re.search(r"\b(died|dies|death of|slain|perish\w*|killed|succumbed|corpse)\b",
                                   about_dwarves(text, facts), re.I):
             wrong.add("a death")
+        if UNEARTHLY.search(text) and not any(UNEARTHLY.search(f) or "risen" in f for f in facts):
+            wrong.add("a haunting")
         if text and not wrong and not clean.bad(text):
             return text if text[-1] in ".!?\"'" else text[:text.rfind(".") + 1]
         print(f"({name} told again: it brought in {sorted(wrong)})", flush=True)
