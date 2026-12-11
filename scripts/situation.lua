@@ -447,6 +447,36 @@ for _,u in ipairs(u_.getCitizens()) do
 end
 line('Positions: '..(#pos>0 and table.concat(pos,', ') or 'none filled')..'.')
 
+-- What the dwarves' Thoughts tabs say about their living conditions: the thoughts that ask for a bed, chair,
+-- table, well, dining room or rooms. Counted as the tab shows them, under "Recent thoughts" (the game drops a
+-- thought from that list after a season, 100800 ticks; the Memories tab is not looked at), one line per
+-- sentence the tab writes, with how many dwarves have it.
+local living = {SleptGrass=1, SleptDirt=1, SleptMud=1, SleptFloor=1, SleptRocks=1, SleptRoughFloor=1, SleptIce=1,
+  SleptDriftwood=1, LackBedroom=1, NoRooms=1, LackChairs=1, LackTables=1, CrowdedTables=1, NoDining=1, LackWell=1}
+pcall(function()
+  if not read_thoughts then return end
+  local now = df.global.cur_year*403200+df.global.cur_year_tick
+  local who = {}
+  for _,u in ipairs(u_.getCitizens()) do
+    local mine = {}
+    for _,e in ipairs(u.status.current_soul.personality.emotions) do
+      local fine, words = pcall(function()
+        if e.type < 0 or now - (e.year*403200+e.year_tick) >= 100800 then return end
+        if not living[df.unit_thought_type[e.thought] or ''] then return end
+        return thought(e)
+      end)
+      if fine and words then mine[words] = true end
+    end
+    for words in pairs(mine) do who[words] = (who[words] or 0) + 1 end
+  end
+  local keys = {}
+  for k in pairs(who) do keys[#keys+1] = k end
+  table.sort(keys, function(a,b) return who[a] > who[b] or who[a] == who[b] and a < b end)
+  local r = {}
+  for _,k in ipairs(keys) do r[#r+1] = who[k]..(who[k] == 1 and ' dwarf: ' or ' dwarves: ')..k end
+  line('Living conditions, in the words of their Thoughts tabs: '..(#r > 0 and table.concat(r, '; ') or 'nothing recent')..'.')
+end)
+
 -- one dwarf's recent thoughts and unmet needs, in the words of its Thoughts and Overview tabs
 local function feelings(u)
   local em, got, said, seen = u.status.current_soul.personality.emotions, {}, {}, {}
