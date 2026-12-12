@@ -24,6 +24,20 @@ def said(stat):
 MAX_STEPS, MAX_RULES = 200, 100  # how big the book may grow
 ADD_STEPS, ADD_RULES = 15, 10    # how much one rethink may add
 COOLDOWN = 2  # turns before the same rule may fire again
+SAME_STEPS = 3  # the same step may stand this many times in a row in the procedure; more are dropped
+# A rule that has acted this many times with its stat no better than when it began is put on hold: it fires
+# at most every COOLDOWN turns, so five firings are ten turns (140 days at the usual 14) of trying. The
+# outcome record (outcomes.py) is shown from three, so by then the model has had two more looks at it.
+HOLD_AFTER = 5
+
+
+def capped(steps, limit=SAME_STEPS):
+    """The procedure with no step more than `limit` times in a row. Extra repeats are dropped silently."""
+    kept = []
+    for step in steps:
+        if kept[-limit:] != [step] * limit:
+            kept.append(step)
+    return kept
 
 
 def key(cmd):
@@ -90,7 +104,7 @@ def load(path=PATH):
     if not path.exists():
         return empty()
     book = json.loads(path.read_text())
-    book["procedure"] = [renamed(a) for a in book["procedure"]]
+    book["procedure"] = capped([renamed(a) for a in book["procedure"]])
     for rule in book["rules"]:
         rule["do"] = renamed(rule["do"])
     if "tried" in book:
@@ -154,6 +168,7 @@ def rewrite(book, answer, why, fort_number, day, actions):
             rule = {k: new[k] for k in ("stat", "is", "number", "do")}
             if rule not in rules and len(rules) < MAX_RULES:
                 rules.append(rule)
+    procedure = capped(procedure)
     book["version"] += 1
     book["procedure"], book["rules"] = procedure, rules
     book["thoughts"].append({"version": book["version"], "fort": fort_number, "day": day, "after": why,
@@ -161,17 +176,60 @@ def rewrite(book, answer, why, fort_number, day, actions):
                              "procedure": procedure, "rules": rules})
 
 
-def triggered(book, stats, options, fired, turn):
-    """Rules whose condition holds and whose action is possible: [(rule, option)]."""
+def name(rule):
+    return json.dumps(rule, sort_keys=True)
+
+
+def holds(rule, value):
+    return value < rule["number"] if rule["is"] == "below" else value > rule["number"]
+
+
+def improved(rule, now, was):
+    """Whether the stat has moved the way the rule wants: up for 'below', down for 'above'."""
+    return now > was if rule["is"] == "below" else now < was
+
+
+def held(rule, entry, value):
+    """Whether this rule has acted HOLD_AFTER times without its stat getting better than where it began."""
+    return entry["n"] >= HOLD_AFTER and entry.get("from") is not None and not improved(rule, value, entry["from"])
+
+
+def triggered(book, stats, options, fired, turn, tally=None):
+    """Rules whose condition holds and whose action is possible: [(rule, option)].
+
+    tally, if given, is each rule's run of firings ({n, day, from, last}; acted() writes it). A rule whose
+    condition stops holding starts afresh. One that has fired HOLD_AFTER times and whose stat is no better than
+    when the run began does not fire: the model is asked instead. It acts again when its stat is better than
+    that, its condition has stopped holding, or the model chooses the action itself (picked())."""
     available = {key(o["cmd"]): o for o in options if not o.get("needs")}
     found = []
     for rule in book["rules"]:
-        value, name = stats[rule["stat"]], json.dumps(rule, sort_keys=True)
-        holds = value < rule["number"] if rule["is"] == "below" else value > rule["number"]
-        if holds and rule["do"] in available and turn - fired.get(name, -COOLDOWN) >= COOLDOWN:
-            fired[name] = turn
+        value, id_ = stats[rule["stat"]], name(rule)
+        holding = holds(rule, value)
+        if tally is not None and id_ in tally:
+            if not holding or tally[id_].get("from") is None or (
+                    tally[id_]["n"] >= HOLD_AFTER and improved(rule, value, tally[id_]["from"])):
+                del tally[id_]
+            elif held(rule, tally[id_], value):
+                continue
+        if holding and rule["do"] in available and turn - fired.get(id_, -COOLDOWN) >= COOLDOWN:
+            fired[id_] = turn
             found.append((rule, available[rule["do"]]))
     return found
+
+
+def acted(tally, rule, value, day):
+    """A rule's order was accepted. value: its stat just before."""
+    entry = tally.setdefault(name(rule), {"n": 0, "day": day, "from": value, "last": day})
+    entry["n"] += 1
+    entry["last"] = day
+
+
+def picked(book, tally, action):
+    """The model chose this action itself: the rules that do it start afresh."""
+    for rule in book["rules"]:
+        if rule["do"] == action:
+            tally.pop(name(rule), None)
 
 
 def next_step(book, history, options):
