@@ -276,10 +276,30 @@ def remember_where(book, option):
         del found[old]
 
 
+def index_text(seen):
+    """Every menu, and the names in the build menu, as the game's lists show them. Built from the menus themselves."""
+    tops, subs, names = {}, {}, {}  # top menus; the menus inside each; the buildings in each build menu
+    for o in seen.get("options") or []:
+        path = ["workshop tasks"] if o["cmd"][0] == "make" else o["menu"][:2]
+        if path:
+            tops.setdefault(path[0], {})
+            if len(path) > 1 and path[0] != "build" and o["cmd"][0] not in ("job", "appoint", "slaughter"):
+                tops[path[0]].setdefault(path[1], None)
+    for entry in seen.get("index") or []:
+        names.setdefault(" > ".join(entry["menu"][1:]), []).append(entry["name"])
+    if not tops:
+        return []
+    lines = ["Menus: " + ", ".join(f"{t} ({', '.join(inner)})" if inner else t for t, inner in tops.items())]
+    lines += ["build:", *(f"  {path}: {', '.join(list(found))}" if path else f"  {', '.join(found)}"
+                          for path, found in names.items())]
+    return lines
+
+
 def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=(),
                alerts=(), record=()):
     return "\n".join([
         RULES, "",
+        *(index_text(seen) + [""] if index_text(seen) else []),
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
         f"Day {day}. Dwarves alive: {snap['population']}, idle: {snap['idle']}. "
         f"Dead: {len(fort.as_list(snap['dead']))}.",

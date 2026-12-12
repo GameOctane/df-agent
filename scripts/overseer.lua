@@ -609,6 +609,7 @@ local screens = {
     pull = {'levers'}, link = {'levers'}, haul = {'trade depot', 'move goods'}, buy = {'trade depot', 'trade'},
     wait = {},
 }
+local FARM_PLOT = 'lay a 3x3 farm plot'
 local function as_in_game(o)
     local verb, m = o.cmd[1], o.menu
     if screens[verb] then return screens[verb] end
@@ -642,8 +643,8 @@ function actions.look()
             farmed and ', has a farm plot' or '')
         if spot(room, 3) and room.soil and not farm_room then farm_room = i end
     end
-    if farm_room then offer({'fields and woods'}, ('lay a 3x3 farm plot in room %d'):format(farm_room), 'farm', farm_room) end
-    if spot(nil, 3) then offer({'fields and woods'}, 'lay a 3x3 farm plot outdoors', 'farm', 0) end
+    if farm_room then offer({'fields and woods'}, ('%s in room %d'):format(FARM_PLOT, farm_room), 'farm', farm_room) end
+    if spot(nil, 3) then offer({'fields and woods'}, FARM_PLOT .. ' outdoors', 'farm', 0) end
     if #plants(false, 1) > 0 then offer({'fields and woods'}, 'gather plants from 20 shrubs', 'gather') end
     if #plants(true, 1) > 0 then offer({'fields and woods'}, 'fell 5 trees for wood', 'chop') end
 
@@ -717,6 +718,12 @@ function actions.look()
     end
 
     for _, o in ipairs(options) do o.menu = as_in_game(o) end
+    -- every building the build menu lists, whether or not there is room or material for it now
+    local index = {{menu = screens.farm, name = FARM_PLOT}}
+    for _, key in ipairs(kind_list) do
+        local k = kinds[key]
+        index[#index + 1] = {menu = {'build', table.unpack(k.menu)}, name = k.label}
+    end
     local drinks, foods = {}, {}
     local drink, meals, raw_food = count('DRINK', drinks), count('FOOD', foods), 0
     for _, kind in ipairs{'MEAT', 'FISH', 'PLANT', 'CHEESE', 'PLANT_GROWTH'} do
@@ -724,7 +731,7 @@ function actions.look()
     end
     print(json.encode({
         thirsty = thirsty, hungry = hungry, farms = tend_farms(), situation = look_around(),
-        options = options, rooms = rooms, buildings = built, map = map(),
+        options = options, index = index, rooms = rooms, buildings = built, map = map(),
         named = {drink = drinks, food = foods},
         stocks = {drink = drink, meals = meals, ['raw food'] = raw_food,
             logs = count('WOOD'), seeds = count('SEEDS'), ['empty barrels'] = empty_barrels,
