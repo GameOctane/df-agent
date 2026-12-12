@@ -728,7 +728,8 @@ function actions.look()
         named = {drink = drinks, food = foods},
         stocks = {drink = drink, meals = meals, ['raw food'] = raw_food,
             logs = count('WOOD'), seeds = count('SEEDS'), ['empty barrels'] = empty_barrels,
-            beds = count('BED'), tables = count('TABLE'), thrones = count('CHAIR'), doors = count('DOOR')},
+            beds = count('BED'), tables = count('TABLE'), thrones = count('CHAIR'), doors = count('DOOR'),
+            buckets = count('BUCKET')},
     }, {pretty = false}))
 end
 

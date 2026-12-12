@@ -29,6 +29,7 @@ import urllib.request
 
 import clean
 import fort
+import outcomes
 import rulebook
 import viewers
 import watch
@@ -59,7 +60,7 @@ def changes(before, after, events):
     """Plain facts about what differs between two looks, for the journal."""
     found = []
     for name, value in after["stocks"].items():
-        old = before["stocks"][name]
+        old = before["stocks"].get(name, value)  # a look from before the game counted it says nothing
         if value != old:
             found.append(f"{rulebook.said(name)} {old}->{value}")
     for name, count in (after["buildings"] or {}).items():
@@ -276,7 +277,7 @@ def remember_where(book, option):
 
 
 def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=(),
-               alerts=()):
+               alerts=(), record=()):
     return "\n".join([
         RULES, "",
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
@@ -295,7 +296,8 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
         'Ground level around the start (@). . floor, " shrub, T tree, # wall, ^ slope, ~ water, B building:',
         seen["map"], "",
-        "What you ordered lately, and what changed:", *(journal[-6:] or ["nothing yet"]), "",
+        "What you ordered lately, and what changed:", *(journal[-6:] or ["nothing yet"]),
+        *(["Repeated orders, and the numbers since the first one:", *record] if record else []), "",
         *(["Where you have found things in the menus before:",
            *(f"- {what}: {way}" for what, way in found.items()), ""] if found else []),
         f"The game is paused. You may give up to {ORDERS} orders before time passes. "
@@ -327,7 +329,7 @@ BACKS = 3  # times a turn it may leave a menu, so it cannot go in and out for ev
 
 
 def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud=None, known=None, given=(),
-           alerts=()):
+           alerts=(), record=()):
     """Walk down the menu, one question per level, as a player would. Returns (option index, why).
 
     aloud(menu, why) hears each step on the way down, so the stream can follow the thinking."""
@@ -358,7 +360,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
             show_choices(listed)
             prompt = (menu_text(listed, path) if chat
                       else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known, given,
-                                      alerts))
+                                      alerts, record))
             answer = ask(model, prompt, schema, chat=chat)
             why = english(answer["why"])
             if leave and answer["choice"] == len(listed):
@@ -683,6 +685,7 @@ def main():
         journal, outcome, turn, before, news = [], "stopped", 0, None, []
         history, fired, rethought, day, waiting, waited = {}, {}, set(), 0, None, 0
         counts = {}  # action text: [ordered, refused], for the whole fort
+        orders, runs = {}, {}  # outcomes.py: each repeated order's first look; each rule's run of firings
         auto = asked_for = 0
         due, watching, alerts = 0, new_watch(), []  # due: the tick at which the stretch of --days ends
         if state:
@@ -693,6 +696,14 @@ def main():
             waiting, waited, auto, asked_for = state["waiting"], state["waited"], state["auto"], state["asked_for"]
             turn, day = state["turn"], state["day"]
             counts = state.get("counts", {})
+            if "orders" in state:
+                orders, runs = state["orders"], state["tally"]
+            else:  # saved before they were kept: they can be told from the log
+                rows = (folder / "log.jsonl").read_text().splitlines()
+                rows = [json.loads(r) for r in rows if r.endswith("}")]
+                # only up to the save: the days after it will be played again
+                orders, runs = outcomes.rebuild([r for r in rows if r.get("day", 0) <= state["day"]],
+                                                pages["rules"], seen["stocks"])
             due, alerts = state.get("due", 0), state.get("alerts", [])
             watching = state.get("watching") or watching
             seen["cancelled"] = state.get("cancelled", "")
@@ -722,7 +733,7 @@ def main():
                 day = (when(snap) - start) // DAY
                 moves = []  # (who decided, option, why)
 
-                def do(who, option, why):
+                def do(who, option, why, look=None):
                     done = fort.game("overseer.lua", "do", *option["cmd"])
                     refused = "" if done["ok"] else f" (failed: {done['message']})"
                     moves.append(option["text"] + refused)
@@ -735,6 +746,9 @@ def main():
                     first = False
                     if done["ok"]:
                         name = rulebook.key(option["cmd"])
+                        outcomes.ordered(orders, option["text"], day, look or seen)
+                        if who == "thought":
+                            rulebook.picked(pages, runs, name)
                         history[name] = history.get(name, 0) + 1
                         if name not in pages.setdefault("tried", []):
                             first = True
@@ -755,8 +769,11 @@ def main():
                     return done["ok"]
 
                 worked = 0  # a refused order is no move: the model still gets its turn
-                for rule, option in rulebook.triggered(pages, stats_of(seen, snap, day), seen["options"], fired, turn):
-                    worked += do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}")
+                stats = stats_of(seen, snap, day)
+                for rule, option in rulebook.triggered(pages, stats, seen["options"], fired, turn, runs):
+                    if do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}"):
+                        rulebook.acted(runs, rule, stats[rule["stat"]], day)
+                        worked += 1
                 if regular:
                     wanted, step = rulebook.next_step(pages, history, seen["options"])
                     stepped = bool(step) and do("procedure", step, "next step")
@@ -773,12 +790,14 @@ def main():
                         with thinking("its next move"):
                             index, why = choose(model, now, snap, journal, lessons_for_prompt(book), day, before, news,
                                                 lambda menu, reason: record(day=day, musing=reason, menu=menu),
-                                                book.get("found"), given, alerts)
+                                                book.get("found"), given, alerts,
+                                                outcomes.lines(now, orders, runs, pages["rules"],
+                                                               stats_of(now, snap, day), day))
                         option = now["options"][index]
                         last = option["cmd"][0] == "wait" or why.startswith("(no usable")
                         if given and last:  # it has ordered enough
                             break
-                        do("thought" if model else "random", option, why)
+                        do("thought" if model else "random", option, why, now)
                         if model and not why.startswith("(no usable"):
                             remember_where(book, option)
                             save_book(book)
@@ -857,7 +876,7 @@ def main():
                 unsaved = {"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
                            "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
                            "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
-                           "turn": turn, "day": day, "told": told, "counts": counts,
+                           "turn": turn, "day": day, "told": told, "counts": counts, "orders": orders, "tally": runs,
                            "cancelled": seen.get("cancelled", ""), "gifts_from": gifts_from,
                            "due": due, "alerts": alerts, "watching": watching}
                 # saving freezes the picture for some seconds, so a stream does it only now and then
