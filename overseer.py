@@ -751,7 +751,7 @@ def main():
                     due = when(snap) + args.days * DAY
                     watching["stops"] = 0
                 day = (when(snap) - start) // DAY
-                moves = []  # (who decided, option, why)
+                moves, accepted = [], []  # what was ordered this turn (accepted: those the game took)
 
                 def do(who, option, why, look=None):
                     done = fort.game("overseer.lua", "do", *option["cmd"])
@@ -765,6 +765,7 @@ def main():
                         save_book(book)
                     first = False
                     if done["ok"]:
+                        accepted.append(moves[-1])
                         name = rulebook.key(option["cmd"])
                         outcomes.ordered(orders, option["text"], day, look or seen)
                         if who == "thought":
@@ -801,11 +802,18 @@ def main():
                     waiting = wanted
                     worked += stepped
                 auto += worked
-                if not worked or alerts:  # an alert is always its to answer
+                # An alert, or nothing done by the book, is its to answer; so is no drink or no food
+                # (the numbers the prompt shows) even when a rule or step acted.
+                if not worked or alerts or not stats["drink"] or not stats["food"]:
                     if (forgot := drop_stale(book, [o["text"] for o in seen["options"]])):
                         save_book(book)
                         print(f"        no longer true, forgotten: {'; '.join(forgot)}", flush=True)
-                    given, now = [], seen  # `seen` stays as it was, to tell afterwards what changed
+                    # what the book ordered this turn counts toward the orders; `seen` stays as it was, to tell
+                    # afterwards what changed
+                    given, now = list(accepted), seen
+                    if given and len(given) < ORDERS:  # the menus as they are after those orders
+                        now = {**fort.game("overseer.lua", "look"), "counts": counts,
+                               "cancelled": seen.get("cancelled", "")}
                     while len(given) < ORDERS:
                         with thinking("its next move"):
                             index, why = choose(model, now, snap, journal, lessons_for_prompt(book), day, before, news,
