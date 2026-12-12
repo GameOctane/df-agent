@@ -43,8 +43,8 @@ DAILY_CALLS = 2000 # hard limit on model calls per calendar day
 
 RULES = """You are the overseer of a dwarf fortress that began with seven dwarves. Your only goal: keep them alive
 as long as possible. You do not know this game well. Learn from what happens.
-You choose one action at a time;
-dwarves carry it out when they can, which takes days. Building and making things needs materials.
+You give orders one at a time, up to three before time passes; to give one, you open menus and pick numbered
+entries. Dwarves carry an order out when they can, which takes days. Building and making things needs materials.
 Write in plain English only."""
 
 
