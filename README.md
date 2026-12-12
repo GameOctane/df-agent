@@ -25,7 +25,12 @@ look at the fort -> run its own rules and next procedure step -> if the book has
 
 It rethinks its rulebook when something goes wrong (a death, nothing left to drink) and when a fort
 ends. Every game year it also looks back on the year, and a chronicle chapter is written. The rulebook has two parts: a **procedure** for a new fort and **standing rules** such as "when
-drink is below 10, gather". Once written, these run without asking the model.
+drink is below 10, gather". Once written, these run without asking the model, with two exceptions: when drink
+or food is at 0 it is asked as well, and a rule or step that has run 3 times without its number getting better is
+held, so the turn goes to the model.
+
+Every prompt starts with an index of the build menus (every building name, as the game lists it), so it can see
+what exists without opening each menu. Nothing says which entry to pick.
 
 The model is not trained or fine-tuned. What it learns lives in the rulebook and a notebook of troubles.
 
