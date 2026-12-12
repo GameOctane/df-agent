@@ -25,10 +25,10 @@ MAX_STEPS, MAX_RULES = 200, 100  # how big the book may grow
 ADD_STEPS, ADD_RULES = 15, 10    # how much one rethink may add
 COOLDOWN = 2  # turns before the same rule may fire again
 SAME_STEPS = 3  # the same step may stand this many times in a row in the procedure; more are dropped
-# A rule that has acted this many times with its stat no better than when it began is put on hold: it fires
-# at most every COOLDOWN turns, so five firings are ten turns (140 days at the usual 14) of trying. The
-# outcome record (outcomes.py) is shown from three, so by then the model has had two more looks at it.
-HOLD_AFTER = 5
+# A rule (or a procedure step, outcomes.step_held) that has acted this many times with its stat no better than
+# when it began is put on hold: a rule fires at most every COOLDOWN turns, so three firings are six turns (84 days
+# at the usual 14) of trying. The outcome record (outcomes.py) is shown from the same three.
+HOLD_AFTER = 3
 
 
 def capped(steps, limit=SAME_STEPS):
@@ -226,10 +226,11 @@ def acted(tally, rule, value, day):
 
 
 def picked(book, tally, action):
-    """The model chose this action itself: the rules that do it start afresh."""
+    """The model chose this action itself: the rules that do it, and a procedure step of it, start afresh."""
     for rule in book["rules"]:
         if rule["do"] == action:
             tally.pop(name(rule), None)
+    tally.pop(f"step {action}", None)  # and a procedure step on hold (outcomes.step_held)
 
 
 def next_step(book, history, options):

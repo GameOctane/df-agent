@@ -4,7 +4,8 @@
 Pause, look, act, run a few days, note what changed. Time stops sooner for what the game would alert a
 player to, and the model gets a turn then. Each turn the standing rules and the next
 procedure step in its rulebook (rulebook.py) run by themselves; the model is asked to pick an action
-only when the book has nothing to do, and to rewrite the book when something goes wrong.
+only when the book has nothing to do (or has been trying with no result: outcomes.py; or drink or food is 0),
+and to rewrite the book when something goes wrong.
 
 Usage: DF_NAME=df-lab ./overseer.py [--random] [--turns N] [--days N] [--model NAME] [--new] [--stream]
 --stream is for watching: normal speed, and the game keeps running while the model thinks.
@@ -797,8 +798,12 @@ def main():
                         worked += 1
                 if regular:
                     wanted, step = rulebook.next_step(pages, history, seen["options"])
-                    stepped = bool(step) and do("procedure", step, "next step")
-                    waited = waited + 1 if wanted and not stepped and wanted == waiting else 0
+                    on_hold = bool(step) and outcomes.step_held(runs, step, seen["stocks"])
+                    stepped = bool(step) and not on_hold and do("procedure", step, "next step")
+                    if stepped:
+                        outcomes.step_ran(runs, step, seen["stocks"], day)
+                    # a step on hold is not 'not possible': the model has the turn
+                    waited = waited + 1 if wanted and not stepped and not on_hold and wanted == waiting else 0
                     waiting = wanted
                     worked += stepped
                 auto += worked

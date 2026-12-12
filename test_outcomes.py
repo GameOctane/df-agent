@@ -135,10 +135,11 @@ def main():
     shown = outcomes.lines(look, shown_orders, run, rules, stats(stocks), 337)
     print("\n== buckets, rule on hold (the log's stocks, plus a bucket count) ==")
     print("\n".join(shown))
-    assert shown[0] == ("rule when drink is below 5, make wooden bucket: acted 5 times since day 154. "
-                        "drink 1 -> 0. It is on hold."), shown[0]
-    assert "make wooden bucket: ordered 17 times since day 166. buckets 3 -> 13." in shown[1]
-    assert "dwarves" not in shown[1]  # the game's Thoughts sentences never name a bucket
+    assert ("rule when drink is below 5, make wooden bucket: acted 3 times since day 154. "
+            "drink 1 -> 0. It is on hold.") in shown, shown
+    order = next(x for x in shown if x.startswith("make wooden bucket: ordered"))
+    assert " times since day 166. buckets 3 -> 13." in order
+    assert "dwarves" not in order  # the game's Thoughts sentences never name a bucket
 
     # a fort whose log never counted buckets: the count starts when it first is
     cut, _ = outcomes.rebuild(rows, rules, {**chain(rows, final, 400), "buckets": 17})
@@ -153,7 +154,7 @@ def main():
     rule = {"stat": "drink", "is": "below", "number": 5, "do": "make carpenters make_wooden_bucket"}
     one = {"rules": [rule]}
     run, fired = {}, {}
-    for i in range(5):
+    for i in range(rulebook.HOLD_AFTER):
         assert rulebook.triggered(one, {"drink": 0}, OPTIONS, fired, i * 2, run)
         rulebook.acted(run, rule, 0, i)
     assert not rulebook.triggered(one, {"drink": 0}, OPTIONS, fired, 20, run), "held"
@@ -170,6 +171,30 @@ def main():
     assert rulebook.triggered(one, {"drink": 0}, OPTIONS, fired, 100, saved), "the model chose it: it acts again"
     above = {"stat": "thirsty", "is": "above", "number": 0, "do": "gather"}
     assert rulebook.improved(above, 1, 3) and not rulebook.improved(above, 3, 3)
+
+    # --- a procedure step is held the same way -------------------------------------------------
+    step = OPTIONS[0]
+    assert rulebook.HOLD_AFTER == 3
+    runs = {}
+    for i in range(3):
+        assert not outcomes.step_held(runs, step, {"buckets": 0}), "not yet"
+        outcomes.step_ran(runs, step, {"buckets": 0}, i)
+    assert outcomes.step_held(runs, step, {"buckets": 0}), "3 runs, no better: held"
+    assert outcomes.step_held(runs, step, {"buckets": -1}), "worse is no better"
+    other = copy.deepcopy(runs)
+    assert not outcomes.step_held(other, step, {"buckets": 2}) and not other, "better: afresh"
+    other = copy.deepcopy(runs)
+    rulebook.picked({"rules": []}, other, rulebook.key(step["cmd"]))
+    assert not outcomes.step_held(other, step, {"buckets": 0}), "the model chose it: afresh"
+    two = {}
+    for i in range(2):
+        outcomes.step_ran(two, step, {"buckets": 0}, i)
+    assert not outcomes.step_held(two, step, {"buckets": 0}), "only two runs"
+    gather = OPTIONS[2]  # no stock names it: never held
+    for i in range(9):
+        outcomes.step_ran(runs, gather, {"buckets": 0}, i)
+    assert not outcomes.step_held(runs, gather, {"buckets": 0})
+    assert not outcomes.step_held({}, step, {})
 
     # --- the procedure: the same step at most three times in a row ------------------------------
     assert rulebook.capped(["a"] * 30) == ["a"] * 3

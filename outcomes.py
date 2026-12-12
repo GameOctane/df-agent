@@ -116,6 +116,39 @@ def rule_line(rule, entry, stats, option_text):
     return line
 
 
+# --- a procedure step is held like a rule -------------------------------------------------------
+# Its run is kept in the same tally as the rules' (under "step <action>"), and its stat is the stock its order's
+# own noun names (as for the lines above). A step with no such stock is never held.
+
+def step_stat(option):
+    noun = noun_of(option["text"])
+    return NOUN_STOCK[noun] if noun else None
+
+
+def step_held(tally, option, stocks):
+    """Whether this step has run HOLD_AFTER times with its stock no better than at the start of the run. A step
+    whose stock has got better starts afresh (rulebook.picked clears it if the model orders the same)."""
+    stat, key = step_stat(option), "step " + rulebook.key(option["cmd"])
+    entry = tally.get(key)
+    if not entry or stat is None or stocks.get(stat) is None or entry.get("from") is None:
+        return False
+    if entry["n"] >= rulebook.HOLD_AFTER and rulebook.improved({"is": "below"}, stocks[stat], entry["from"]):
+        del tally[key]
+        return False
+    return rulebook.held({"is": "below"}, entry, stocks[stat])
+
+
+def step_ran(tally, option, stocks, day):
+    """The step's order was accepted. stocks: the game just before it."""
+    stat = step_stat(option)
+    if stat is None:
+        return
+    entry = tally.setdefault("step " + rulebook.key(option["cmd"]),
+                             {"n": 0, "day": day, "from": stocks.get(stat), "last": day})
+    entry["n"] += 1
+    entry["last"] = day
+
+
 def lines(look, orders, tally, rules, stats, day):
     """What to show this turn: at most MOST lines, a rule on hold first, then the latest orders."""
     found = []  # (sort key, text)
