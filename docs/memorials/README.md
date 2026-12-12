@@ -10,4 +10,9 @@ A second fort ran for five years and does not count either: our code was still m
 shown its mechanisms as "trapparts" and never learned it had any:
 [year 1](practice-2/fort-001-year-1.md), [year 2](practice-2/fort-001-year-2.md), [year 3](practice-2/fort-001-year-3.md), [year 4](practice-2/fort-001-year-4.md), [year 5](practice-2/fort-001-year-5.md).
 
-[Read year 1 of Fort 1](fort-001-year-1.md)
+A third fort lasted 670 days and does not count either. It starved: the overseer could not see where the game
+keeps the farm plot and the fishery (one submenu it never opened), and for months its own rules ran in place of
+asking it. 7 of its dwarves died of hunger in year 2. We fixed that and started again:
+[year 1](practice-3/fort-001-year-1.md). The log and notebook are kept in `runs/fort-1-starved`.
+
+Fort 1 starts again on 12 December 2026. Its chronicle will appear here.
