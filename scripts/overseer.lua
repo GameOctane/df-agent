@@ -351,9 +351,31 @@ local function tend_farms()
                 end
             end
             local now = b.plant_id[df.global.cur_season]
-            report[#report + 1] = ('farm plot %s: %s'):format(place, now >= 0
-                and ('planting ' .. dfhack.df2utf(df.global.world.raws.plants.all[now].name_plural))
-                or 'nothing can be planted here (no seeds that grow here this season)')
+            local said
+            if now >= 0 then
+                local tiles, planted = 0, 0
+                for x = b.x1, b.x2 do
+                    for y = b.y1, b.y2 do
+                        if dfhack.buildings.containsTile(b, x, y) then tiles = tiles + 1 end
+                    end
+                end
+                for _, p in ipairs(df.global.world.plants.all) do  -- of the kind the plot is set to
+                    if p.pos.z == b.z and p.pos.x >= b.x1 and p.pos.x <= b.x2 and p.pos.y >= b.y1 and p.pos.y <= b.y2
+                        and dfhack.buildings.containsTile(b, p.pos.x, p.pos.y) and p.material == now then
+                        planted = planted + 1
+                    end
+                end
+                said = ('planting %s (%d of %d tiles have a plant)'):format(
+                    dfhack.df2utf(df.global.world.raws.plants.all[now].name_plural), planted, tiles)
+            else
+                local when = {}
+                for season, name in ipairs({'spring', 'summer', 'autumn', 'winter'}) do
+                    if b.plant_id[season - 1] >= 0 then when[#when + 1] = name end
+                end
+                said = #when == 0 and 'no seed in stock grows here'
+                    or 'no seed in stock grows here now, one does in ' .. table.concat(when, ', ')
+            end
+            report[#report + 1] = ('farm plot %s: %s'):format(place, said)
         end
     end
     return report
