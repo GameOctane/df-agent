@@ -16,3 +16,5 @@ asking it. 7 of its dwarves died of hunger in year 2. We fixed that and started 
 [year 1](practice-3/fort-001-year-1.md). The log and notebook are kept in `runs/fort-1-starved`.
 
 Fort 1 starts again on 12 December 2026. Its chronicle will appear here.
+
+[Read year 1 of Fort 1](fort-001-year-1.md)
