@@ -1,0 +1,20 @@
+"""The game's tutorial passages show in the menu where the game shows them, and nowhere else."""
+import overseer
+import tutorial
+
+
+def main():
+    farming = overseer.menu_text(["farmer", "fishery"], ["build", "workshops", "farming"])
+    assert "The game's tutorial says:" in farming
+    assert "Remember, your workers do not eat raw fish!" in farming
+    assert "Workshops -> Farming -> Fishery." in farming
+    top = overseer.menu_text(["dig", "build"], [])
+    assert "shelter, drink, and food" in top and "Fishery" not in top
+    plain = overseer.menu_text(["a", "b"], ["creatures"])
+    assert "tutorial" not in plain
+    assert all("[C:" not in text for _, text in tutorial.TIPS)
+    print("tutorial tips ok")
+
+
+if __name__ == "__main__":
+    main()

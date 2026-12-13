@@ -32,6 +32,7 @@ import clean
 import fort
 import outcomes
 import rulebook
+import tutorial
 import viewers
 import watch
 from run import wait_for_fort, when
@@ -329,7 +330,9 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
 
 
 def menu_text(listed, where):
-    return "\n".join([("Menu: " + " > ".join(where)) if where else "Menu:",
+    tips = tutorial.tips_for(where)
+    return "\n".join([*(["The game's tutorial says:", *tips, ""] if tips else []),
+                      ("Menu: " + " > ".join(where)) if where else "Menu:",
                       *(f"{i}. {text}" for i, text in enumerate(listed, 1)), "",
                       "Give a short reason in your own words, then the number of one entry."])
 
