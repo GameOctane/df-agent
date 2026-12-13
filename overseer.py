@@ -278,6 +278,18 @@ def remember_where(book, option):
         del found[old]
 
 
+TASKS_SHOWN = 3  # of a workshop's own task list, in the game's order; a longer list (over one more) ends in "..."
+
+
+def task_note(tasks):
+    """" (prepare a raw fish, extract from raw fish, catch live fish)": the task names the game lists for a workshop."""
+    names = list(dict.fromkeys(t[0] for t in tasks or []))
+    if not names:
+        return ""
+    shown = TASKS_SHOWN + (len(names) == TASKS_SHOWN + 1)  # one left over is shorter named than elided
+    return f" ({', '.join(names[:shown])}{', ...' if len(names) > shown else ''})"
+
+
 def index_text(seen):
     """Every menu, and the names in the build menu, as the game's lists show them. Built from the menus themselves."""
     tops, subs, names = {}, {}, {}  # top menus; the menus inside each; the buildings in each build menu
@@ -288,7 +300,7 @@ def index_text(seen):
             if len(path) > 1 and path[0] != "build" and o["cmd"][0] not in ("job", "appoint", "slaughter"):
                 tops[path[0]].setdefault(path[1], None)
     for entry in seen.get("index") or []:
-        names.setdefault(" > ".join(entry["menu"][1:]), []).append(entry["name"])
+        names.setdefault(" > ".join(entry["menu"][1:]), []).append(entry["name"] + task_note(entry.get("tasks")))
     if not tops:
         return []
     lines = ["Menus: " + ", ".join(f"{t} ({', '.join(inner)})" if inner else t for t, inner in tops.items())]

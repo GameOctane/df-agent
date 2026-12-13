@@ -744,7 +744,12 @@ function actions.look()
     local index = {{menu = screens.farm, name = FARM_PLOT}}
     for _, key in ipairs(kind_list) do
         local k = kinds[key]
-        index[#index + 1] = {menu = {'build', table.unpack(k.menu)}, name = k.label}
+        local entry = {menu = {'build', table.unpack(k.menu)}, name = k.label}
+        if k.group == 'workshop' or k.group == 'furnace' then  -- the task list the game shows for it, in its order
+            entry.tasks = {}
+            for _, r in ipairs(recipes(k)) do entry.tasks[#entry.tasks + 1] = {r.said, table.unpack(r.menu or {})} end
+        end
+        index[#index + 1] = entry
     end
     local drinks, foods = {}, {}
     local drink, meals, raw_food = count('DRINK', drinks), count('FOOD', foods), 0
