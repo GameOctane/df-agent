@@ -329,7 +329,7 @@ for _,i in ipairs(W.items.other.ANY_CORPSE) do
 end
 if next(bodies) then line('Lying unburied: '..counts(bodies)..'.') end
 
-local stock, type_of, kinds, inedible, forbid, rot = {}, {}, {}, {}, 0, 0
+local stock, type_of, kinds, inedible, forbid, rot, empty_barrels = {}, {}, {}, {}, 0, 0, 0
 for _,i in ipairs(W.items.other.IN_PLAY) do
   local f = i.flags
   local x,y,z = dfhack.items.getPosition(i)
@@ -342,6 +342,7 @@ for _,i in ipairs(W.items.other.IN_PLAY) do
       if t ~= 'CORPSE' then  -- whole bodies are told above
         local called = (t == 'WEAPON' or t == 'TOOL') and env.names.of_subtype(i.subtype) or env.names.category(i:getType())
         bump(stock, called, i:getStackSize())
+        if t == 'BARREL' and #dfhack.items.getContainedItems(i) == 0 then empty_barrels = empty_barrels + 1 end
         type_of[called] = t
         local plant = t == 'PLANT' or t == 'PLANT_GROWTH'
         if plant or named[t] then
@@ -359,7 +360,7 @@ table.sort(keys, function(a,b) return stock[a] > stock[b] or stock[a] == stock[b
 local goods = {}
 for _,k in ipairs(keys) do
   local each = kinds[k] and (named[type_of[k]] or inedible[k]) and by_name(kinds[k]) or ''
-  goods[#goods+1] = k..' '..stock[k]..each
+  goods[#goods+1] = k..' '..stock[k]..each..(type_of[k] == 'BARREL' and (' (%d empty)'):format(empty_barrels) or '')
 end
 line('All loose goods: '..(#goods > 0 and table.concat(goods, ', ') or 'none')..('. Forbidden: %d. Rotten: %d.'):format(forbid, rot))
 
