@@ -4,6 +4,8 @@ import tutorial
 
 
 def main():
+    build = overseer.menu_text(["workshops", "furniture"], ["build"])
+    assert "Workshops -> Farming -> Fishery." in build and "Trade Depot" not in build
     farming = overseer.menu_text(["farmer", "fishery"], ["build", "workshops", "farming"])
     assert "The game's tutorial says:" in farming
     assert "Remember, your workers do not eat raw fish!" in farming

@@ -71,19 +71,16 @@ WELL = ("Non-alcoholic water is essential to a functioning fortress. The most fa
         "Well. Wells require a Bucket, Blocks, a Rope or Chain, and Mechanisms. They can be built over any body of "
         "water. It is possible to find water underground, or divert it from the surface.")
 
-TRADE = ("To trade with the autumn caravan, you must build a Trade Depot from the Build menu.")
-
 TIPS = [
     ((), SURVIVE),
     (("gather plants",), GATHER),
-    (("build", "workshops", "farming"), FARM),
-    (("build", "workshops", "farming"), FISH),
-    (("build", "workshops", "farming"), STILL),
-    (("build", "workshops", "farming"), BUTCHER),
+    (("build",), FARM),
+    (("build",), FISH),
+    (("build",), STILL),
+    (("build",), BUTCHER),
     (("build", "workshops"), WORKSHOP),
     (("build", "furniture"), BED),
     (("build", "machines and fluids"), WELL),
-    (("build",), TRADE),
     (("build", "furniture"), STORE),
     (("zones (locations)",), WATER),
     (("workshop tasks", "at the still"), STILL),
