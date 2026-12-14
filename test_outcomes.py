@@ -161,8 +161,8 @@ def main():
     assert not rulebook.triggered(one, {"drink": 0}, OPTIONS, fired, 40, run), "still held"
     assert not rulebook.triggered(one, {"drink": -1}, OPTIONS, fired, 60, run), "worse is no better"
     saved = copy.deepcopy(run)
-    assert rulebook.triggered(one, {"drink": 2}, OPTIONS, fired, 80, saved), "its stat is better: it acts again"
-    assert not saved or saved.get(rulebook.name(rule)) is None
+    assert not rulebook.triggered(one, {"drink": 2}, OPTIONS, fired, 80, saved), "a small rise is not the rule working"
+    assert saved, "and it stays on hold"
     saved = copy.deepcopy(run)
     rulebook.triggered(one, {"drink": 9}, OPTIONS, fired, 80, saved)
     assert not saved, "the condition stopped holding: afresh"

@@ -190,25 +190,29 @@ def improved(rule, now, was):
 
 
 def held(rule, entry, value):
-    """Whether this rule has acted HOLD_AFTER times without its stat getting better than where it began."""
-    return entry["n"] >= HOLD_AFTER and entry.get("from") is not None and not improved(rule, value, entry["from"])
+    """Whether this rule has acted HOLD_AFTER times and its condition still holds: a small rise (drink 0 to 1)
+    does not count as the rule working, or it would build another still every time drink flickers up."""
+    if entry["n"] < HOLD_AFTER or entry.get("from") is None:
+        return False
+    # a rule with a number is held while its condition holds; a procedure step has none, so it is held until
+    # its stock is better than where its run began
+    return holds(rule, value) if "number" in rule else not improved(rule, value, entry["from"])
 
 
 def triggered(book, stats, options, fired, turn, tally=None):
     """Rules whose condition holds and whose action is possible: [(rule, option)].
 
     tally, if given, is each rule's run of firings ({n, day, from, last}; acted() writes it). A rule whose
-    condition stops holding starts afresh. One that has fired HOLD_AFTER times and whose stat is no better than
-    when the run began does not fire: the model is asked instead. It acts again when its stat is better than
-    that, its condition has stopped holding, or the model chooses the action itself (picked())."""
+    condition stops holding starts afresh. One that has fired HOLD_AFTER times and whose condition still holds
+    does not fire: the model is asked instead. It acts again when its condition has stopped holding (the stat
+    reached the rule's number) or the model chooses the action itself (picked())."""
     available = {key(o["cmd"]): o for o in options if not o.get("needs")}
     found = []
     for rule in book["rules"]:
         value, id_ = stats[rule["stat"]], name(rule)
         holding = holds(rule, value)
         if tally is not None and id_ in tally:
-            if not holding or tally[id_].get("from") is None or (
-                    tally[id_]["n"] >= HOLD_AFTER and improved(rule, value, tally[id_]["from"])):
+            if not holding or tally[id_].get("from") is None:
                 del tally[id_]
             elif held(rule, tally[id_], value):
                 continue
