@@ -828,12 +828,12 @@ def main():
                                record, screens=2)  # what it chose from, and the refusal
                     return done["ok"]
 
-                worked = 0  # a refused order is no move: the model still gets its turn
+                autos = 0  # a refused order is no move: the model still gets its turn
                 stats = stats_of(seen, snap, day)
                 for rule, option in rulebook.triggered(pages, stats, seen["options"], fired, turn, runs):
                     if do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}"):
                         rulebook.acted(runs, rule, stats[rule["stat"]], day)
-                        worked += 1
+                        autos += 1
                 if regular:
                     wanted, step = rulebook.next_step(pages, history, seen["options"])
                     on_hold = bool(step) and outcomes.step_held(runs, step, seen["stocks"])
@@ -843,11 +843,11 @@ def main():
                     # a step on hold is not 'not possible': the model has the turn
                     waited = waited + 1 if wanted and not stepped and not on_hold and wanted == waiting else 0
                     waiting = wanted
-                    worked += stepped
-                auto += worked
+                    autos += stepped
+                auto += autos
                 # An alert, or nothing done by the book, is its to answer; so is no drink or no food
                 # (the numbers the prompt shows) even when a rule or step acted.
-                if not worked or alerts or not stats["drink"] or not stats["food"]:
+                if not autos or alerts or not stats["drink"] or not stats["food"]:
                     if (forgot := drop_stale(book, [o["text"] for o in seen["options"]])):
                         save_book(book)
                         print(f"        no longer true, forgotten: {'; '.join(forgot)}", flush=True)
