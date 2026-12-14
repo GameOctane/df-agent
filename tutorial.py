@@ -71,6 +71,8 @@ WELL = ("Non-alcoholic water is essential to a functioning fortress. The most fa
         "Well. Wells require a Bucket, Blocks, a Rope or Chain, and Mechanisms. They can be built over any body of "
         "water. It is possible to find water underground, or divert it from the surface.")
 
+MECHANISMS = ("Most require Mechanisms made at the Mechanic's Shop, using Workshops -> Mechanic.")
+
 TIPS = [
     ((), SURVIVE),
     (("gather plants",), GATHER),
@@ -81,6 +83,7 @@ TIPS = [
     (("build", "workshops"), WORKSHOP),
     (("build", "furniture"), BED),
     (("build", "machines and fluids"), WELL),
+    (("build", "machines and fluids"), MECHANISMS),
     (("build", "furniture"), STORE),
     (("zones (locations)",), WATER),
     (("workshop tasks", "at the still"), STILL),

@@ -19,6 +19,8 @@ def main():
     plain = overseer.menu_text(["a", "b"], ["creatures"])
     assert "tutorial" not in plain
     assert all("[C:" not in text for _, text in tutorial.TIPS)
+    machines = overseer.menu_text(["well"], ["build", "machines and fluids"])
+    assert "Mechanisms made at the Mechanic's Shop, using Workshops -> Mechanic." in machines
     print("tutorial tips ok")
 
 

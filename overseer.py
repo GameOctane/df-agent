@@ -137,6 +137,22 @@ def note(book, text):
 
 
 OWN_KEPT, OWN_SHOWN = 20, 5
+WORKED_KEPT, WORKED_SHOWN = 6, 2
+ENOUGH = ("meals", "drink")  # the stocks whose rising is plainly good news for a fort
+
+
+def worked(book, day, moves, before, after):
+    """Keep a fact when meals or drink went up after orders: what was ordered, and the game's own numbers.
+    It says what followed, not what caused it, and gives no advice; it only stops a good turn being forgotten
+    when the last six lines of the journal move on (refusals are kept the same way)."""
+    rises = [f"{rulebook.said(n)} {before['stocks'][n]}->{after['stocks'][n]}" for n in ENOUGH
+             if n in before["stocks"] and after["stocks"].get(n, 0) > before["stocks"][n]]
+    if not rises or not moves:
+        return
+    text = f"On day {day} you ordered {', '.join(moves)}, and the game then showed {', '.join(rises)}."
+    book["lessons"].append({"fort": book["forts"], "text": text, "seen": 1, "worked": True})
+    for old in [x for x in book["lessons"] if x.get("worked")][:-WORKED_KEPT]:
+        book["lessons"].remove(old)
 
 
 def drop_stale(book, offered):
@@ -164,11 +180,13 @@ def keep(book, text, about):
         book["lessons"].remove(old)
 
 
-def lessons_for_prompt(book, limit=8):
-    # its own latest conclusions first, then the most repeated facts
+def lessons_for_prompt(book, limit=10):
+    # its own latest conclusions first, then the latest good turns, then the most repeated facts
     own = [x for x in book["lessons"] if x.get("own")][::-1][:OWN_SHOWN]
-    facts = sorted((x for x in book["lessons"] if not x.get("own")), key=lambda x: -x["seen"])
-    return [x["text"] for x in own + facts[:limit - len(own)]]
+    good = [x for x in book["lessons"] if x.get("worked")][::-1][:WORKED_SHOWN]
+    facts = sorted((x for x in book["lessons"] if not x.get("own") and not x.get("worked")),
+                   key=lambda x: -x["seen"])
+    return [x["text"] for x in own + good + facts[:limit - len(own) - len(good)]]
 
 
 # --- the model -----------------------------------------------------------------------------
@@ -892,6 +910,7 @@ def main():
                 if model:
                     for text in trouble(events):
                         note(book, text)
+                    worked(book, day, moves, before, seen)
                     for d in deaths:
                         note(book, f"A dwarf died of {d['cause']}.")
                     save_book(book)
