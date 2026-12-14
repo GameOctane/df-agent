@@ -298,7 +298,7 @@ def index_text(seen):
 
 
 def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=(),
-               alerts=(), record=()):
+               alerts=(), record=(), told=None):
     return "\n".join([
         RULES, "",
         *(index_text(seen) + [""] if index_text(seen) else []),
@@ -325,12 +325,16 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         f"The game is paused. You may give up to {ORDERS} orders before time passes. "
         "Choose 'do nothing and wait' to let it pass.",
         *(["Ordered so far in this pause: " + ", ".join(given)] if given else []),
-        menu_text(listed, where),
+        menu_text(listed, where, told),
     ])
 
 
-def menu_text(listed, where):
-    tips = tutorial.tips_for(where)
+def menu_text(listed, where, told=None):
+    """The menu as she sees it. A passage of the game's tutorial is shown once in a conversation: it is already
+    in what she has read, and repeating it would crowd the model's memory (8192 tokens) as she goes down."""
+    told = set() if told is None else told
+    tips = [t for t in tutorial.tips_for(where) if t not in told]
+    told.update(tips)
     return "\n".join([*(["The game's tutorial says:", *tips, ""] if tips else []),
                       ("Menu: " + " > ".join(where)) if where else "Menu:",
                       *(f"{i}. {text}" for i, text in enumerate(listed, 1)), "",
@@ -361,6 +365,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
         return random.randrange(len(seen["options"])), "picked at random"
     inside, path, why = list(range(len(seen["options"]))), [], ""
     chat = []  # one conversation down the menus
+    told = set()  # tutorial passages already shown in it
     above, backs = [], 0  # the menus passed through, to leave one as a player does with Escape
     try:
         while True:
@@ -382,9 +387,9 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 "why": {"type": "string", "maxLength": 240},
                 "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
-            prompt = (menu_text(listed, path) if chat
+            prompt = (menu_text(listed, path, told) if chat
                       else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known, given,
-                                      alerts, record))
+                                      alerts, record, told))
             answer = ask(model, prompt, schema, chat=chat)
             why = english(answer["why"])
             if leave and answer["choice"] == len(listed):

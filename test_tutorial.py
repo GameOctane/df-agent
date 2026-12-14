@@ -12,6 +12,10 @@ def main():
     assert "Workshops -> Farming -> Fishery." in farming
     top = overseer.menu_text(["dig", "build"], [])
     assert "shelter, drink, and food" in top and "Fishery" not in top
+    told = set()
+    first = overseer.menu_text(["a"], ["build"], told)
+    again = overseer.menu_text(["a"], ["build", "workshops", "farming"], told)
+    assert "Fishery" in first and "Fishery" not in again, "a passage is shown once in a conversation"
     plain = overseer.menu_text(["a", "b"], ["creatures"])
     assert "tutorial" not in plain
     assert all("[C:" not in text for _, text in tutorial.TIPS)
