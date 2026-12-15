@@ -23,6 +23,7 @@ from PIL import ImageOps, Image, ImageDraw, ImageEnhance, ImageFont
 import fort
 import rulebook
 import voice
+from deaths import deaths_in  # noqa: F401  (also imported from here by chat and the chronicle)
 from video import plain
 
 HOME = fort.ROOT / "runs" / "overseer"
@@ -663,20 +664,6 @@ def note_deaths(day):
 def fort_number():
     path = HOME / "notebook.json"
     return json.loads(path.read_text())["forts"] if path.exists() else 1
-
-
-def deaths_in(rows):
-    """[(name, cause, day)] in order of death, each dwarf once.
-
-    Resuming from a save replays some days and the log keeps both tellings, so the later one wins."""
-    found = {}
-    for r in rows:
-        for part in r.get("changed", "").split(";"):
-            if " DIED (" in part:
-                who = part.strip().split(",")[0]
-                found.pop(who, None)
-                found[who] = (who, part.rsplit("(", 1)[1].rstrip(") ").lower(), r["day"])
-    return list(found.values())
 
 
 def fallen(rows):

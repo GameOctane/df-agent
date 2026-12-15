@@ -32,6 +32,8 @@ def lines(rows):
             said.append("I am changing my rules. " + row["thought"])
         elif row.get("puzzled"):  # its answer to what does not make sense (watch.py); only ever shown
             said.append("Something puzzles me. " + row["puzzled"])
+        for who in row.get("undone", []):
+            said.append(f"{who.split(' \"')[0]} did not die after all: the game was reloaded to before it.")
         for part in row.get("changed", "").split(";"):
             if " DIED (" in part:
                 name, cause = part.strip().split(",")[0].split(' "')[0], part.rsplit("(", 1)[1].rstrip(") ")

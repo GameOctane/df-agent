@@ -29,6 +29,7 @@ import urllib.error
 import urllib.request
 
 import clean
+import deaths
 import fort
 import outcomes
 import rulebook
@@ -845,6 +846,12 @@ def main():
             def record(**row):
                 log.write(json.dumps(row, ensure_ascii=False) + "\n")
                 log.flush()
+
+            # a death written down before a reload that the game no longer has did not stand
+            written = [json.loads(r) for r in (folder / "log.jsonl").read_text().splitlines() if r.endswith("}")]
+            for who in deaths.undone(written, [d["name"] for d in fort.as_list(snap["dead"])]):
+                record(day=(when(snap) - start) // DAY, undone=[who])
+                print(f"        {who.split(' \"')[0]} did not die after all: the game was reloaded to before it.", flush=True)
 
             saved_at = 0.0
             gifts_from = state.get("gifts_from") or time.time() if state else time.time()

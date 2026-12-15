@@ -38,7 +38,7 @@ def note_highlights(seen, since):
     if len(lines) < seen:  # a new fort
         seen = 0
     for line in lines[seen:]:
-        if " has died." in line or line.startswith(("I am changing", "The fort has fallen")):
+        if " has died." in line or " did not die after all" in line or line.startswith(("I am changing", "The fort has fallen")):
             into = int(time.monotonic() - since)
             with HIGHLIGHTS.open("a") as out:
                 out.write(f"{time.strftime('%Y-%m-%d %H:%M')}  stream +{into // 3600}:{into // 60 % 60:02d}  {line}\n")
