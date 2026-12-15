@@ -241,12 +241,30 @@ def proper(deed):
     return {w.lower() for n in names for w in re.findall(r"[^\W\d_]+", n) if w.lower() not in ("the", "miner")}
 
 
+def telling(model, name, facts, before, people=()):
+    """The season in words, or None. A death is said plainly by code, on its own; the model tells the rest."""
+    deaths = [f.replace(" has been ", " was ") for f in facts if dwarf_death(f)]
+    rest = [f for f in facts if not dwarf_death(f)]
+    story = told(model, name, rest, before, [p for p in people if not any(p.split(",")[0] in f for f in deaths)]) \
+        if model and len(rest) > 1 else None
+    if rest and not story:
+        if not deaths:
+            return None
+        story = "\n".join(f"- {f}" for f in rest)
+    return "\n\n".join(filter(None, [" ".join(deaths), story]))
+
+
 def told(model, name, facts, before, people=()):
     """The season's tale, or None if the model would not keep to the facts."""
     prompt = (
-        "You keep the record of a dwarf fortress called Egenber. Retell these deeds plainly, in one short "
-        "paragraph of short sentences, in the order given. One sentence for each deed at most. Add no weather, "
-        "mood, scenery or meaning, and no events, deaths, names or numbers. No flowery words and no greeting. Keep every name, written as the deed writes it, and how anyone died. "
+        "You are a storyteller who tells what happened at a dwarf fortress called Egenber. Tell these deeds as "
+        "a short, lively story in plain everyday words, one or two short paragraphs, in the order given. You may "
+        "add a touch of feeling or a dry bit of humour (never about a death). No "
+        "grand or old-fashioned language, no greeting, no speeches, no scenery. Add no events, deaths, names, "
+        "numbers or reasons, and never say that one deed caused another. Keep every name, written as the deed writes it, and how anyone died. "
+        "Do not just repeat the deeds: tell them as to a friend, warm about good news and wry about bad luck. "
+        "The tone wanted, shown on deeds that are not yours: for 'A cat has had kittens. The roof leaked.' you "
+        "might write 'There was good news in a basket: the cat had kittens. The roof, less helpfully, leaked.' "
         "A kea is a thieving mountain parrot. Each deed stands alone: a creature or dwarf in one is not to be "
         "taken for the one in another.\n\n"
         + (f"Last season ended: {before}\n\n" if before else "")
@@ -306,7 +324,7 @@ def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=(), ch
         facts = first_things(facts)
         others = [f for f in facts if not dwarf_death(f)][:room]
         facts = [f for f in facts if dwarf_death(f) or f in others]
-        tale = told(model, name, facts, before, cast(people, facts, 6)) if model and len(facts) > 1 else None
+        tale = telling(model, name, facts, before, cast(people, facts, 6)) or None
         lines += [f"## {name[0].upper() + name[1:]}", "", tale or "\n".join(f"- {f}" for f in facts), ""]
         if s in chosen:
             lines += ["**What the overseer decided**", "", *chosen[s], ""]

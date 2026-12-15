@@ -19,6 +19,11 @@ def main():
                                "Unib Ocîgalåth, Woodcutter has been found dead, dehydrated."])
     assert facts[0].startswith("Unib") and len(facts) == 2
     assert "unib" in saga.proper(facts[0])
+    heard = []
+    saga.told = lambda model, name, facts, before, people=(): heard.extend(facts) or "A story."
+    text = saga.telling("m", "Spring", facts + ["The fortress attracted no migrants this season."], "")
+    assert text.startswith("Unib Ocîgalåth, Woodcutter was found dead, dehydrated.\n\nA story.")
+    assert not any("Unib" in f for f in heard)
     print("saga ok")
 
 
