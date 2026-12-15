@@ -260,7 +260,7 @@ def english(text):
     return text
 
 
-NO_LOOKUP = {"", "none", "no", "nothing", "n/a", "na", "null", "nil", "no lookup", "not needed", "false", "-"}
+NO_LOOKUP = {"", "none", "no", "nothing", "n a", "na", "null", "nil", "no lookup", "not needed", "false", "-"}
 
 
 def look_up_words(text):
