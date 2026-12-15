@@ -676,7 +676,7 @@ def fallen(rows):
     return counts[-1]["day"], dead, thought
 
 
-CAUSES = {"hunger": "starved", "thirst": "died of thirst", "bleed": "bled to death", "drown": "drowned"}
+CAUSES = {"killed": "was struck down", "hunger": "starved", "thirst": "died of thirst", "bleed": "bled to death", "drown": "drowned"}
 BACKDROP = fort.ROOT / "chronicle" / "art" / "isle.jpg"
 STONE, STONE_LIGHT, CHISEL = (92, 92, 100), (128, 128, 136), (28, 28, 34)
 

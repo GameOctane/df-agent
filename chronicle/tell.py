@@ -18,7 +18,7 @@ import write  # noqa: E402
 from overlay import CAUSES, MEMORIALS, deaths_in, headlines  # noqa: E402
 
 LIMIT = 24  # model calls are slow here, and the next fort is waiting
-DIED = {"hunger": "has starved to death", "thirst": "has died of thirst", "bleed": "has bled to death",
+DIED = {"killed": "was struck down", "hunger": "has starved to death", "thirst": "has died of thirst", "bleed": "has bled to death",
         "drown": "has drowned"}
 
 

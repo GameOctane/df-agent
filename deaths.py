@@ -24,4 +24,5 @@ def undone(rows, dead_in_game):
     """The dwarves the log counts as dead that the game, as it stands, says are not. dead_in_game: names, in the
     game's form (the name, a comma, the title)."""
     dead = {name.split(",")[0] for name in dead_in_game}
-    return [who for who, _, _ in deaths_in(rows) if who not in dead]
+    # a dwarf killed after leaving the fort's ranks (a mad one, no longer a citizen) is not in the game's list
+    return [who for who, cause, _ in deaths_in(rows) if who not in dead and not cause.startswith("killed")]

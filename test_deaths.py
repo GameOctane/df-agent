@@ -17,6 +17,9 @@ def main():
     assert "Lokum Bav did not die after all: the game was reloaded to before it." in said, said
     rows.append({"day": 500, "changed": 'z; Lokum Bav "Glidegilt", Stoneworker DIED (THIRST)'})
     assert [d[0] for d in deaths.deaths_in(rows)] == ['Unib Oc "Dellbolt"', 'Lokum Bav "Glidegilt"'], "dying later counts"
+    # a mad dwarf killed after leaving the ranks is not in the game's list, and is not undone
+    rows2 = [{"day": 5, "changed": 'q; Rovod "Woundlulls", Peasant DIED (killed)'}]
+    assert deaths.undone(rows2, []) == [] and [d[0] for d in deaths.deaths_in(rows2)] == ['Rovod "Woundlulls"']
     print("deaths ok")
 
 
