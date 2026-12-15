@@ -678,6 +678,14 @@ function actions.look()
             if spot(room, size) then return i end
         end
     end
+    local existing = standing()
+    local function how_many(key)  -- as a player sees them on the map: {finished, still to be built}
+        local done, coming = 0, 0
+        for _, b in ipairs(existing[key] or {}) do
+            if b:getBuildStage() == b:getMaxBuildStage() then done = done + 1 else coming = coming + 1 end
+        end
+        return {done, coming}
+    end
     for _, key in ipairs(kind_list) do
         local k = kinds[key]
         local width, height = size_of(k)
@@ -687,13 +695,13 @@ function actions.look()
         local note = lack and (' (needs %s)'):format(lack) or ''
         if outside[size] then
             offer({'build', table.unpack(k.menu)}, ('build: %s, outdoors%s'):format(k.label, note), 'build', key, 0)
-            options[#options].needs = lack
+            options[#options].needs, options[#options].have = lack, how_many(key)
         end
         if inside[size] == nil then inside[size] = room_for(size) or false end
         if inside[size] then
             offer({'build', table.unpack(k.menu)}, ('build: %s, in room %d%s'):format(k.label, inside[size], note),
                   'build', key, inside[size])
-            options[#options].needs = lack
+            options[#options].needs, options[#options].have = lack, how_many(key)
         end
     end
     local have = standing()

@@ -276,6 +276,14 @@ def food_and_drink(seen, before):
             f"Thirsty dwarves: {seen.get('thirsty', 0)}. Hungry dwarves: {seen.get('hungry', 0)}."]
 
 
+def have_note(option):
+    """How many of a building already stand, beside the choice to build another."""
+    done, coming = option.get("have") or (0, 0)
+    said = [f"you have {done}"] if done else []
+    said += [f"{coming} not built yet"] if coming else []
+    return f" ({', '.join(said)})" if said else ""
+
+
 def done_times(counts, text):
     """How often each action has been ordered, and how often it was refused."""
     done, refused = counts.get(text, (0, 0))
@@ -413,7 +421,8 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
                 path.append(entries[0][0])
                 inside = entries[0][1]
                 continue
-            listed = [name + (f" ({len(found)} choices)" if len(found) > 1 else done_times(seen.get("counts", {}), name))
+            listed = [name + (f" ({len(found)} choices)" if len(found) > 1 else
+                              have_note(seen["options"][found[0]]) + done_times(seen.get("counts", {}), name))
                       for name, found in entries]
             listed += ["go back"] if leave else []
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
