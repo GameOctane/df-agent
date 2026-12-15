@@ -269,7 +269,10 @@ def food_and_drink(seen, before):
 
     named = seen.get("named") or {}
     return ["Food and drink:", line("Drink", ["drink"]) + by_name(named.get("drink")),
-            line("Food", ["meals", "raw food"]) + by_name(named.get("food")),
+            line("Food", ["meals", "raw food"]) + "".join(
+                f"  {g['heading']}:{by_name(g['names'])[1:]}" for g in named.get("food") or []),
+            *([f"Unprepared fish: {seen['unprepared_fish']}" + by_name(named.get("unprepared"))]
+              if "unprepared_fish" in seen else []),
             f"Thirsty dwarves: {seen.get('thirsty', 0)}. Hungry dwarves: {seen.get('hungry', 0)}."]
 
 

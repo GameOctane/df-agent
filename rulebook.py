@@ -18,7 +18,7 @@ UNPLACED = {"thrones": "thrones not yet placed", "tables": "tables not yet place
 
 def said(stat):
     """A count's name as the overseer reads it."""
-    return {**MEANS, **UNPLACED}.get(stat, stat)
+    return {**MEANS, **UNPLACED, "raw food": "food besides prepared meals"}.get(stat, stat)
 
 
 MAX_STEPS, MAX_RULES = 200, 100  # how big the book may grow

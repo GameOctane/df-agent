@@ -171,7 +171,7 @@ def lines(look, orders, tally, rules, stats, day):
 
 # --- a fort saved before this: rebuild from its log ------------------------------------------
 
-STOCK_WORDS = {"drink": "drink", "meals": "meals", "raw food": "raw food", "logs": "logs", "seeds": "seeds",
+STOCK_WORDS = {"drink": "drink", "meals": "meals", "raw food": "raw food", "food besides prepared meals": "raw food", "logs": "logs", "seeds": "seeds",
                "empty barrels": "empty barrels", "beds": "beds", "tables": "tables", "thrones": "thrones",
                "chairs": "thrones", "doors": "doors", "buckets": "buckets"}
 CHANGE = re.compile(r"(?:^|; )(" + "|".join(sorted(STOCK_WORDS, key=len, reverse=True))

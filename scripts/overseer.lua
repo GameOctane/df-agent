@@ -753,15 +753,26 @@ function actions.look()
         end
         index[#index + 1] = entry
     end
+    -- food by name under the game's own stock headings: a fish ready to eat is not an unprepared one
     local drinks, foods = {}, {}
-    local drink, meals, raw_food = count('DRINK', drinks), count('FOOD', foods), 0
-    for _, kind in ipairs{'MEAT', 'FISH', 'PLANT', 'CHEESE', 'PLANT_GROWTH'} do
-        raw_food = raw_food + count(kind, foods)
+    local function under(heading, kind)
+        local names = {}
+        local n = count(kind, names)
+        if n > 0 then foods[#foods + 1] = {heading = heading, names = names} end
+        return n
     end
+    local drink, meals, raw_food = count('DRINK', drinks), under('Prepared meals', 'FOOD'), 0
+    for _, group in ipairs{{'Meat', 'MEAT'}, {'Fish', 'FISH'}, {'Plants', 'PLANT'}, {'Cheese', 'CHEESE'},
+                           {'Fruit/leaves', 'PLANT_GROWTH'}} do
+        raw_food = raw_food + under(table.unpack(group))
+    end
+    local unprepared = {}
+    local unprepared_fish = count('FISH_RAW', unprepared)  -- not eaten as it is, so in no total
     print(json.encode({
         thirsty = thirsty, hungry = hungry, farms = tend_farms(), situation = look_around(),
         options = options, index = index, rooms = rooms, buildings = built, map = map(),
-        named = {drink = drinks, food = foods},
+        named = {drink = drinks, food = foods, unprepared = unprepared},
+        unprepared_fish = unprepared_fish,
         stocks = {drink = drink, meals = meals, ['raw food'] = raw_food,
             logs = count('WOOD'), seeds = count('SEEDS'), ['empty barrels'] = empty_barrels,
             beds = count('BED'), tables = count('TABLE'), thrones = count('CHAIR'), doors = count('DOOR'),
