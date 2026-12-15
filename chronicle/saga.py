@@ -3,6 +3,7 @@ with the overseer's own decisions beside them.
 
 The deeds are picked by code from what the game said. The model only tells them; a telling that brings in a
 name, a number or a death the deeds do not hold is thrown away and the plain deeds are printed instead."""
+import difflib
 import json
 import os
 import re
@@ -251,7 +252,22 @@ def telling(model, name, facts, before, people=()):
         if not deaths:
             return None
         story = "\n".join(f"- {f}" for f in rest)
-    return "\n\n".join(filter(None, [" ".join(deaths), story]))
+    return "\n\n".join(filter(None, [" ".join(deaths), story])) or ("" if facts else "A quiet season.")
+
+
+def spelled(text, facts):
+    """The telling with a name's slip of an accent or letter put back as the deed spells it."""
+    names = {w for f in facts for w in re.findall(r"[^\W\d_]{4,}", f) if w[0].isupper()}
+    known = {n.lower(): n for n in names}
+
+    def right(m):
+        word = m[0]
+        if not word[0].isupper() or word.isascii() and word.lower() in ORDINARY or word.lower() in known:
+            return word
+        near = difflib.get_close_matches(word.lower(), known, n=1, cutoff=0.85)
+        return known[near[0]] if near else word
+
+    return re.sub(r"[^\W\d_]{4,}", right, text)
 
 
 def told(model, name, facts, before, people=()):
@@ -267,7 +283,6 @@ def told(model, name, facts, before, people=()):
         "might write 'There was good news in a basket: the cat had kittens. The roof, less helpfully, leaked.' "
         "A kea is a thieving mountain parrot. Each deed stands alone: a creature or dwarf in one is not to be "
         "taken for the one in another.\n\n"
-        + (f"Last season ended: {before}\n\n" if before else "")
         + ("What is known of some of the dwarves. These are not deeds: use only what fits the deeds, and invent "
            "nothing from them.\n" + "".join(f"- {p}\n" for p in people) + "\n" if people else "")
         + f"The deeds of {name}:\n" + "\n".join(f"- {f}" for f in facts) + "\n\nThe record:")
@@ -282,7 +297,7 @@ def told(model, name, facts, before, people=()):
             {"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(request, timeout=1800) as response:
-                text = json.load(response)["response"].strip()
+                text = spelled(json.load(response)["response"].strip(), facts)
         except (OSError, ValueError, KeyError):
             return None
         # a capital inside a sentence is a name; numbers must be the record's own
@@ -324,14 +339,14 @@ def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=(), ch
         facts = first_things(facts)
         others = [f for f in facts if not dwarf_death(f)][:room]
         facts = [f for f in facts if dwarf_death(f) or f in others]
-        tale = telling(model, name, facts, before, cast(people, facts, 6)) or None
-        lines += [f"## {name[0].upper() + name[1:]}", "", tale or "\n".join(f"- {f}" for f in facts), ""]
+        tale = telling(model, name, facts, before, cast(people, facts, 6))
+        lines += [f"## {name[0].upper() + name[1:]}", "", tale if tale is not None else "\n".join(f"- {f}" for f in facts), ""]
         if s in chosen:
             lines += ["**What the overseer decided**", "", *chosen[s], ""]
         for day, thought in quotes:
             if season(day) == s:
                 lines += [f"*The overseer, on day {day}:*", f"> {' '.join(thought.split())}", ""]
-        if tale:
+        if tale and facts:
             lines += ["<details><summary>The record</summary>", ""] + [f"- {f}" for f in facts] + ["", "</details>", ""]
         before = facts[-1] if facts else before
         print(tale or "\n".join(facts), flush=True)

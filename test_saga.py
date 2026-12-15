@@ -24,6 +24,9 @@ def main():
     text = saga.telling("m", "Spring", facts + ["The fortress attracted no migrants this season."], "")
     assert text.startswith("Unib Ocîgalåth, Woodcutter was found dead, dehydrated.\n\nA story.")
     assert not any("Unib" in f for f in heard)
+    slip = saga.spelled("Kulet Dodóbûnem and Dodökbûnem saw a kitten.", ["adopted Kulet Dodókbûnem, Weaponsmith."])
+    assert slip == "Kulet Dodókbûnem and Dodókbûnem saw a kitten.", slip
+    assert saga.telling("m", "Winter", [], "") == "A quiet season."
     print("saga ok")
 
 
