@@ -496,7 +496,7 @@ def troubles(stats, deaths):
     return found
 
 
-def review(model, book, why, seen, snap, journal, lessons, day):
+def review(model, book, why, seen, snap, journal, lessons, day, record=()):
     """Ask the model to rewrite its own rulebook. Returns its thought, or None if no usable answer."""
     past = [f"  fort {f['fort']}: {f['days']} days, {f['deaths']} died, book version {f['version']}"
             for f in book["forts"][-6:]]
@@ -514,8 +514,10 @@ def review(model, book, why, seen, snap, journal, lessons, day):
         "In rules, " + ", ".join(f"'{k}' means {v}" for k, v in rulebook.MEANS.items()) + ".",
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
+        *food_and_drink(seen, None),  # by the game's stock headings, as in a turn
         *(seen.get("situation") or []),
         "Cancelled since last turn: " + (seen.get("cancelled") or "nothing"), "",
+        *(["Repeated orders, and the numbers since the first one:", *record, ""] if record else []),
         "What happened lately:", *(journal[-10:] or ["nothing yet"]), "",
         "Actions you can write down:", ", ".join(actions), "",
         "Give your thought, then only your changes: the numbers of steps and rules to remove, and what to add. "
@@ -938,7 +940,9 @@ def main():
                     if fresh:
                         why = "; ".join(fresh)
                         with thinking("its rulebook"):
-                            thought = review(model, pages, why, seen, snap, journal, lessons_for_prompt(book), day)
+                            thought = review(model, pages, why, seen, snap, journal, lessons_for_prompt(book), day,
+                                             outcomes.lines(seen, orders, runs, pages["rules"],
+                                                          stats_of(seen, snap, day), day))
                         if thought is not None:
                             rethought.update(fresh)
                             keep(book, thought, why)
@@ -952,7 +956,9 @@ def main():
                     log.flush()
                     chronicle(book["forts"], folder, model,
                               publish=args.stream and not os.environ.get("NO_MEMORIALS"), year=year)
-                    look_back(model, pages, year, folder, seen, snap, journal, book, day, record)
+                    look_back(model, pages, year, folder, seen, snap, journal, book, day, record,
+                              outcomes.lines(seen, orders, runs, pages["rules"],
+                                           stats_of(seen, snap, day), day))
                     wonder(model, f"year {year} is over", day, book["forts"], record)
                     told, saved_at = year, 0.0  # save now, so a restart does not tell it twice
                 if model:  # look for orders going round in circles; written for us, never shown to it
@@ -985,7 +991,9 @@ def main():
                 rulebook.save(pages)
                 with thinking("what went wrong"):
                     thought = review(model, pages, f"this fort is over. {result}", seen, snap, journal,
-                                     lessons_for_prompt(book), day)
+                                     lessons_for_prompt(book), day,
+                                     outcomes.lines(seen, orders, runs, pages["rules"],
+                                                  stats_of(seen, snap, day), day))
                 print("Last thought:", thought)
                 def last_record(**row):
                     with (folder / "log.jsonl").open("a") as log:
@@ -1013,7 +1021,7 @@ def main():
         chronicle(book["forts"], folder, model, publish=args.stream and not os.environ.get("NO_MEMORIALS"))
 
 
-def look_back(model, pages, year, folder, seen, snap, journal, book, day, record):
+def look_back(model, pages, year, folder, seen, snap, journal, book, day, record, repeated=()):
     """A year has passed: the model may change its rulebook, given only what happened in that year."""
     sys.path.insert(0, str(fort.ROOT / "chronicle"))
     import tell
@@ -1023,7 +1031,7 @@ def look_back(model, pages, year, folder, seen, snap, journal, book, day, record
     why = f"year {year} is over"
     asked = f"{why}. In that year:\n" + "\n".join(happened or ["  nothing of note"])
     with thinking("the year gone by"):
-        thought = review(model, pages, asked, seen, snap, journal, lessons_for_prompt(book), day)
+        thought = review(model, pages, asked, seen, snap, journal, lessons_for_prompt(book), day, repeated)
     if thought is not None:
         keep(book, thought, why)
         save_book(book)
