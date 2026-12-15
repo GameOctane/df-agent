@@ -312,7 +312,7 @@ def index_text(seen):
     """Every menu, and the names in the build menu, as the game's lists show them. Built from the menus themselves."""
     tops, subs, names = {}, {}, {}  # top menus; the menus inside each; the buildings in each build menu
     for o in seen.get("options") or []:
-        path = ["workshop tasks"] if o["cmd"][0] == "make" else o["menu"][:2]
+        path = ["workshop tasks"] if o["cmd"][0] in ("make", "repeat_task", "end_repeat") else o["menu"][:2]
         if path:
             tops.setdefault(path[0], {})
             if len(path) > 1 and path[0] != "build" and o["cmd"][0] not in ("job", "appoint", "slaughter"):
