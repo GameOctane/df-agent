@@ -9,10 +9,12 @@ import pathlib
 
 PATH = pathlib.Path(__file__).resolve().parent / "runs" / "overseer" / "rulebook.json"
 
-STATS = ["drink", "food", "logs", "seeds", "empty barrels", "beds", "thirsty", "hungry", "idle",
+STATS = ["drink", "food", "meals", "logs", "seeds", "empty barrels", "beds", "thirsty", "hungry", "idle",
          "population", "dead", "threats", "unhappy", "day"]
 # stats whose short name could mislead: what is really counted
 MEANS = {"beds": "beds not yet placed", "unhappy": "dwarves whose mood is Miserable or Unhappy"}
+# what the rethink is told a stat means: these are the numbers rules may watch
+RULE_NOTES = {**MEANS, "food": "prepared meals and every other kind of food", "meals": "prepared meals only"}
 UNPLACED = {"thrones": "thrones not yet placed", "tables": "tables not yet placed", "doors": "doors not yet placed"}
 
 
@@ -21,6 +23,7 @@ def said(stat):
     return {**MEANS, **UNPLACED, "raw food": "food besides prepared meals"}.get(stat, stat)
 
 
+SKIP_AFTER = 4  # turns a step may be impossible before the steps after it carry on without it
 MAX_STEPS, MAX_RULES = 200, 100  # how big the book may grow
 ADD_STEPS, ADD_RULES = 15, 10    # how much one rethink may add
 COOLDOWN = 2  # turns before the same rule may fire again
@@ -189,13 +192,22 @@ def improved(rule, now, was):
     return now > was if rule["is"] == "below" else now < was
 
 
-def held(rule, entry, value):
+# What an action itself makes, where that is not the stat a rule watches: cooking makes meals, whatever the
+# rule is waiting on. Such a rule is held by whether meals have come, not by the number it watches.
+OWN_STOCK = {"make kitchen prepare_easy_meal": "meals", "make kitchen prepare_fine_meal": "meals",
+             "make kitchen prepare_lavish_meal": "meals"}
+
+
+def held(rule, entry, value, stats=None):
     """Whether this rule has acted HOLD_AFTER times and its condition still holds: a small rise (drink 0 to 1)
     does not count as the rule working, or it would build another still every time drink flickers up."""
     if entry["n"] < HOLD_AFTER or entry.get("from") is None:
         return False
     # a rule with a number is held while its condition holds; a procedure step has none, so it is held until
     # its stock is better than where its run began
+    own = OWN_STOCK.get(rule.get("do"))
+    if own and stats and entry.get("own_from") is not None and own in stats:
+        return holds(rule, value) and not improved({"is": "below"}, stats[own], entry["own_from"])
     return holds(rule, value) if "number" in rule else not improved(rule, value, entry["from"])
 
 
@@ -214,7 +226,7 @@ def triggered(book, stats, options, fired, turn, tally=None):
         if tally is not None and id_ in tally:
             if not holding or tally[id_].get("from") is None:
                 del tally[id_]
-            elif held(rule, tally[id_], value):
+            elif held(rule, tally[id_], value, stats):
                 continue
         if holding and rule["do"] in available and turn - fired.get(id_, -COOLDOWN) >= COOLDOWN:
             fired[id_] = turn
@@ -222,9 +234,12 @@ def triggered(book, stats, options, fired, turn, tally=None):
     return found
 
 
-def acted(tally, rule, value, day):
-    """A rule's order was accepted. value: its stat just before."""
+def acted(tally, rule, value, day, stats=None):
+    """A rule's order was accepted. value: its stat just before; stats: all of them, for the stock it makes."""
     entry = tally.setdefault(name(rule), {"n": 0, "day": day, "from": value, "last": day})
+    own = OWN_STOCK.get(rule.get("do"))
+    if own and stats and own in stats and "own_from" not in entry:
+        entry["own_from"] = stats[own]
     entry["n"] += 1
     entry["last"] = day
 
@@ -237,14 +252,19 @@ def picked(book, tally, action):
     tally.pop(f"step {action}", None)  # and a procedure step on hold (outcomes.step_held)
 
 
-def next_step(book, history, options):
+def next_step(book, history, options, skipped=()):
     """The first procedure step this fort has not done yet: (action, option or None if not possible now).
 
-    history counts what has been done by anyone, so a rewritten book carries on where the fort is."""
+    history counts what has been done by anyone, so a rewritten book carries on where the fort is. A step in
+    `skipped` (it was not possible for SKIP_AFTER turns) is passed over while it is still not possible, so one
+    step that cannot be done does not hold up all the rest; it is taken as soon as it can be."""
     left = dict(history)
     for action in book["procedure"]:
         if left.get(action, 0) > 0:
             left[action] -= 1
             continue
-        return action, next((o for o in options if key(o["cmd"]) == action and not o.get("needs")), None)
+        option = next((o for o in options if key(o["cmd"]) == action and not o.get("needs")), None)
+        if option is None and action in skipped:
+            continue
+        return action, option
     return None, None

@@ -122,6 +122,15 @@ def load_book():
     return json.loads(path.read_text()) if path.exists() else {"forts": 0, "lessons": []}
 
 
+def drop_rethinks(book, pages):
+    """A rethink's paragraph is kept in the rulebook's own history, not among the lessons it learned: older ones
+    saved there before would otherwise be read back, over and over, as if they were facts."""
+    thoughts = {t.get("thought", "").strip() for t in pages.get("thoughts", [])} - {""}
+    gone = [x for x in book["lessons"] if x.get("own") and x["text"].strip() in thoughts]
+    book["lessons"] = [x for x in book["lessons"] if x not in gone]
+    return len(gone)
+
+
 def save_book(book):
     HOME.mkdir(parents=True, exist_ok=True)
     (HOME / "notebook.json").write_text(json.dumps(book, indent=1, ensure_ascii=False) + "\n")
@@ -281,6 +290,8 @@ def have_note(option):
     done, coming = option.get("have") or (0, 0)
     said = [f"you have {done}"] if done else []
     said += [f"{coming} not built yet"] if coming else []
+    if option.get("seeds"):
+        said.append(f"you have {option['seeds']} seed" + ("" if option["seeds"] == 1 else "s"))
     return f" ({', '.join(said)})" if said else ""
 
 
@@ -360,6 +371,7 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         'Ground level around the start (@). . floor, " shrub, T tree, # wall, ^ slope, ~ water, B building:',
         seen["map"], "",
         "What you ordered lately, and what changed:", *(journal[-6:] or ["nothing yet"]),
+        *([f"Your note to yourself, from earlier: {PLAN['text']}"] if PLAN["text"] else []),
         *(["Repeated orders, and the numbers since the first one:", *record] if record else []), "",
         *(["Where you have found things in the menus before:",
            *(f"- {what}: {way}" for what, way in found.items()), ""] if found else []),
@@ -379,7 +391,8 @@ def menu_text(listed, where, told=None):
     return "\n".join([*(["The game's tutorial says:", *tips, ""] if tips else []),
                       ("Menu: " + " > ".join(where)) if where else "Menu:",
                       *(f"{i}. {text}" for i, text in enumerate(listed, 1)), "",
-                      "Give a short reason in your own words, then the number of one entry."])
+                      "Give a short reason in your own words, then the number of one entry. If you like, add a short note "
+                      "to yourself about what you mean to do next; you will read it again."])
 
 
 def branches(options, depth):
@@ -393,6 +406,7 @@ def branches(options, depth):
     return menus, leaves
 
 
+PLAN = {"text": ""}  # what it last wrote to itself about what to do next; kept with the save
 ORDERS = 3  # orders it may give while the game is paused, as a player queues up several before unpausing
 BACKS = 3  # times a turn it may leave a menu, so it cannot go in and out for ever
 
@@ -427,13 +441,16 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
             listed += ["go back"] if leave else []
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
                 "why": {"type": "string", "maxLength": 240},
+                "plan": {"type": "string", "maxLength": 140},
                 "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
             prompt = (menu_text(listed, path, told) if chat
                       else prompt_for(seen, snap, journal, lessons, day, before, news, listed, path, known, given,
                                       alerts, record, told))
-            answer = ask(model, prompt, schema, chat=chat)
+            answer = ask(model, prompt, schema, tokens=260, chat=chat)
             why = english(answer["why"])
+            if answer.get("plan", "").strip():
+                PLAN["text"] = english(answer["plan"].strip())
             if leave and answer["choice"] == len(listed):
                 inside, path = above.pop()
                 backs += 1
@@ -479,7 +496,8 @@ def writable(book, seen):
 def stats_of(seen, snap, day):
     """The numbers a standing rule may watch."""
     stocks = seen["stocks"]
-    return {"drink": stocks["drink"], "food": stocks["meals"] + stocks["raw food"], "logs": stocks["logs"],
+    return {"drink": stocks["drink"], "food": stocks["meals"] + stocks["raw food"], "meals": stocks["meals"],
+            "logs": stocks["logs"],
             "seeds": stocks["seeds"], "empty barrels": stocks["empty barrels"], "beds": stocks["beds"],
             "thirsty": seen["thirsty"], "hungry": seen["hungry"], "idle": snap["idle"],
             "population": snap["population"], "dead": len(fort.as_list(snap["dead"])),
@@ -511,7 +529,7 @@ def review(model, book, why, seen, snap, journal, lessons, day, record=()):
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
         f"Why you are rethinking: {why}",
         f"Day {day}. " + ", ".join(f"{rulebook.said(k)} {v}" for k, v in stats.items()),
-        "In rules, " + ", ".join(f"'{k}' means {v}" for k, v in rulebook.MEANS.items()) + ".",
+        "In rules, " + ", ".join(f"'{k}' means {v}" for k, v in rulebook.RULE_NOTES.items()) + ".",
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),
         *food_and_drink(seen, None),  # by the game's stock headings, as in a turn
@@ -738,6 +756,8 @@ def main():
     folder = HOME / (state["folder"] if state else time.strftime("%Y%m%d-%H%M%S"))
     folder.mkdir(parents=True, exist_ok=True)
     book, pages = load_book(), rulebook.load()
+    if drop_rethinks(book, pages):
+        save_book(book)
     if model and not state:
         (folder / "log.jsonl").touch()  # first, so the stream never shows the last fort as this one
         book["forts"] += 1
@@ -757,6 +777,8 @@ def main():
         save_stocks(seen)
         journal, outcome, turn, before, news = [], "stopped", 0, None, []
         history, fired, rethought, day, waiting, waited = {}, {}, set(), 0, None, 0
+        skipped = set()  # steps passed over because they could not be done (rulebook.next_step)
+        PLAN["text"] = ""
         counts = {}  # action text: [ordered, refused], for the whole fort
         orders, runs = {}, {}  # outcomes.py: each repeated order's first look; each rule's run of firings
         auto = asked_for = 0
@@ -767,6 +789,7 @@ def main():
             for name, done in state["history"].items():
                 history[rulebook.renamed(name)] = history.get(rulebook.renamed(name), 0) + done
             waiting, waited, auto, asked_for = state["waiting"], state["waited"], state["auto"], state["asked_for"]
+            skipped, PLAN["text"] = set(state.get("skipped", [])), state.get("plan", "")
             turn, day = state["turn"], state["day"]
             counts = state.get("counts", {})
             if "orders" in state:
@@ -846,10 +869,10 @@ def main():
                 stats = stats_of(seen, snap, day)
                 for rule, option in rulebook.triggered(pages, stats, seen["options"], fired, turn, runs):
                     if do("rule", option, f"{rule['stat']} {rule['is']} {rule['number']}"):
-                        rulebook.acted(runs, rule, stats[rule["stat"]], day)
+                        rulebook.acted(runs, rule, stats[rule["stat"]], day, stats)
                         autos += 1
                 if regular:
-                    wanted, step = rulebook.next_step(pages, history, seen["options"])
+                    wanted, step = rulebook.next_step(pages, history, seen["options"], skipped)
                     on_hold = bool(step) and outcomes.step_held(runs, step, seen["stocks"])
                     stepped = bool(step) and not on_hold and do("procedure", step, "next step")
                     if stepped:
@@ -857,6 +880,9 @@ def main():
                     # a step on hold is not 'not possible': the model has the turn
                     waited = waited + 1 if wanted and not stepped and not on_hold and wanted == waiting else 0
                     waiting = wanted
+                    if waited >= rulebook.SKIP_AFTER and wanted not in skipped:
+                        skipped.add(wanted)  # the steps after it carry on; it is taken as soon as it is possible
+                        print(f"        step '{rulebook.describe(wanted)}' skipped for now", flush=True)
                     autos += stepped
                 auto += autos
                 # An alert, or nothing done by the book, is its to answer; so is no drink or no food
@@ -945,8 +971,6 @@ def main():
                                                           stats_of(seen, snap, day), day))
                         if thought is not None:
                             rethought.update(fresh)
-                            keep(book, thought, why)
-                            save_book(book)
                             record(day=day, rethought=why, thought=thought, version=pages["version"])
                             print(f"        RULEBOOK v{pages['version']} ({why}): {thought}", flush=True)
                             print("\n".join("        " + line for line in rulebook.text(pages)), flush=True)
@@ -966,6 +990,7 @@ def main():
                 unsaved = {"folder": folder.name, "start": start, "journal": journal[-20:], "before": before,
                            "news": news, "history": history, "fired": fired, "rethought": sorted(rethought),
                            "waiting": waiting, "waited": waited, "auto": auto, "asked_for": asked_for,
+                           "skipped": sorted(skipped), "plan": PLAN["text"],
                            "turn": turn, "day": day, "told": told, "counts": counts, "orders": orders, "tally": runs,
                            "cancelled": seen.get("cancelled", ""), "gifts_from": gifts_from,
                            "due": due, "alerts": alerts, "watching": watching}
@@ -1033,8 +1058,6 @@ def look_back(model, pages, year, folder, seen, snap, journal, book, day, record
     with thinking("the year gone by"):
         thought = review(model, pages, asked, seen, snap, journal, lessons_for_prompt(book), day, repeated)
     if thought is not None:
-        keep(book, thought, why)
-        save_book(book)
         pages["thoughts"][-1]["why"] = why  # the list of events is for the model, not the screen
         rulebook.save(pages)
         record(day=day, rethought=why, thought=thought, version=pages["version"])

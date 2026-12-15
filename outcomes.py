@@ -111,7 +111,7 @@ def rule_line(rule, entry, stats, option_text):
             f"acted {entry['n']} times since day {entry['day']}. "
             + (f"{rulebook.said(stat)} {entry['from']} -> {stats[stat]}." if entry.get("from") is not None
                else f"{rulebook.said(stat)} {stats[stat]}."))
-    if rulebook.held(rule, entry, stats[stat]):
+    if rulebook.held(rule, entry, stats[stat], stats):
         line += " It is on hold."
     return line
 
@@ -157,7 +157,7 @@ def lines(look, orders, tally, rules, stats, day):
         entry = tally.get(rulebook.name(rule))
         if not entry or entry["n"] < SHOWN_FROM:
             continue
-        held = rulebook.held(rule, entry, stats[rule["stat"]])
+        held = rulebook.held(rule, entry, stats[rule["stat"]], stats)
         if held or day - entry["last"] <= RECENT:
             text = texts.get(rule["do"]) or rulebook.describe(rule["do"])
             found.append(((not held, -entry["last"]), rule_line(rule, entry, stats, text)))

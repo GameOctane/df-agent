@@ -150,13 +150,13 @@ end
 local function plantable(plot)  -- crops with seeds in stock that can grow there this season
     local seeds, found = {}, {}
     for _, i in ipairs(df.global.world.items.other.SEEDS) do
-        if env.usable(i) then seeds[i.mat_index] = true end
+        if env.usable(i) then seeds[i.mat_index] = (seeds[i.mat_index] or 0) + i:getStackSize() end
     end
     local d = dfhack.maps.getTileFlags(plot.x1, plot.y1, plot.z)
     local season = ({'SPRING', 'SUMMER', 'AUTUMN', 'WINTER'})[df.global.cur_season + 1]
     for i, plant in ipairs(df.global.world.raws.plants.all) do
         if seeds[i] and plant.flags[season] and env.underground(plant) == d.subterranean then
-            found[#found + 1] = {index = i, id = plant.id, name = dfhack.df2utf(plant.name_plural)}
+            found[#found + 1] = {index = i, id = plant.id, name = dfhack.df2utf(plant.name_plural), seeds = seeds[i]}
         end
     end
     return found
@@ -191,6 +191,7 @@ local function offer_crops()
                 for _, c in ipairs(list) do
                     offer({'fields and woods', 'crops'}, ('plant %s in the %s plot'):format(c.name, place),
                           'crop', place, c.id)
+                    options[#options].seeds = c.seeds
                 end
             end
         end
