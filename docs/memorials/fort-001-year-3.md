@@ -15,17 +15,25 @@
 
 ## Spring of year 3
 
+Rovod Oslanìnal the baron of archearths was busy breaking off a drink when a kea decided to interrupt him. Outside, things were just as busy as a stray dog and a woodworker both got into scraps with a kea.
+
+In some lovely news, Edëm Erarurvad, Stray Kitten (Tame) has adopted Kulet Dodókbûnem, Weaponsmith. Meanwhile, a kea managed to make off with a (giant cave spider silk sock).
+
+<details><summary>The record</summary>
+
 - Rovod Oslanìnal the baron of archearths broke off (drink): interrupted by a kea.
 - The stray dog fought a kea.
 - The woodworker fought a kea.
 - Edëm Erarurvad, Stray Kitten (Tame) has adopted Kulet Dodókbûnem, Weaponsmith.
 - A kea has stolen a (giant cave spider silk sock)!
 
+</details>
+
 ## Summer of year 3
 
-The season wrapped up with a bit of a nuisance when a kea swiped a (giant cave spider silk sock). 
+There was some lovely news for the hearth: Kumil Sodeletas had some kittens. Then, 'chips_2016' Egebolon welcomed a baby girl.
 
-Things were lively this summer. Kumil Sodeletas had some new kittens to keep company. 'chips_2016' Egebolon welcomed a new girl into the world. There was some lovely lavender jade to be found. Adil Rigòthbel and Cog Tishismeng both decided to adopt Kulet Dodókbûnem.
+Things got even better when a bit of lavender jade was struck. To top it all off, both Adil Rigòthbel and Cog Tishismeng decided to adopt Kulet Dodókbûnem.
 
 **What the overseer decided**
 
@@ -44,9 +52,9 @@ Things were lively this summer. Kumil Sodeletas had some new kittens to keep com
 
 ## Autumn of year 3
 
-'chips_2016' Amudkol welcomed a new baby girl into the world. Cog Tishismeng was busy with her own news, bringing some kittens into the mix.
+'chips_2016' Amudkol welcomed a new baby girl into the world. There was some extra joy as Cog Tishismeng had kittens, and Zasit Egullibash and èrith Degëlkìrar tied the knot.
 
-Zasit Egullibash and èrith Degëlkìrar tied the knot, and Erush Berlerteth and Obok Solonsåkzul did the same. A supply caravan rolled in to keep everyone fed. èzum Gamilmeng decided to settle down and joined Kulet Dodókbûnem's household.
+The celebrations continued with Erush Berlerteth and Obok Solonsåkzul getting married. A supply caravan showed up to keep everyone fed, and èzum Gamilmeng even took Kulet Dodókbûnem under its wing.
 
 **What the overseer decided**
 
@@ -66,7 +74,7 @@ Zasit Egullibash and èrith Degëlkìrar tied the knot, and Erush Berlerteth and
 
 ## Winter of year 3
 
-
+A quiet season.
 
 **What the overseer decided**
 
