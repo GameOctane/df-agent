@@ -55,11 +55,26 @@ def shorten(text, words=WORDS):
     return "\n".join(kept)
 
 
+SMALL = {"a", "an", "the", "to", "of", "how", "do", "does", "i", "my", "we", "our", "for", "and", "in", "on", "is",
+         "are", "what", "where", "can", "get", "find", "need", "with", "or", "it", "dwarf", "dwarves", "fortress"}
+
+
+def tries(query):
+    """The phrase as written, then without small words, then fewer words: as a player tries again at a search box."""
+    words = query.split()
+    keep = [w for w in words if w not in SMALL] or words
+    found = [" ".join(words), " ".join(keep), " ".join(keep[:2]), keep[0]]
+    return list(dict.fromkeys(x for x in found if x))
+
+
 def fetch(query):
     """(title, text) of the page that best matches, or None. Pages are kept on disk once read."""
     query = " ".join(query.split())[:60]
-    found = get(action="query", list="search", srsearch=query, srlimit=1)["query"]["search"]
-    if not found:
+    for attempt in tries(query):
+        found = get(action="query", list="search", srsearch=attempt, srlimit=1)["query"]["search"]
+        if found:
+            break
+    else:
         return None
     title = found[0]["title"]
     CACHE.mkdir(parents=True, exist_ok=True)

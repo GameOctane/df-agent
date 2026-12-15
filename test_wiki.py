@@ -73,6 +73,23 @@ def main():
     assert overseer.look_up_words("How to get water?") == "how to get water"
     assert overseer.look_up_words("well requirements") == "well requirements"
     assert len(overseer.look_up_words("x" * 90)) == 40
+    assert wiki.tries("how to find water") == ["how to find water", "water"], wiki.tries("how to find water")
+    assert wiki.tries("well requirements") == ["well requirements", "well"]
+    assert wiki.tries("water") == ["water"]
+    asked = []
+    real_get = wiki.get
+    def fake(**p):
+        asked.append(p.get("srsearch"))
+        hits = [{"title": "Water"}] if p.get("srsearch") == "water" else []
+        return {"query": {"search": hits, "pages": [{"revisions": [{"slots": {"main": {"content": "Water is wet."}}}]}]}}
+    wiki.get = fake
+    wiki.CACHE = wiki.CACHE.parent / "wiki-cache-test"
+    try:
+        title, text = wiki.fetch("how to find water")
+    finally:
+        wiki.get = real_get
+        import shutil; shutil.rmtree(wiki.CACHE, ignore_errors=True)
+    assert title == "Water" and asked[:2] == ["how to find water", "water"], asked
     print("wiki ok")
 
 
