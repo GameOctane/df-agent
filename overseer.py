@@ -35,6 +35,7 @@ import rulebook
 import tutorial
 import viewers
 import watch
+import wiki
 from run import wait_for_fort, when
 
 HOME = fort.ROOT / "runs" / "overseer"
@@ -388,11 +389,15 @@ def menu_text(listed, where, told=None):
     told = set() if told is None else told
     tips = [t for t in tutorial.tips_for(where) if t not in told]
     told.update(tips)
-    return "\n".join([*(["The game's tutorial says:", *tips, ""] if tips else []),
+    page, WIKI["page"] = WIKI["page"], ""
+    return "\n".join([*([page, ""] if page else []),
+                      *(["The game's tutorial says:", *tips, ""] if tips else []),
                       ("Menu: " + " > ".join(where)) if where else "Menu:",
                       *(f"{i}. {text}" for i, text in enumerate(listed, 1)), "",
                       "Give a short reason in your own words, then the number of one entry. If you like, add a short note "
-                      "to yourself about what you mean to do next; you will read it again."])
+                      "to yourself about what you mean to do next; you will read it again. If you would rather read about "
+                      "something in the Dwarf Fortress wiki first, write a few words to look up; your choice is then not "
+                      "used, and you are asked again with the page in front of you."])
 
 
 def branches(options, depth):
@@ -406,6 +411,8 @@ def branches(options, depth):
     return menus, leaves
 
 
+WIKI = {"page": ""}  # a page she asked for, shown once in the next question she is asked
+LOOKUPS = 2  # pages she may ask for in one turn
 PLAN = {"text": ""}  # what it last wrote to itself about what to do next; kept with the save
 ORDERS = 3  # orders it may give while the game is paused, as a player queues up several before unpausing
 BACKS = 3  # times a turn it may leave a menu, so it cannot go in and out for ever
@@ -421,6 +428,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
     inside, path, why = list(range(len(seen["options"]))), [], ""
     chat = []  # one conversation down the menus
     told = set()  # tutorial passages already shown in it
+    looked = 0  # lookups made this turn
     above, backs = [], 0  # the menus passed through, to leave one as a player does with Escape
     try:
         while True:
@@ -442,6 +450,7 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
             schema = {"type": "object", "required": ["why", "choice"], "properties": {
                 "why": {"type": "string", "maxLength": 240},
                 "plan": {"type": "string", "maxLength": 140},
+                "look_up": {"type": "string", "maxLength": 40},
                 "choice": {"type": "integer", "enum": list(range(1, len(listed) + 1))}}}
             show_choices(listed)
             prompt = (menu_text(listed, path, told) if chat
@@ -451,6 +460,13 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
             why = english(answer["why"])
             if answer.get("plan", "").strip():
                 PLAN["text"] = english(answer["plan"].strip())
+            if answer.get("look_up", "").strip() and looked < LOOKUPS:
+                looked += 1
+                WIKI["page"] = wiki.lookup(english(answer["look_up"]), day)
+                print(f"        wiki: {answer['look_up'].strip()!r}", flush=True)
+                if aloud:
+                    aloud("the wiki", why)
+                continue
             if leave and answer["choice"] == len(listed):
                 inside, path = above.pop()
                 backs += 1
