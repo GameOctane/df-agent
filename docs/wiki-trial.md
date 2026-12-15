@@ -17,3 +17,9 @@ blocks" outdoors); both farm plots unplanted; she has never opened the jobs menu
 the first says she does not ask when confused (as with the jobs menu); the second says reading is not the limit.
 
 **Not changing meanwhile:** her prompt, rules and notes, so any change can be put down to this.
+
+## Change on 2026-12-15 (about day 1265): more prominent
+After 3 of her turns with no lookup (and two dry wells built), at the user's request the lookup is now said at the top of
+each first question (`WIKI_NOTE`) and, whenever something was cancelled since the last turn, once more beside that line.
+It names no topic and gives no advice. The count of turns without a lookup before this change was about 4.
+The success test above is unchanged; the clock for "within 2 game years" is the same.

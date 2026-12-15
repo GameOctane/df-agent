@@ -49,6 +49,10 @@ You give orders one at a time, up to three before time passes; to give one, you 
 entries. Dwarves carry an order out when they can, which takes days. Building and making things needs materials.
 Write in plain English only."""
 
+# Said at the top of each turn's first question (not in the reviews, which have no such field).
+WIKI_NOTE = ("A player can also read the Dwarf Fortress wiki, a web page about this game. To look something up, write "
+             "a few words in look_up when you are asked to choose; your choice is then not used.")
+
 
 def save_stocks(look):
     """Leave the fort's stock where chat's !stock can read it. The look is already made: no extra game query."""
@@ -353,7 +357,7 @@ def index_text(seen):
 def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(), where=(), found=None, given=(),
                alerts=(), record=(), told=None):
     return "\n".join([
-        RULES, "",
+        RULES, WIKI_NOTE, "",
         *(index_text(seen) + [""] if index_text(seen) else []),
         "Lessons from your notebook:", *(f"- {x}" for x in lessons or ["none yet"]), "",
         f"Day {day}. Dwarves alive: {snap['population']}, idle: {snap['idle']}. "
@@ -366,6 +370,8 @@ def prompt_for(seen, snap, journal, lessons, day, before=None, news=(), listed=(
         *(["ALERT, time has stopped for this: " + " / ".join(alerts)] if alerts else []),
         *(seen.get("situation") or []),
         "Cancelled since last turn: " + (seen.get("cancelled") or "nothing"),
+        *(["If a refusal or a cancelled job puzzles you, you can look it up in the wiki (look_up)."]
+          if seen.get("cancelled") else []),
         "Buildings: " + (", ".join(f"{v} {k}" for k, v in (seen["buildings"] or {}).items()) or "none"),
         "Rooms: " + ("; ".join(seen["rooms"] or []) or "none"),
         "Farms: " + ("; ".join(seen.get("farms") or []) or "none"),

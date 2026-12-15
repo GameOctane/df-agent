@@ -60,6 +60,14 @@ def main():
         wiki.fetch = real
     assert index == 1 and why.startswith("now I") and len(prompts) == 2, (index, why, len(prompts))
     assert "needs open space below" not in prompts[0] and "needs open space below" in prompts[1]
+    seen["stocks"] = {k: 0 for k in ("drink", "meals", "raw food", "logs")}
+    seen["named"] = {}
+    asked = overseer.prompt_for({**seen, "cancelled": "Still: needs a barrel"}, {"population": 3, "idle": 0, "dead": []},
+                                [], [], 1, None, (), ["a"], [], None, (), (), (), set())
+    assert "look_up" in asked and "puzzles you" in asked, "the lookup is mentioned at the top and after a cancellation"
+    quiet = overseer.prompt_for({**seen, "cancelled": ""}, {"population": 3, "idle": 0, "dead": []},
+                                [], [], 1, None, (), ["a"], [], None, (), (), (), set())
+    assert "puzzles you" not in quiet
     print("wiki ok")
 
 
