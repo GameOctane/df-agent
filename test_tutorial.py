@@ -21,6 +21,10 @@ def main():
     assert all("[C:" not in text for _, text in tutorial.TIPS)
     machines = overseer.menu_text(["well"], ["build", "machines and fluids"])
     assert "Mechanisms made at the Mechanic's Shop, using Workshops -> Mechanic." in machines
+    labor = overseer.menu_text(["miners: add one more"], ["labor", "work details"])
+    assert "they are the only way to assign certain tasks like mining" in labor
+    assert "The woodcutter requires an axe." in overseer.menu_text(["fell 5 trees for wood"], ["chop trees"])
+    assert "essential building material" in overseer.menu_text(["dig a room"], ["dig"])
     print("tutorial tips ok")
 
 

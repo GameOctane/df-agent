@@ -73,6 +73,21 @@ WELL = ("Non-alcoholic water is essential to a functioning fortress. The most fa
 
 MECHANISMS = ("Most require Mechanisms made at the Mechanic's Shop, using Workshops -> Mechanic.")
 
+LABOR = ("Some essential tasks must be assigned from the Labor menu. If you haven't suffered any casualties, you "
+         "should have these labors assigned already. But if one of these brave workers falls, you'll need to assign "
+         "somebody to these duties.")
+
+WORK_DETAILS = ("Work details are one way you can control which workers do which tasks, and they are the only way to "
+                "assign certain tasks like mining, woodcutting, hunting, and fishing. Generally, almost every task "
+                "will be available for every citizen, but you can both restrict both citizens and tasks.")
+
+CHOP = ("Set tree chopping orders. Select the base of the tree so that the woodcutter can reach it. Assign a "
+        "woodcutter to the work detail if necessary. The woodcutter requires an axe.")
+
+MINING = ("Dig a rectangle underground big enough for a large Stockpile and some Workshops. Consider that most "
+          "Workshops are 3x3 squares. Mining through the stone layers further down may take longer, but it leaves "
+          "Boulders which are an essential building material.")
+
 TIPS = [
     ((), SURVIVE),
     (("gather plants",), GATHER),
@@ -86,6 +101,10 @@ TIPS = [
     (("build", "machines and fluids"), MECHANISMS),
     (("build", "furniture"), STORE),
     (("zones (locations)",), WATER),
+    (("labor",), LABOR),
+    (("labor",), WORK_DETAILS),
+    (("chop trees",), CHOP),
+    (("dig",), MINING),
     (("workshop tasks", "at the still"), STILL),
     (("workshop tasks", "at the carpenter"), STORE),
 ]
