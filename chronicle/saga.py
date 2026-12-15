@@ -1,4 +1,5 @@
-"""The year as a story: the game's own announcements, season by season, told by the local model.
+"""The year as a story: the game's own announcements, season by season, told plainly by the local model,
+with the overseer's own decisions beside them.
 
 The deeds are picked by code from what the game said. The model only tells them; a telling that brings in a
 name, a number or a death the deeds do not hold is thrown away and the plain deeds are printed instead."""
@@ -186,19 +187,72 @@ def about_dwarves(text, facts):
                     if not creatures & set(re.findall(r"\w+", s.lower())))
 
 
+SHOWN = 3  # decisions quoted for each season
+REPEATED = 3  # an order given this many times in a season is worth saying
+
+
+def decisions(rows, year=None):
+    """{season: [lines]}: what the overseer chose, with its reason word for word. Picked by code, not told.
+
+    The order it gave most (if over and over), then orders it gave for the first time in the fort."""
+    kept = []
+    for row in rows:  # resuming from a save replays days: keep the later telling
+        while kept and kept[-1].get("day", 0) > row.get("day", 0):
+            kept.pop()
+        kept.append(row)
+    seasons = {}
+    for r in kept:
+        day = r.get("day", 0)
+        if r.get("who") == "thought" and r.get("action") and r.get("why") and r["action"] != "do nothing and wait" \
+                and (not year or (year - 1) * 336 <= day < year * 336):
+            seasons.setdefault(season(day), []).append(r)
+    out = {}
+    for s, chosen in seasons.items():
+        again = {}
+        for r in chosen:
+            again.setdefault(r["action"], []).append(r)
+        most = max(again.values(), key=len)
+        picks = [(most[-1], len(most))] if len(most) >= REPEATED else []
+        for r in chosen:
+            if len(picks) < SHOWN and r.get("first") and r["action"] not in [p["action"] for p, _ in picks]:
+                picks.append((r, 1))
+        lines = []
+        for r, times in sorted(picks, key=lambda p: p[0]["day"]):
+            why = " ".join(r["why"].split())
+            if clean.bad(why):
+                continue
+            count = f", ordered {times} times this season" if times > 1 else ""
+            failed = "" if r.get("ok", True) else " (refused)"
+            lines.append(f'- Day {r["day"]}, **{r["action"]}**{failed}{count}: "{why}"')
+        if lines:
+            out[s] = lines
+    return out
+
+
+def first_things(facts):
+    """Deaths, then births and marriages, then the rest. Animals growing up are not news."""
+    facts = [f for f in facts if "has grown to become" not in f]
+    return sorted(facts, key=lambda f: 0 if dwarf_death(f) else 1 if re.search(r"given birth|have married", f) else 2)
+
+
+def proper(deed):
+    """The words of the dwarves' names in a deed: whoever it is about must still be named in the telling."""
+    names = re.findall(r"'([\w]+)'", deed) + re.findall(r"([A-ZÀ-Ý][a-zß-ÿ]+ [A-ZÀ-Ý][a-zß-ÿ]+)(?=, | the | has )", deed)
+    return {w.lower() for n in names for w in re.findall(r"[^\W\d_]+", n) if w.lower() not in ("the", "miner")}
+
+
 def told(model, name, facts, before, people=()):
     """The season's tale, or None if the model would not keep to the facts."""
     prompt = (
-        "You are the chronicler of a dwarf fortress called Egenber, telling its saga aloud. Tell this season as an "
-        "epic, vivid story of two to four short paragraphs. Treat small things with great seriousness; a brawl "
-        "with a bird is a legend. Use every deed below, in order. You may describe weather, mood and courage, but "
-        "invent no events, no deaths, no names and no numbers. A kea is a thieving mountain parrot. "
-        "Each deed stands alone: a creature or dwarf in one is not to be taken for the one in another. Nothing "
-        "ghostly or magical happens unless a deed says so.\n\n"
+        "You keep the record of a dwarf fortress called Egenber. Retell these deeds plainly, in one short "
+        "paragraph of short sentences, in the order given. One sentence for each deed at most. Add no weather, "
+        "mood, scenery or meaning, and no events, deaths, names or numbers. No flowery words and no greeting. Keep every name, written as the deed writes it, and how anyone died. "
+        "A kea is a thieving mountain parrot. Each deed stands alone: a creature or dwarf in one is not to be "
+        "taken for the one in another.\n\n"
         + (f"Last season ended: {before}\n\n" if before else "")
         + ("What is known of some of the dwarves. These are not deeds: use only what fits the deeds, and invent "
            "nothing from them.\n" + "".join(f"- {p}\n" for p in people) + "\n" if people else "")
-        + f"The deeds of {name}:\n" + "\n".join(f"- {f}" for f in facts) + "\n\nThe tale:")
+        + f"The deeds of {name}:\n" + "\n".join(f"- {f}" for f in facts) + "\n\nThe record:")
     allowed = {w.lower() for w in re.findall(r"\d+|[^\W\d_]+", prompt + " " + " ".join(SEASONS))} | {"i"}
     dead = any(dwarf_death(f) for f in facts)
     for _ in range(2):
@@ -218,6 +272,11 @@ def told(model, name, facts, before, people=()):
         names = {w.lower() for w in re.findall(r"(?<=[\w,;] )([^\W\d_]+)", text) if w[0].isupper()}
         counted = set(re.findall(r"[a-z]+", text.lower())) & NUMBER_WORDS
         wrong = (names - ORDINARY | counted | set(re.findall(r"\d+", text))) - allowed
+        for lost in {w for f in facts for w in proper(f)} - {w.lower() for w in re.findall(r"[^\W\d_]+", text)}:
+            wrong.add(f"no {lost}")
+        for cause in ("dehydrat|thirst", "starv", "drown", "bled|bleed"):
+            if any(re.search(cause, f, re.I) for f in facts if dwarf_death(f)) and not re.search(cause, text, re.I):
+                wrong.add("no cause of death")
         if not dead and re.search(r"\b(died|dies|death of|slain|perish\w*|killed|succumbed|corpse)\b",
                                   about_dwarves(text, facts), re.I):
             wrong.add("a death")
@@ -229,7 +288,7 @@ def told(model, name, facts, before, people=()):
     return None
 
 
-def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=()):
+def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=(), chosen=None):
     """quotes: [(day, the overseer's own words)]. extra: [(day, deed)] the game does not announce."""
     all_deeds = sorted(also(deeds(said), extra), key=lambda e: e[0])
     all_deeds = [(d, f) for d, f in all_deeds if not year or (year - 1) * 336 <= d < year * 336]
@@ -238,21 +297,24 @@ def tell(number, said, quotes, model, year=None, tick=lambda: None, extra=()):
     people = folk()
     if people and all_deeds:
         lines += ["## The dwarves", ""] + [f"- {p}" for p in cast(people, [f for _, f in all_deeds], 10)] + [""]
-    before = ""
-    for s in sorted({season(d) for d, _ in all_deeds}):
+    before, chosen = "", chosen or {}
+    for s in sorted({season(d) for d, _ in all_deeds} | set(chosen)):
         tick()
         name = "the return of spring" if year and s == year * 4 else f"{SEASONS[s % 4]} of year {s // 4 + 1}"
         facts = [f for d, f in all_deeds if season(d) == s]
         room = max(0, 30 - sum(map(dwarf_death, facts)))  # every death is told, however full the season
+        facts = first_things(facts)
         others = [f for f in facts if not dwarf_death(f)][:room]
         facts = [f for f in facts if dwarf_death(f) or f in others]
-        tale = told(model, name, facts, before, cast(people, facts, 6)) if model else None
+        tale = told(model, name, facts, before, cast(people, facts, 6)) if model and len(facts) > 1 else None
         lines += [f"## {name[0].upper() + name[1:]}", "", tale or "\n".join(f"- {f}" for f in facts), ""]
+        if s in chosen:
+            lines += ["**What the overseer decided**", "", *chosen[s], ""]
         for day, thought in quotes:
             if season(day) == s:
                 lines += [f"*The overseer, on day {day}:*", f"> {' '.join(thought.split())}", ""]
         if tale:
             lines += ["<details><summary>The record</summary>", ""] + [f"- {f}" for f in facts] + ["", "</details>", ""]
-        before = facts[-1]
-        print(lines[-1] if not tale else tale, flush=True)
+        before = facts[-1] if facts else before
+        print(tale or "\n".join(facts), flush=True)
     return "\n".join(lines)

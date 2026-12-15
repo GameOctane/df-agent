@@ -105,7 +105,7 @@ def tell(number, rows, model=None, year=None, tick=lambda: None):
             extra.append((last, "The fort fell, and no dwarf was left."))
             final = next((r["final"] for r in reversed(rows) if r.get("final")), "")
             quotes += [(last, final)] if final else []
-        return saga.tell(number, said, quotes, model, year, tick, extra)
+        return saga.tell(number, said, quotes, model, year, tick, extra, saga.decisions(rows, year))
     lines = [f"# The Chronicle of Fort {number}" + (f", Year {year}" if year else ""), ""]
     for day, tone, fact, quote in events(rows, year) or [((year or 1) * YEAR - 1, "serious", "A quiet year passed.", "")]:
         tick()
