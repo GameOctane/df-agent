@@ -68,6 +68,11 @@ def main():
     quiet = overseer.prompt_for({**seen, "cancelled": ""}, {"population": 3, "idle": 0, "dead": []},
                                 [], [], 1, None, (), ["a"], [], None, (), (), (), set())
     assert "puzzles you" not in quiet
+    for nothing in ("none", "None.", "n/a", "", " ", "No", "nothing", None):
+        assert overseer.look_up_words(nothing) == "", nothing
+    assert overseer.look_up_words("How to get water?") == "how to get water"
+    assert overseer.look_up_words("well requirements") == "well requirements"
+    assert len(overseer.look_up_words("x" * 90)) == 40
     print("wiki ok")
 
 

@@ -260,6 +260,17 @@ def english(text):
     return text
 
 
+NO_LOOKUP = {"", "none", "no", "nothing", "n/a", "na", "null", "nil", "no lookup", "not needed", "false", "-"}
+
+
+def look_up_words(text):
+    """What she wants looked up, as she wrote it: the optional field is often filled with 'none' when she wants
+    nothing, and english() would cut a short phrase's last word."""
+    words = re.sub(r"[^\w\s'-]", " ", str(text or "")).lower()
+    words = " ".join(words.split())[:40]
+    return "" if words in NO_LOOKUP else words
+
+
 def by_name(items, most=8):
     """ "  [name 40, name 20]", the biggest first; the rest summed, so a long list stays short."""
     found = sorted((items or {}).items(), key=lambda x: (-x[1], x[0]))
@@ -466,10 +477,11 @@ def choose(model, seen, snap, journal, lessons, day, before=None, news=(), aloud
             why = english(answer["why"])
             if answer.get("plan", "").strip():
                 PLAN["text"] = english(answer["plan"].strip())
-            if answer.get("look_up", "").strip() and looked < LOOKUPS:
+            words = look_up_words(answer.get("look_up"))
+            if words and looked < LOOKUPS:
                 looked += 1
-                WIKI["page"] = wiki.lookup(english(answer["look_up"]), day)
-                print(f"        wiki: {answer['look_up'].strip()!r}", flush=True)
+                WIKI["page"] = wiki.lookup(words, day)
+                print(f"        wiki: {words!r}", flush=True)
                 if aloud:
                     aloud("the wiki", why)
                 continue
