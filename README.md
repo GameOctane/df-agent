@@ -74,6 +74,22 @@ docker exec df-ollama ollama pull gemma4:12b
 DF_NAME=df-lab ./overseer.py --model gemma4:12b
 ```
 
+By default `./df.sh build` downloads the free "Classic" Linux game (53.17) and DFHack (53.17-r1).
+To use an installed copy instead, such as the Steam version, install DFHack for it and pass its
+folder:
+
+```bash
+./df.sh build "$HOME/.steam/steam/steamapps/common/Dwarf Fortress"
+```
+
+The folder must contain `dwarfort`, `dfhack`, `hack/libdfhack.so`, and `data/init/init_default.txt`.
+DFHack must match the game version; its Steam app installs into the same folder. The scripts are
+written for 53.17, so use that version for the local game too. The image uses that game and DFHack,
+keeps the game's display setting (the Steam graphics tileset by default) with sound off, and still
+downloads the Dreamfort test save. Only the Linux build is supported. The local build uses Docker's
+build-context feature, so it needs BuildKit (Docker 23 or newer); the default download command is
+unchanged. The rest of the instructions are the same.
+
 To record the whole show to a file, also run `docker build -t df-tts tts` and put some mp3s in `music/`:
 
 ```bash
