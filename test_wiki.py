@@ -74,22 +74,29 @@ def main():
     assert overseer.look_up_words("well requirements") == "well requirements"
     assert len(overseer.look_up_words("x" * 90)) == 40
     assert wiki.tries("how to find water") == ["how to find water", "water"], wiki.tries("how to find water")
-    assert wiki.tries("well requirements") == ["well requirements", "well"]
+    assert wiki.words_of("how to make a well work or find water") == ["well", "water"]
     assert wiki.tries("water") == ["water"]
+    pages = {"Well": "A well needs open space below.", "Water source": "Water."}
     asked = []
+
+    def fake(**q):
+        asked.append(q.get("srsearch") or q.get("titles"))
+        if q.get("list") == "search":  # the wiki's search wants all the words on one page
+            word = q["srsearch"]
+            return {"query": {"search": [{"title": "Water source"}] if word == "water" else []}}
+        if "titles" in q and "prop" not in q:
+            return {"query": {"pages": [{"title": q["titles"]} if q["titles"] in pages
+                                        else {"title": q["titles"], "missing": True}]}}
+        return {"query": {"pages": [{"revisions": [{"slots": {"main": {"content": pages[q["titles"]]}}}]}]}}
     real_get = wiki.get
-    def fake(**p):
-        asked.append(p.get("srsearch"))
-        hits = [{"title": "Water"}] if p.get("srsearch") == "water" else []
-        return {"query": {"search": hits, "pages": [{"revisions": [{"slots": {"main": {"content": "Water is wet."}}}]}]}}
-    wiki.get = fake
-    wiki.CACHE = wiki.CACHE.parent / "wiki-cache-test"
+    wiki.get, wiki.CACHE = fake, wiki.CACHE.parent / "wiki-cache-test"
     try:
-        title, text = wiki.fetch("how to find water")
+        assert wiki.fetch("how to make a well work or find water")[0] == "Well", asked
+        assert wiki.fetch("water")[0] == "Water source"
+        assert wiki.fetch("zzz qqq") is None
     finally:
         wiki.get = real_get
         import shutil; shutil.rmtree(wiki.CACHE, ignore_errors=True)
-    assert title == "Water" and asked[:2] == ["how to find water", "water"], asked
     print("wiki ok")
 
 

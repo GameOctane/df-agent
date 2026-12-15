@@ -56,27 +56,48 @@ def shorten(text, words=WORDS):
 
 
 SMALL = {"a", "an", "the", "to", "of", "how", "do", "does", "i", "my", "we", "our", "for", "and", "in", "on", "is",
-         "are", "what", "where", "can", "get", "find", "need", "with", "or", "it", "dwarf", "dwarves", "fortress"}
+         "are", "what", "where", "can", "get", "find", "need", "with", "or", "it", "dwarf", "dwarves", "fortress",
+         "make", "build", "work", "works", "use", "way", "new", "some", "something", "about", "if", "that", "this"}
+
+
+def words_of(query):
+    words = query.split()
+    return [w for w in words if w not in SMALL] or words
 
 
 def tries(query):
-    """The phrase as written, then without small words, then fewer words: as a player tries again at a search box."""
-    words = query.split()
-    keep = [w for w in words if w not in SMALL] or words
-    found = [" ".join(words), " ".join(keep), " ".join(keep[:2]), keep[0]]
+    """The phrase as written, then without small words: what the wiki's own search can take whole."""
+    found = [" ".join(query.split()), " ".join(words_of(query))]
     return list(dict.fromkeys(x for x in found if x))
+
+
+def first_hit(attempts):
+    for attempt in attempts:
+        found = get(action="query", list="search", srsearch=attempt, srlimit=1)["query"]["search"]
+        if found:
+            return found[0]["title"]
+
+
+def page_named(word):
+    """A page with exactly this name (the wiki has one for each thing: Well, Still, Kitchen), else None."""
+    pages = get(action="query", titles=word[:1].upper() + word[1:], redirects=1)["query"]["pages"]
+    return None if not pages or pages[0].get("missing") else pages[0]["title"]
+
+
+def find_title(query):
+    """The wiki's search wants every word on one page, so a long phrase finds nothing. Then, as a player does at a
+    search box, try the words one at a time: a page named for one of them, else the best match for one of them."""
+    words = words_of(query)
+    return (first_hit(tries(query)) or next((t for t in map(page_named, words) if t), None)
+            or first_hit(words))
 
 
 def fetch(query):
     """(title, text) of the page that best matches, or None. Pages are kept on disk once read."""
     query = " ".join(query.split())[:60]
-    for attempt in tries(query):
-        found = get(action="query", list="search", srsearch=attempt, srlimit=1)["query"]["search"]
-        if found:
-            break
-    else:
+    title = find_title(query)
+    if not title:
         return None
-    title = found[0]["title"]
     CACHE.mkdir(parents=True, exist_ok=True)
     cached = CACHE / (re.sub(r"\W+", "_", title) + ".txt")
     if cached.exists():
