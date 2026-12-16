@@ -1,10 +1,24 @@
 #!/usr/bin/env bash
-# Usage: ./df.sh build | start [fort] | stop | log | run <dfhack command>
+# Usage: ./df.sh build [game-dir] | start [fort] | stop | log | run <dfhack command>
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME=${DF_NAME:-df-agent}  # set DF_NAME to run a second game side by side
 case "${1:-}" in
-  build) docker build -t df-agent docker ;;
+  build)
+    dir=${2:-}
+    if [ -n "$dir" ]; then
+      if ! game=$(cd "$dir" 2>/dev/null && pwd); then
+        echo "no game directory at $dir" >&2; exit 1
+      fi
+      for f in dwarfort dfhack data/init/init_default.txt hack/libdfhack.so; do
+        [ -e "$game/$f" ] || { echo "$game has no $f; install DFHack beside the game" >&2; exit 1; }
+      done
+      # A local (Steam) install: use its game and its version-matched DFHack.
+      DOCKER_BUILDKIT=1 docker build -t df-agent --build-arg GAME_SOURCE=local \
+        --build-context "game=$game" docker
+    else
+      docker build -t df-agent docker
+    fi ;;
   start) # seccomp=unconfined: DFHack needs a system call Docker blocks by default.
     fort=()
     if [ -n "${2:-}" ]; then
