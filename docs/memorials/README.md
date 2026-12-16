@@ -24,3 +24,5 @@ Fort 1 starts again on 12 December 2026. Its chronicle will appear here.
 [Read year 3 of Fort 1](fort-001-year-3.md)
 
 [Read year 4 of Fort 1](fort-001-year-4.md)
+
+[Read year 5 of Fort 1](fort-001-year-5.md)
