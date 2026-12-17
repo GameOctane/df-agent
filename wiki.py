@@ -92,6 +92,13 @@ def find_title(query):
             or first_hit(words))
 
 
+def section(wikitext, name):
+    """From the heading of that name on, or the whole page if it has none."""
+    words = r"[ _]+".join(map(re.escape, re.split(r"[ _]+", name)))
+    at = name and re.search(rf"^=+[ \t]*{words}[ \t]*=+[ \t]*$", wikitext, flags=re.M | re.I)
+    return wikitext[at.start():] if at else wikitext
+
+
 def fetch(query):
     """(title, text) of the page that best matches, or None. Pages are kept on disk once read."""
     query = " ".join(query.split())[:60]
@@ -102,8 +109,12 @@ def fetch(query):
     cached = CACHE / (re.sub(r"\W+", "_", title) + ".txt")
     if cached.exists():
         return title, cached.read_text()
-    page = get(action="query", prop="revisions", rvprop="content", rvslots="main", titles=title)["query"]["pages"][0]
-    text = shorten(plain(page["revisions"][0]["slots"]["main"]["content"]))
+    found = get(action="query", prop="revisions", rvprop="content", rvslots="main", titles=title,
+                redirects=1)["query"]
+    wikitext = found["pages"][0]["revisions"][0]["slots"]["main"]["content"]
+    # a redirect takes a reader to the other page, at the part it names
+    part = next((r["tofragment"] for r in reversed(found.get("redirects", [])) if r.get("tofragment")), "")
+    text = shorten(plain(section(wikitext, part)))
     cached.write_text(text)
     return title, text
 

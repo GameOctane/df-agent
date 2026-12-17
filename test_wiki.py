@@ -97,6 +97,21 @@ def main():
     finally:
         wiki.get = real_get
         import shutil; shutil.rmtree(wiki.CACHE, ignore_errors=True)
+    # a redirect is followed to the part of the page it names
+    def moved(**q):
+        if q.get("list") == "search":
+            return {"query": {"search": [{"title": "Water source"}]}}
+        assert q.get("redirects") == 1, q
+        body = "Zones are areas.\n==Water source==\nDwarves drink from it."
+        return {"query": {"redirects": [{"from": "Water source", "to": "Zone", "tofragment": "Water source"}],
+                          "pages": [{"revisions": [{"slots": {"main": {"content": body}}}]}]}}
+    cache = wiki.CACHE
+    wiki.get, wiki.CACHE = moved, cache.parent / "wiki-cache-test"
+    try:
+        assert wiki.fetch("water source")[1] == "Water source:\nDwarves drink from it."
+    finally:
+        wiki.get, wiki.CACHE = real_get, cache
+        shutil.rmtree(cache.parent / "wiki-cache-test", ignore_errors=True)
     print("wiki ok")
 
 
