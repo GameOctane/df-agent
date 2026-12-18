@@ -2,6 +2,7 @@
 -- Names only, as in the game's menus: no advice.
 local env = ...
 local tile, offer, actions, reply, spot, where = env.tile, env.offer, env.actions, env.reply, env.spot, env.where
+local options = env.options
 local origin, state, shape = env.origin, env.state, df.tiletype_shape
 local quickfort = reqscript('quickfort')
 
@@ -242,6 +243,10 @@ return function()  -- what is possible right now
     for _, z_ in ipairs(zones) do
         local label = z_.label
         if z_.water and water or not z_.water and spot(nil, z_.size or 3) then offer({'areas', 'zones'}, ('zone: %s, outdoors'):format(label), 'zone', z_[1], 0) end
+        if z_.water and not water then  -- the game lists these always; marking one needs water beside it
+            offer({'areas', 'zones'}, ('zone: %s, outdoors (needs water beside it)'):format(label), 'zone', z_[1], 0)
+            options[#options].needs = 'water beside it'
+        end
         if free and not z_.water then
             offer({'areas', 'zones'}, ('zone: %s, in room %d'):format(label, free), 'zone', z_[1], free)
         end
