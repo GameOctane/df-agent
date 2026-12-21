@@ -1,0 +1,3002 @@
+{
+ "version": 41,
+ "procedure": [
+  "dig 3 0",
+  "dig 3 -1",
+  "dig 3 -3",
+  "build well outdoors",
+  "build kitchen room",
+  "make kitchen prepare_easy_meal",
+  "make kitchen render_fat",
+  "make carpenters make_wooden_bucket",
+  "build still room",
+  "make carpenters make_wooden_chair",
+  "make carpenters make_bed",
+  "make carpenters make_bed",
+  "make carpenters make_wooden_barrel",
+  "make still brew_drink_from_plant",
+  "crop outdoors TURNIP",
+  "make kitchen prepare_fine_meal",
+  "zone water_source outdoors",
+  "zone water_source outdoors",
+  "zone pit_or_pond outdoors",
+  "zone water_source outdoors",
+  "make masons make_rock_blocks",
+  "build ashery room",
+  "make kitchen prepare_easy_meal",
+  "zone water_source outdoors",
+  "build well outdoors",
+  "make still brew_drink_from_plant"
+ ],
+ "rules": [
+  {
+   "stat": "food",
+   "is": "below",
+   "number": 5,
+   "do": "make kitchen prepare_easy_meal"
+  },
+  {
+   "stat": "food",
+   "is": "below",
+   "number": 5,
+   "do": "make kitchen render_fat"
+  },
+  {
+   "stat": "beds",
+   "is": "below",
+   "number": 1,
+   "do": "make carpenters make_bed"
+  },
+  {
+   "stat": "drink",
+   "is": "below",
+   "number": 5,
+   "do": "make still brew_drink_from_plant"
+  },
+  {
+   "stat": "meals",
+   "is": "below",
+   "number": 5,
+   "do": "make kitchen prepare_easy_meal"
+  },
+  {
+   "stat": "thirsty",
+   "is": "above",
+   "number": 0,
+   "do": "build well outdoors"
+  }
+ ],
+ "thoughts": [
+  {
+   "version": 1,
+   "fort": 1,
+   "day": 126,
+   "after": "there is no drink left",
+   "thought": "The dwarves have run out of drink. This is a critical threat to survival. I need to establish a way to produce drink. I have empty barrels and a lot of raw fish, but no way to cook them or store liquid effectively without a structure or a method to process it.",
+   "procedure": [
+    "build still room",
+    "build kitchen room",
+    "build well room"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    }
+   ]
+  },
+  {
+   "version": 2,
+   "fort": 1,
+   "day": 210,
+   "after": "your step 'build well room' has not been possible for a long time",
+   "thought": "The dwarves are out of drink (current 2, need more). I have 10 empty barrels and a lot of raw fish. I have a kitchen and a still. I need a way to produce drink. I cannot make mead because I have no honey. I cannot brew from fruit/plants because I have none.",
+   "procedure": [
+    "build still room",
+    "build kitchen room",
+    "build well room",
+    "make kitchen prepare_easy_meal",
+    "make carpenters make_wooden_barrel"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    }
+   ]
+  },
+  {
+   "version": 3,
+   "fort": 1,
+   "day": 238,
+   "after": "dwarves are thirsty",
+   "thought": "The dwarves are out of drink (0) and one is already thirsty. I have 10 empty barrels and raw fish, but no way to produce drink because I lack honey or fermentable plants. However, I have a kitchen and a still. I need to find a way to create drink.",
+   "procedure": [
+    "build still room",
+    "build kitchen room",
+    "build well room",
+    "make kitchen prepare_easy_meal",
+    "make carpenters make_wooden_barrel",
+    "make kitchen prepare_easy_meal",
+    "make carpenters make_wooden_barrel"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    }
+   ]
+  },
+  {
+   "version": 4,
+   "fort": 1,
+   "day": 280,
+   "after": "Unib Ocîgalåth \"Dellbolt\", Woodcutter died (THIRST)",
+   "thought": "The fort is in a critical state. The dwarves have 0 drink and are dying of thirst. I have plenty of raw fish and empty barrels, but the kitchen cannot 'prepare easy meal' because it lacks cookable items (the fish are raw). I need to use the kitchen to render fat or cook the fish first.",
+   "procedure": [
+    "build still room",
+    "build kitchen room",
+    "build well room",
+    "make kitchen render_fat",
+    "make kitchen prepare_easy_meal",
+    "make kitchen prepare_easy_meal",
+    "make carpenters make_wooden_barrel"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    }
+   ]
+  },
+  {
+   "version": 5,
+   "fort": 1,
+   "day": 315,
+   "after": "there is no food left",
+   "thought": "The dwarves are starving (food 0) and thirsty (drink 2). I have raw fish but the kitchen cannot cook them because they are raw solids. I need to cook the fish first to create food. I also need a sustainable way to get water and drink.",
+   "procedure": [
+    "build still room",
+    "build kitchen room",
+    "build well room",
+    "make kitchen render_fat",
+    "make kitchen prepare_easy_meal",
+    "make kitchen prepare_easy_meal",
+    "make carpenters make_wooden_barrel",
+    "make kitchen prepare_easy_meal",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_bucket"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_fine_meal"
+    }
+   ]
+  },
+  {
+   "version": 6,
+   "fort": 1,
+   "day": 322,
+   "after": "dwarves are hungry",
+   "thought": "The dwarves are starving because I have raw fish but the kitchen cannot cook them. I need to find a way to convert the raw fish into food or create a sustainable food source. I also have a serious drink problem; I have no fermentable plants or honey, and the current drink supply is zero.",
+   "procedure": [
+    "build still room",
+    "build kitchen room",
+    "build well room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen prepare_fine_meal",
+    "make kitchen prepare_easy_meal",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_bucket",
+    "farm outdoors",
+    "make kitchen prepare_easy_meal"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_fine_meal"
+    }
+   ]
+  },
+  {
+   "version": 7,
+   "fort": 1,
+   "day": 322,
+   "after": "year 1 is over. In that year:\n  day 0: The dwarves arrived and the fort was founded.\n  day 0: The overseer first gave this order: dig a 9x9 room in unexplored ground.\n  day 0: The overseer first gave this order: stockpile.\n  day 0: The overseer first gave this order: lay a 3x3 farm plot outdoors.\n  day 0: A viewer adopted an animal.\n  day 0: You have struck limonite.\n  day 0: First farm plot finished.\n  day 14: The overseer first gave this order: build.\n  day 14: Craftsdwarf's Workshop finished.\n  day 28: The overseer first gave this order: dump everything rotten.\n  day 28: The overseer first gave this order: bind book.\n  day 28: First carpenter's workshop finished.\n  day 56: The overseer first gave this order: make bed.\n  day 56: The overseer first gave this order: fell 5 trees for wood.\n  day 70: A viewer gave a dwarf their name.\n  day 70: 3 beds made, 3 waiting to be placed.\n  day 84: The overseer first gave this order: dig a 5x5 room in unexplored ground.\n  day 84: 1 bed made, 4 waiting to be placed.\n  day 98: 7 migrants arrived.\n  day 112: First bed finished.\n  day 126: The overseer first gave this order: cancel all digging orders.\n  day 126: The overseer first gave this order: dig a 3x3 room in unexplored ground.\n  day 140: First kitchen finished.\n  day 140: First still finished.\n  day 168: The overseer first gave this order: make rock crafts.\n  day 168: The outpost liaison arrived.\n  day 168: A caravan arrived.\n  day 168: Caravan: no depot to unload at.\n  day 168: Still finished.\n  day 169: First trade depot finished.\n  day 182: The overseer first gave this order: prepare easy meal.\n  day 182: The overseer first gave this order: make mead.\n  day 182: 6 migrants arrived.\n  day 196: The overseer first gave this order: extract from plants.\n  day 196: The overseer first gave this order: brew drink from plant.\n  day 196: You have struck jet.\n  day 196: Unib Ocîgalåth, Woodcutter is taken by a fey mood.\n  day 210: The overseer first gave this order: form a squad.\n  day 210: The overseer first gave this order: brew drink from fruit.\n  day 252: The overseer first gave this order: make wooden barrel.\n  day 280: Unib Ocîgalåth died of thirst.\n  day 294: The overseer first gave this order: render fat.\n  day 294: Unib Ocîgalåth, Woodcutter has been missing for a week.\n  day 308: The fort is out of food.\n  day 322: The overseer first gave this order: prepare fine meal.",
+   "thought": "The fort is in a critical state with 0 food and 0 drink. The dwarves are starving and thirsty. I have raw fish, but the kitchen cannot cook them because they are not 'cookable solids' (they are raw). I need to produce a cookable food source or a way to process the fish.",
+   "procedure": [
+    "build still room",
+    "build kitchen room",
+    "build well room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen prepare_fine_meal",
+    "make kitchen render_fat",
+    "make kitchen prepare_easy_meal",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_bucket",
+    "farm outdoors",
+    "make still brew_drink_from_fruit"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    }
+   ],
+   "why": "year 1 is over"
+  },
+  {
+   "version": 8,
+   "fort": 1,
+   "day": 659,
+   "after": "year 2 is over. In that year:\n  day 336: The overseer first gave this order: gather plants from 20 shrubs.\n  day 351: Farmer's Workshop finished.\n  day 379: The overseer first gave this order: process plants.\n  day 393: The fort is out of food.\n  day 399: The overseer first gave this order: decorate with ivory/tooth.\n  day 399: Still finished.\n  day 435: Trade Depot finished.\n  day 449: Lokum Bavastoltar starved.\n  day 483: The overseer first gave this order: spin thread.\n  day 491: You have struck tetrahedrite.\n  day 491: A caravan arrived.\n  day 547: The overseer first gave this order: plant spelt in the outdoors plot.\n  day 567: The overseer first gave this order: plant turnip plants in the outdoors plot.\n  day 567: Butcher's Shop finished.\n  day 575: The overseer first gave this order: take back the buildings not yet built.\n  day 575: Fishery finished.\n  day 589: The overseer first gave this order: butcher an animal.\n  day 603: The overseer first gave this order: extract from raw fish.\n  day 645: The overseer first gave this order: prepare a raw fish.",
+   "thought": "I have a critical shortage of drink (0) and a large amount of raw fish (143) that the kitchen cannot process as 'cookable solids'. My previous attempts to 'prepare a raw fish' or 'extract from raw fish' have failed because the items were not recognized correctly by the kitchen or the fishery.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_bucket",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_fruit"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    }
+   ],
+   "why": "year 2 is over"
+  },
+  {
+   "version": 9,
+   "fort": 1,
+   "day": 996,
+   "after": "year 3 is over. In that year:\n  day 702: The overseer first gave this order: dig a 3x3 room in rock.\n  day 702: A kea has stolen a (giant cave spider silk sock).\n  day 716: Fishery finished.\n  day 716: Still finished.\n  day 744: You have struck lavender jade.\n  day 744: Mechanic's Workshop finished.\n  day 814: `chips_2016' Egebolon, Miner has given birth to a girl.\n  day 828: `chips_2016' Amudkol, Woodworker has given birth to a girl.\n  day 828: A caravan arrived.\n  day 884: The overseer first gave this order: catch live fish.\n  day 954: The overseer first gave this order: repeat indefinitely.",
+   "thought": "The current situation is critical: drink is at 0 and 1 dwarf is thirsty. I have a large amount of fish and plenty of logs, but the kitchen/fishery is struggling to process them into 'prepared meals' or 'drink'. I have 16 stills and a kitchen, but no drink. I have 13 empty barrels and 3 buckets.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_bucket",
+    "make kitchen prepare_easy_meal",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_fruit"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    }
+   ],
+   "why": "year 3 is over"
+  },
+  {
+   "version": 10,
+   "fort": 1,
+   "day": 1010,
+   "after": "there is no drink left",
+   "thought": "The fort is currently starving for drink (0) and struggling to process fish into meals. I have plenty of fish and logs, but the kitchen/fishery isn't producing results. The 'prepare a raw fish' task is currently being repeated. I need to ensure the dwarves have a steady supply of drink and food.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_bucket",
+    "make kitchen prepare_easy_meal",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_fruit",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    }
+   ]
+  },
+  {
+   "version": 11,
+   "fort": 1,
+   "day": 1010,
+   "after": "there is no drink left",
+   "thought": "The current situation is critical: drink is 0, and there is a thirsty dwarf. I have 16 stills, but the 'brew drink from fruit' order is on hold because the game logic seems to require specific conditions or materials (like fermentable plants) that were previously missing.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_barrel",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_fruit",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_fruit",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    }
+   ]
+  },
+  {
+   "version": 12,
+   "fort": 1,
+   "day": 1334,
+   "after": "year 4 is over. In that year:\n  day 1025: The overseer first gave this order: make wooden bucket.\n  day 1025: The overseer first gave this order: make rock mechanisms.\n  day 1039: Mechanic's Workshop finished.\n  day 1053: Fishery finished.\n  day 1095: Stoneworker's Workshop finished.\n  day 1123: Zasit Egullibash, Stonecrafter has given birth to a girl.\n  day 1123: Carpenter's Workshop finished.\n  day 1123: Still finished.\n  day 1151: The overseer first gave this order: make wooden chair.\n  day 1151: 1 chair made, 1 waiting to be placed.\n  day 1165: Erush Berlerteth, Blacksmith has given birth to a girl.\n  day 1165: A caravan arrived.\n  day 1176: The overseer first gave this order: lay a 3x3 farm plot in room 11.\n  day 1176: The overseer first gave this order: make rock blocks.\n  day 1176: Farm Plot finished.\n  day 1207: The overseer first gave this order: stop repeating.\n  day 1207: First well finished.\n  day 1221: Horizontal apple wood Axle finished.\n  day 1221: Well finished.\n  day 1263: The overseer first gave this order: channel out a 3x3 patch outdoors.\n  day 1263: You have struck microcline.\n  day 1263: You have struck native gold.\n  day 1277: Rovod Oslanìnal, baron of Archearths has been possessed.\n  day 1277: You have struck picture jasper.\n  day 1329: Rovod Oslanìnal was struck down.",
+   "thought": "The current drink count is 0, and I have no fermentable items, which caused previous orders to fail. I need to ensure I have a way to get drink. Rule 1 and 5 are triggered, but I have no fruit/leaves.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_bucket",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_fruit",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal",
+    "gather"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "gather"
+    }
+   ],
+   "why": "year 4 is over"
+  },
+  {
+   "version": 13,
+   "fort": 1,
+   "day": 1574,
+   "after": "Tosid Lorbamlektad \"Standardlures\", Dwarven Child died (STRUCK_DOWN)",
+   "thought": "The fort is currently suffering from a lack of drink (0) and a lack of a functional well (failed due to missing rope/chain). I have plenty of food (239) and logs (383). I need to prioritize obtaining rope or chain and then building the well. I also need to ensure a constant supply of drink.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal",
+    "gather"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "gather"
+    }
+   ]
+  },
+  {
+   "version": 14,
+   "fort": 1,
+   "day": 1670,
+   "after": "year 5 is over. In that year:\n  day 1348: You have struck bloodstone.\n  day 1348: Still finished.\n  day 1376: You have struck lace agate.\n  day 1376: You have struck onyx.\n  day 1432: èrith Degëlkìrar, Stonecrafter has been possessed.\n  day 1432: èrith Degëlkìrar, Stonecrafter has created Bobetdesgir, a limonite scepter! He offers it to The Hammers of Wielding.\n  day 1446: The overseer first gave this order: dig a 7x7 room in unexplored ground.\n  day 1446: You have struck cassiterite.\n  day 1474: `chips_2016' Amudkol, Carpenter has given birth to a boy.\n  day 1488: You have struck petrified wood.\n  day 1502: A caravan arrived.\n  day 1516: You have struck magnetite.\n  day 1516: You have struck milk quartz.\n  day 1530: Tun Udarlogem, Blacksmith is taken by a fey mood.\n  day 1530: You have struck sardonyx.\n  day 1530: Carpenter's Workshop finished.\n  day 1530: Mechanic's Workshop finished.\n  day 1544: The overseer first gave this order: make cloth crafts.\n  day 1544: Butcher's Shop finished.\n  day 1572: The overseer first gave this order: resume the suspended work.\n  day 1574: Clothier's Shop finished.\n  day 1574: Tosid Lorbamlektad died.\n  day 1580: The overseer first gave this order: make yarn rope.\n  day 1586: The overseer first gave this order: make cloth tunic.\n  day 1628: The overseer first gave this order: extract from land animal.\n  day 1642: The overseer first gave this order: make cloth rope.\n  day 1656: Tosid Lorbamlektad, Ghostly Dwarven Child has risen and is haunting the fortress.\n  day 1670: Well finished.",
+   "thought": "The current situation is critical: the drink supply is 0, and the well is dry. The dwarves are thirsty. The procedures have successfully built a well, but it is not providing water.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal",
+    "gather",
+    "make carpenters make_wooden_bucket",
+    "make carpenters make_wooden_barrel"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "gather"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_bucket"
+    }
+   ],
+   "why": "year 5 is over"
+  },
+  {
+   "version": 15,
+   "fort": 1,
+   "day": 1825,
+   "after": "`chips_2016' Amudkol \"Thunderedwheel\", Carpenter died (STRUCK_DOWN)",
+   "thought": "The current situation is critical: drink is at 0, and the well is dry. I have 0 meals but 235 pieces of food (fish/plants), and 72 pieces of fruit/leaves available. I have 24 stills and 94 empty barrels.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_barrel",
+    "gather",
+    "make carpenters make_wooden_bucket",
+    "make carpenters make_wooden_barrel"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "gather"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_bucket"
+    }
+   ]
+  },
+  {
+   "version": 16,
+   "fort": 1,
+   "day": 1909,
+   "after": "Kib Kivishnekut \"Lancersecrets\", Dwarven Child died (STRUCK_DOWN)",
+   "thought": "The dwarves are currently thirsty (drink 0) and the wells are dry. I need to establish a way to produce drink.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_plant",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_barrel",
+    "gather",
+    "make carpenters make_wooden_bucket",
+    "make carpenters make_wooden_barrel"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_barrel"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "gather"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make carpenters make_wooden_bucket"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    }
+   ]
+  },
+  {
+   "version": 17,
+   "fort": 1,
+   "day": 2063,
+   "after": "ònul Sefolstinthäd \"Entrytheater\", Dwarven Child died (BLEED)",
+   "thought": "The current situation is critical: drink is 0, and the well is dry. I have no drink and the dwarves are thirsty. I have fruit and plants, but I need to ensure I have barrels to store the drink. I have 120 empty barrels, so I can proceed with brewing.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_plant",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make kitchen prepare_fine_meal",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_barrel",
+    "build well outdoors",
+    "gather"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 10,
+     "do": "make kitchen prepare_fine_meal"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "gather"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 18,
+   "fort": 1,
+   "day": 2105,
+   "after": "Dakost Kenatír \"Whimdyes\", Dwarven Child died (BLEED)",
+   "thought": "The current situation is critical: drink is at 2, and the well is dry. I have 21 dwarves, many of whom are unhappy or miserable due to lack of chairs, proper sleeping conditions, and lack of alcohol.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_plant",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "gather",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make carpenters make_wooden_barrel",
+    "gather"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "gather"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    }
+   ]
+  },
+  {
+   "version": 19,
+   "fort": 1,
+   "day": 2190,
+   "after": "Shorast Gikutmafol \"Dabblingchambers\", Administrator died (STRUCK_DOWN)",
+   "thought": "The fort is currently stable but has a significant issue: the wells are dry and there is a lack of chairs/beds, leading to low mood. The current procedure is a bit redundant with multiple 'gather' and 'make chair' orders.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_plant",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "build well outdoors",
+    "make carpenters make_bed",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make carpenters make_wooden_barrel"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    }
+   ]
+  },
+  {
+   "version": 20,
+   "fort": 1,
+   "day": 2196,
+   "after": "Datan Bereral \"Earthenvessels\", Dwarven Child died (SCARE)",
+   "thought": "The fort currently has a drink count of 3, which is below the threshold of 5. According to the rules, I should be brewing more drinks and building a still room.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_plant",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "build well outdoors",
+    "make carpenters make_bed",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make carpenters make_wooden_barrel",
+    "build still room"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    }
+   ]
+  },
+  {
+   "version": 21,
+   "fort": 1,
+   "day": 2246,
+   "after": "Cog Kolegul \"Wheelcontrolled\", Dwarven Child died (BLEED)",
+   "thought": "The current status shows drink at 3, which is below the threshold of 5. However, 'brew drink from fruit' and 'brew drink from plant' are already in the rules and have been acted upon. The well is dry, which is a critical issue. I need to ensure we have a permanent water source.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_plant",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "build well outdoors",
+    "make carpenters make_bed",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make carpenters make_wooden_barrel",
+    "build still room",
+    "build well room",
+    "build well outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build still room"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    }
+   ]
+  },
+  {
+   "version": 22,
+   "fort": 1,
+   "day": 2274,
+   "after": "Obok Solonsåkzul \"Flagtrumpets\", Fish Cleaner died (SCARE)",
+   "thought": "The current situation is critical: the well is dry, and the drink count is very low (3). The rules for brewing drink from fruit and plants are currently triggering, but the previous attempt to zone a water source failed because there was no water tile nearby.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_plant",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "build well outdoors",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make fishery prepare_a_raw_fish",
+    "crop outdoors TURNIP",
+    "make fishery extract_from_raw_fish",
+    "make carpenters make_wooden_barrel",
+    "build still room"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 23,
+   "fort": 1,
+   "day": 2330,
+   "after": "Zulban Idenubbul \"Paddlevaults\", Dwarven Child died (STRUCK_DOWN)",
+   "thought": "The fort is currently out of drink (0), and the well is dry. I need to establish a reliable water source and a way to produce drink. I have plenty of fruit and plants, but I need a functional still and a way to get water to it.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_bucket",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "build well outdoors",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "crop outdoors TURNIP",
+    "make carpenters make_wooden_barrel",
+    "build still room"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    }
+   ]
+  },
+  {
+   "version": 24,
+   "fort": 1,
+   "day": 2344,
+   "after": "year 7 is over. In that year:\n  day 2035: You have struck marcasite.\n  day 2035: You have struck pink jade.\n  day 2049: The overseer first gave this order: temple.\n  day 2049: Zasit Egullibash, Stonecrafter has been possessed.\n  day 2063: Carpenter's Workshop finished.\n  day 2063: ònul Sefolstinthäd bled to death.\n  day 2069: Zasit Egullibash, Stonecrafter has created Kekimmåmgoz, a limestone amulet! She claims it as a family heirloom.\n  day 2071: The overseer first gave this order: make wooden bin.\n  day 2071: A kea has stolen a (coffee wood stepladder).\n  day 2071: Still finished.\n  day 2077: 1 bed made, 4 waiting to be placed.\n  day 2091: Kib Kivishnekut, Ghostly Dwarven Child has risen and is haunting the fortress.\n  day 2091: You have struck selenite.\n  day 2091: You have struck anhydrite.\n  day 2091: You have struck galena.\n  day 2105: Dakost Kenatír bled to death.\n  day 2120: 2 chairs made, 3 waiting to be placed.\n  day 2134: 1 chair made, 4 waiting to be placed.\n  day 2148: You have struck gypsum.\n  day 2162: You have struck clear tourmaline.\n  day 2162: 1 chair made, 5 waiting to be placed.\n  day 2176: You have struck native platinum.\n  day 2190: Shorast Gikutmafol died.\n  day 2196: Datan Bereral died.\n  day 2218: The overseer first gave this order: guildhall for the stoneworker.\n  day 2246: You have struck rock crystal.\n  day 2246: Cog Kolegul bled to death.\n  day 2274: Obok Solonsåkzul died.\n  day 2281: The overseer first gave this order: stairs down from 3 south.\n  day 2330: Zulban Idenubbul died.\n  day 2338: The overseer first gave this order: tavern.\n  day 2338: Cog Kolegul, Ghostly Dwarven Child has risen and is haunting the fortress.",
+   "thought": "The current situation is critical: I have 0 drink and the wells are dry. The rules specify that if drink is below 5, I should build a well outdoors and brew from fruit/plants. However, the previous attempts to build a well outdoors failed because there was no suitable location.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_bucket",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "build well outdoors",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "crop outdoors TURNIP",
+    "make carpenters make_wooden_barrel",
+    "build still room"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    }
+   ],
+   "why": "year 7 is over"
+  },
+  {
+   "version": 25,
+   "fort": 1,
+   "day": 2358,
+   "after": "Zulban Emalmistêm \"Senseportals\", Miner died (SCARE)",
+   "thought": "The current status shows a dry well (all 5 wells dry) and a low drink supply (3). The procedure has several redundant 'build well outdoors' steps and multiple 'make carpenters make wooden chair' steps.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "crop outdoors TURNIP",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_bucket",
+    "make still brew_drink_from_fruit",
+    "build well outdoors",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "crop outdoors TURNIP",
+    "build still room"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    }
+   ]
+  },
+  {
+   "version": 26,
+   "fort": 1,
+   "day": 2372,
+   "after": "`meanmelter' Uzolusân \"Oilmurders\", Carpenter died (THIRST)",
+   "thought": "The fort has run out of drink (0), and a dwarf died of thirst. My current rules and procedure are failing to maintain a consistent water supply because the 'build well outdoors' action is being triggered but the wells are dry or the location is invalid. I need to ensure a continuous supply of drink.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "crop outdoors TURNIP",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_wooden_bucket",
+    "build well outdoors",
+    "make still brew_drink_from_fruit",
+    "make still brew_drink_from_plant",
+    "make carpenters make_bed",
+    "make carpenters make_bed"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 27,
+   "fort": 1,
+   "day": 2442,
+   "after": "Lokum Bavastoltar \"Glidegilt\", Stoneworker died (SCARE)",
+   "thought": "The current state is critical: drink is 0, and there is one thirsty dwarf. The well is dry, and previous attempts to brew drink from plants/fruits failed because they were 'on hold' or 'cancelled'. I have 124 empty barrels and plenty of fruit/plants. I need to ensure the dwarves can actually drink.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make still brew_drink_from_plant",
+    "make still brew_drink_from_fruit",
+    "make still brew_drink_from_fruit",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_fruit"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    }
+   ]
+  },
+  {
+   "version": 28,
+   "fort": 1,
+   "day": 2526,
+   "after": "Sazir Tobulokil \"Canyontest\", Stonecrafter died (SCARE)",
+   "thought": "The current situation shows I have a large surplus of food (317) but a critical lack of water (well is dry, drink is 15). I have plenty of logs and seeds. The procedure has already been mostly completed, but I need to ensure the dwarves have a sustainable water source and enough beds.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    }
+   ]
+  },
+  {
+   "version": 29,
+   "fort": 1,
+   "day": 2540,
+   "after": "Mörul Menglaz \"Lashscaled\", Carpenter died (STRUCK_DOWN)",
+   "thought": "The current situation is critical: the wells are dry and there is no water source. I have plenty of food (325) but the drink supply is low (11). The rulebook requires me to brew drink from plants when drink is below 5, but I currently have 11, so that rule won't trigger yet.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "beds",
+     "is": "above",
+     "number": 0,
+     "do": "make carpenters make_wooden_chair"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 15,
+     "do": "make still brew_drink_from_plant"
+    }
+   ]
+  },
+  {
+   "version": 30,
+   "fort": 1,
+   "day": 2611,
+   "after": "Melbil Avuzgim \"Minetwist\", Herbalist died (SCARE)",
+   "thought": "The current situation is critical. The well is dry, drink is low (7), and there is a thirsty dwarf. I have 7 drink units and a hunger level of 1, but plenty of food (323). The well is dry, which is the most immediate threat to survival. I need to ensure a water source is established.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "build well outdoors",
+    "zone water_source outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 15,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 31,
+   "fort": 1,
+   "day": 2667,
+   "after": "Erush Berlerteth \"Earthentangles\", Blacksmith died (STRUCK_DOWN)",
+   "thought": "The well is dry, and one dwarf is thirsty. I need to ensure a water source is established. I have a 'Well' building already completed (from day 2617), but the status says 'The well is dry'. This usually means the well needs to be 'activated' or there is a lack of water in the system.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "build well outdoors",
+    "zone water_source outdoors",
+    "zone water_source outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 15,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 32,
+   "fort": 1,
+   "day": 2681,
+   "after": "your step 'zone water source outdoors' has not been possible for a long time",
+   "thought": "The current situation is critical: the well is dry, drink is at 9, and the dwarves are miserable. The 'zone water source outdoors' step has been failing because the dwarves are currently in a state where they cannot successfully perform that action or the space is blocked.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -2",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "crop outdoors TURNIP",
+    "make still brew_drink_from_plant",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "build well outdoors",
+    "zone water_source outdoors",
+    "make still brew_drink_from_plant",
+    "zone water_source outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 15,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 10,
+     "do": "make still brew_drink_from_plant"
+    }
+   ]
+  },
+  {
+   "version": 33,
+   "fort": 1,
+   "day": 2681,
+   "after": "year 8 is over. In that year:\n  day 2358: Zulban Emalmistêm died.\n  day 2372: `meanmelter' Uzolusân died of thirst.\n  day 2386: The overseer first gave this order: hospital.\n  day 2386: You have struck satinspar.\n  day 2400: Carpenter's Workshop finished.\n  day 2428: The overseer first gave this order: library.\n  day 2428: The overseer first gave this order: tunnel east.\n  day 2428: Zasit Egullibash, Herbalist has given birth to a girl.\n  day 2442: The overseer first gave this order: lay a 3x3 farm plot in room 1.\n  day 2442: Well finished.\n  day 2442: Lokum Bavastoltar died.\n  day 2512: The outpost liaison arrived.\n  day 2512: A caravan arrived.\n  day 2526: Sazir Tobulokil died.\n  day 2540: Mörul Menglaz died.\n  day 2542: Still finished.\n  day 2611: Leather Works finished.\n  day 2611: Melbil Avuzgim died.\n  day 2617: A kea has stolen a x(giant cave spider silk shoe)x.\n  day 2667: Erush Berlerteth died.",
+   "thought": "The current situation shows a critical lack of beds (2 remaining to be placed) and a low drink supply (9). The drink is below the threshold of 15, and the rulebook already specifies to brew drink if it is below 15.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "build well outdoors",
+    "zone water_source outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ],
+   "why": "year 8 is over"
+  },
+  {
+   "version": 34,
+   "fort": 1,
+   "day": 2695,
+   "after": "Vabôk Elikmeng \"Singlelashes\", Dwarven Child died (SCARE)",
+   "thought": "The current fort has a significant issue with thirst and housing. The well is dry, and one dwarf is thirsty. I also have 2 beds not yet placed, which violates the standing rules. I have plenty of logs and materials, but the construction of the ashery failed due to lack of blocks.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "build well outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 35,
+   "fort": 1,
+   "day": 2751,
+   "after": "Datan èrnammosus \"Modestrooms\", Dwarven Child died (STRUCK_DOWN)",
+   "thought": "The well is dry and there is a thirsty dwarf. I need to build a well outdoors. I have enough materials (wood, logs, and buckets) to support the construction of a well. I also have a few beds not yet placed, but the rules already cover making beds.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "build well outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room",
+    "build well outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 36,
+   "fort": 1,
+   "day": 2779,
+   "after": "`chips_2016' Egebolon \"Bulbgear\", Miner died (SCARE)",
+   "thought": "The current situation is critical. The well is dry, and I have a thirsty dwarf. I have a lot of food but no prepared meals (meals = 0). I need to ensure the dwarves can drink and eat. I also need to clear the 'Give Water' order which failed because there is no source.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "build well outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room",
+    "build well outdoors",
+    "build well outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 37,
+   "fort": 1,
+   "day": 2835,
+   "after": "Uvash Elbelrigòth \"Renownedcrafted\", Dwarven Child died (BLEED); Dastot Bavastnish \"Glidetrade\", Mason died (THIRST)",
+   "thought": "The dwarves are currently dying of thirst because the wells are dry and there is no water source. I have 5 wells built but no water source zone. I need to establish a water source immediately. Also, I have plenty of food (279) but no prepared meals (0).",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well room",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room",
+    "make kitchen prepare_easy_meal"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "meals",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    }
+   ]
+  },
+  {
+   "version": 38,
+   "fort": 1,
+   "day": 2845,
+   "after": "Udil Eturmafol \"Boulderchamber\", Fisherdwarf died (THIRST)",
+   "thought": "The dwarves are dying of thirst because the well is dry. I have 5 wells, but I have not successfully established a water source. I need to ensure there is a water source available before zoning. Currently, I have no water source.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well outdoors",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room",
+    "make kitchen prepare_easy_meal"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "meals",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    }
+   ]
+  },
+  {
+   "version": 39,
+   "fort": 1,
+   "day": 2849,
+   "after": "Zasit Egullibash \"Controlledaxe\", Herbalist died (THIRST)",
+   "thought": "The dwarves are dying of thirst. The well is dry and I have no water source zone. I need to build a well and then zone it. I have wood and logs, so I can build a well. I also need to ensure the dwarves have beds, as there are 2 'beds not yet placed' and the rule for beds is active.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well outdoors",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "build well outdoors",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room",
+    "make kitchen prepare_easy_meal",
+    "build well outdoors",
+    "zone water_source outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    },
+    {
+     "stat": "meals",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    }
+   ]
+  },
+  {
+   "version": 40,
+   "fort": 1,
+   "day": 2851,
+   "after": "Kulet Dodókbûnem \"Claspsoothe\", Herbalist died (THIRST)",
+   "thought": "The dwarves are dying of thirst because the wells are dry and no new wells are being built. I have a 'thirsty' condition in my rules but 'build well outdoors' is currently only triggered if 'thirsty is above 0'. Since I have 2 thirsty dwarves and 5 dry wells, I need to ensure more wells are built.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well outdoors",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room",
+    "make kitchen prepare_easy_meal",
+    "zone water_source outdoors",
+    "build well outdoors"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "meals",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ]
+  },
+  {
+   "version": 41,
+   "fort": 1,
+   "day": 2863,
+   "after": "this fort is over. 2869 days, 0 dwarves alive, 29 died. Outcome: fort fell. Moves: 192 automatic, 483 thought through.",
+   "thought": "The fort is currently empty (population 0), and I am analyzing the state to understand why the previous fort failed. The current status shows 29 dead dwarves and 0 living. The goal is to keep dwarves alive. The most pressing issue in the logs was death by thirst.",
+   "procedure": [
+    "dig 3 0",
+    "dig 3 -1",
+    "dig 3 -3",
+    "build well outdoors",
+    "build kitchen room",
+    "make kitchen prepare_easy_meal",
+    "make kitchen render_fat",
+    "make carpenters make_wooden_bucket",
+    "build still room",
+    "make carpenters make_wooden_chair",
+    "make carpenters make_bed",
+    "make carpenters make_bed",
+    "make carpenters make_wooden_barrel",
+    "make still brew_drink_from_plant",
+    "crop outdoors TURNIP",
+    "make kitchen prepare_fine_meal",
+    "zone water_source outdoors",
+    "zone water_source outdoors",
+    "zone pit_or_pond outdoors",
+    "zone water_source outdoors",
+    "make masons make_rock_blocks",
+    "build ashery room",
+    "make kitchen prepare_easy_meal",
+    "zone water_source outdoors",
+    "build well outdoors",
+    "make still brew_drink_from_plant"
+   ],
+   "rules": [
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "food",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen render_fat"
+    },
+    {
+     "stat": "beds",
+     "is": "below",
+     "number": 1,
+     "do": "make carpenters make_bed"
+    },
+    {
+     "stat": "drink",
+     "is": "below",
+     "number": 5,
+     "do": "make still brew_drink_from_plant"
+    },
+    {
+     "stat": "meals",
+     "is": "below",
+     "number": 5,
+     "do": "make kitchen prepare_easy_meal"
+    },
+    {
+     "stat": "thirsty",
+     "is": "above",
+     "number": 0,
+     "do": "build well outdoors"
+    }
+   ]
+  }
+ ],
+ "forts": [
+  {
+   "fort": 1,
+   "days": 2869,
+   "deaths": 29,
+   "version": 40,
+   "automatic": 192,
+   "thought": 483
+  }
+ ],
+ "current": 1,
+ "tried": [
+  "dig 9 -2",
+  "stockpile food outdoors",
+  "farm outdoors",
+  "build craftsdwarfs room",
+  "things rotten",
+  "make craftsdwarfs bind_book",
+  "build carpenters room",
+  "make carpenters make_bed",
+  "chop",
+  "dig 5 -1",
+  "build bed room",
+  "dig 5 -3",
+  "dig 9 -3",
+  "cancel_digging",
+  "dig 3 -1",
+  "build still room",
+  "build kitchen room",
+  "make craftsdwarfs make_rock_crafts",
+  "build trade_depot outdoors",
+  "make kitchen prepare_easy_meal",
+  "make still make_mead",
+  "make still extract_from_plants",
+  "make still brew_drink_from_plant",
+  "squad form",
+  "make still brew_drink_from_fruit",
+  "make carpenters make_wooden_barrel",
+  "make kitchen render_fat",
+  "make kitchen prepare_fine_meal",
+  "gather",
+  "build farmers room",
+  "make farmers process_plants",
+  "make craftsdwarfs decorate_with_ivory_tooth",
+  "build trade_depot room",
+  "wait",
+  "make farmers spin_thread",
+  "crop outdoors SPELT",
+  "crop outdoors TURNIP",
+  "build butchers room",
+  "build fishery room",
+  "cancel_building",
+  "make butchers butcher_an_animal",
+  "make fishery extract_from_raw_fish",
+  "make fishery prepare_a_raw_fish",
+  "dig 3 0",
+  "dig 3 -2",
+  "dig 3 -3",
+  "build mechanics room",
+  "make fishery catch_live_fish",
+  "repeat_task fishery prepare_a_raw_fish",
+  "make carpenters make_wooden_bucket",
+  "make mechanics make_rock_mechanisms",
+  "repeat_task mechanics make_rock_mechanisms",
+  "build masons room",
+  "repeat_task carpenters make_wooden_barrel",
+  "repeat_task still brew_drink_from_fruit",
+  "build carpenters outdoors",
+  "make carpenters make_wooden_chair",
+  "farm room",
+  "make masons make_rock_blocks",
+  "repeat_task masons make_rock_blocks",
+  "end_repeat carpenters make_wooden_barrel",
+  "build well outdoors",
+  "build axle_horizontal room",
+  "channel",
+  "dig 7 -3",
+  "dig 7 -2",
+  "make craftsdwarfs make_cloth_crafts",
+  "build metalsmiths_forge outdoors",
+  "build clothiers room",
+  "resume",
+  "make clothiers make_yarn_rope",
+  "make clothiers make_cloth_tunic",
+  "repeat_task clothiers make_yarn_rope",
+  "make butchers extract_from_land_animal",
+  "make clothiers make_cloth_rope",
+  "repeat_task clothiers make_cloth_rope",
+  "build loom room",
+  "repeat_task carpenters make_wooden_bucket",
+  "build smelter outdoors",
+  "build leatherworks outdoors",
+  "build clothiers outdoors",
+  "zone clay_collection outdoors",
+  "dig 9 0",
+  "dig 7 0",
+  "location temple room",
+  "dig 5 0",
+  "make carpenters make_wooden_bin",
+  "dig 9 -1",
+  "guildhall STONEWORKER room",
+  "zone pit_or_pond outdoors",
+  "stairs -1",
+  "build magma_kiln room",
+  "zone pit_or_pond room",
+  "location tavern room",
+  "location hospital room",
+  "location library room",
+  "tunnel east 0",
+  "build ashery room",
+  "build wood_furnace room",
+  "zone dining_hall outdoors",
+  "build still outdoors",
+  "stockpile wood outdoors",
+  "smooth room",
+  "kitchen brew ban",
+  "tunnel north -2"
+ ]
+}

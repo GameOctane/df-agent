@@ -32,3 +32,11 @@ Fort 1 starts again on 12 December 2026. Its chronicle will appear here.
 [Read year 7 of Fort 1](fort-001-year-7.md)
 
 [Read year 8 of Fort 1](fort-001-year-8.md)
+
+[Read the chronicle of Fort 1](fort-001-chronicle.md)
+
+## Fort 1: 2863 days, 30 dead (rulebook version 41)
+
+![Fort 1](fort-001.png)
+
+> The fort is currently empty (population 0), and I am analyzing the state to understand why the previous fort failed. The current status shows 29 dead dwarves and 0 living. The goal is to keep dwarves alive. The most pressing issue in the logs was death by thirst.
