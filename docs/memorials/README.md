@@ -70,3 +70,11 @@ Fort 1 starts again on 12 December 2026. Its chronicle will appear here.
 [Read year 14 of Fort 2](fort-002-year-14.md)
 
 [Read year 15 of Fort 2](fort-002-year-15.md)
+
+[Read the chronicle of Fort 2](fort-002-chronicle.md)
+
+## Fort 2: 5273 days, 34 dead (rulebook version 108)
+
+![Fort 2](fort-002.png)
+
+> The previous fort failed because the dwarves ran out of food and drink while the wells were dry. I need to prioritize establishing a reliable food source (farming/livestock) and a sustainable drink source (mead/plant extraction) immediately.
